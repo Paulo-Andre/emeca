@@ -86,13 +86,14 @@ class ValidacaoJidBoletimTests(SimpleTestCase):
         with self.assertRaises(WhatsAppGatewayError):
             confirmar_jid_whatsapp_do_boletim(SimpleNamespace(jid=CADASTRADO))
 
+    @patch(WORKER + "limpeza_historico_pendente", return_value=False)
     @patch(WORKER + "enviar_documento")
     @patch(WORKER + "gerar_pdf_boletim")
     @patch(WORKER + "verificar_numeros")
     @patch(WORKER + "validar_destinatario_do_boletim")
     @patch(WORKER + "sessao_atual_id", return_value="sessao-teste")
     def test_processar_item_usa_jid_confirmado_no_pdf(
-        self, _sessao, _validar, check, gerar, enviar
+        self, _sessao, _validar, check, gerar, enviar, _limpeza
     ):
         check.return_value = {
             "status": True, "data": {"results": [{
@@ -117,13 +118,14 @@ class ValidacaoJidBoletimTests(SimpleTestCase):
         self.assertEqual(enviar.call_args.kwargs["sessao_id"], "sessao-teste")
         self.assertEqual(item.jid, CADASTRADO)  # Auditoria original preservada
 
+    @patch(WORKER + "limpeza_historico_pendente", return_value=False)
     @patch(WORKER + "enviar_documento")
     @patch(WORKER + "gerar_pdf_boletim")
     @patch(WORKER + "verificar_numeros")
     @patch(WORKER + "validar_destinatario_do_boletim")
     @patch(WORKER + "sessao_atual_id", return_value="sessao-teste")
     def test_jid_sem_correspondencia_nao_gera_nem_envia_pdf(
-        self, _sessao, _validar, check, gerar, enviar
+        self, _sessao, _validar, check, gerar, enviar, _limpeza
     ):
         check.return_value = {
             "status": True, "data": {"results": [{
