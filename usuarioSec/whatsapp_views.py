@@ -25,6 +25,7 @@ from site_publico.models import BoletimAluno, PeriodoBoletim
 logger = logging.getLogger(__name__)
 
 from .access_control import usuario_tem_modulo
+from .security_rate_limit import chave_limite
 from .sessao_whatsapp import (
     sessao_atual_id, criar_sessao_isolada,
     limpeza_historico_pendente, marcar_limpeza_historico_pendente,
@@ -43,6 +44,7 @@ from .models import (
     IdentidadeContatoWhatsApp,
     LeituraChatWhatsApp,
     MensagemOcultaWhatsApp,
+    SecurityRateLimit,
     TelefoneDeclaracao,
     declaracao,
 )
@@ -2362,6 +2364,30 @@ def whatsapp_foto_api(request):
 
     return JsonResponse({"ok": True, "url": None})
 
+def _reservar_envio_whatsapp(request, sessao_id):
+    """Reserva um identificador por operação no banco, inclusive entre workers.
+
+    Clientes legados sem identificador continuam compatíveis. Não liberar uma
+    reserva em caso de timeout: a API pode ter aceitado a operação.
+    """
+    token = (request.POST.get("envio_id") or "").strip()
+    if not token:
+        return None
+    if not re.fullmatch(r"[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}", token):
+        return JsonResponse({"ok": False, "erro": "Identificador de envio inválido. Reabra a tela."}, status=400)
+    chave = chave_limite("wa-envio-id", f"{request.user.pk}:{sessao_id}:{token}")
+    try:
+        _, criado = SecurityRateLimit.objects.get_or_create(
+            chave=chave,
+            defaults={"janela_inicio": timezone.now(), "contador": 1},
+        )
+    except DatabaseError:
+        return JsonResponse({"ok": False, "erro": "Não foi possível reservar o envio com segurança. Nada foi transmitido."}, status=503)
+    if not criado:
+        return JsonResponse({"ok": False, "erro": "Este envio já foi solicitado. Confira o histórico antes de iniciar outro."}, status=429)
+    return None
+
+
 @login_required
 @require_POST
 def whatsapp_nova_conversa_api(request):
@@ -2370,6 +2396,7 @@ def whatsapp_nova_conversa_api(request):
         return erro_sessao
     if limpeza_historico_pendente():
         return JsonResponse({"ok": False, "erro": "Limpeza da sessão pendente. Nenhum envio realizado."}, status=423)
+    sessao_envio = sessao_atual_id()
     jid = (request.POST.get("jid") or "").strip()
     numero = re.sub(r"\D", "", request.POST.get("numero") or "")
     mensagem = (request.POST.get("mensagem") or "").strip()
@@ -2408,15 +2435,20 @@ def whatsapp_nova_conversa_api(request):
                 "video" if content_type.startswith("video/") else
                 "audio" if content_type.startswith("audio/") else "document")
 
+    if sessao_envio != sessao_atual_id() or limpeza_historico_pendente():
+        return JsonResponse({"ok": False, "erro": "Sessão alterada; envio cancelado."}, status=409)
+    reserva = _reservar_envio_whatsapp(request, sessao_envio)
+    if reserva is not None:
+        return reserva
     try:
         if arquivo:
             resposta = confirmar_operacao_wa(
-                enviar_midia(jid, arquivo.read(), nome, content_type, tipo, mensagem),
+                enviar_midia(jid, arquivo.read(), nome, content_type, tipo, mensagem, sessao_id=sessao_envio),
                 "envio de anexo",
             )
         else:
             resposta = confirmar_operacao_wa(
-                enviar_mensagem_chat(jid, mensagem), "nova conversa",
+                enviar_mensagem_chat(jid, mensagem, sessao_id=sessao_envio), "nova conversa",
             )
         return JsonResponse({"ok": True, "jid": jid, "resposta": resposta})
     except WhatsAppGatewayError as exc:
