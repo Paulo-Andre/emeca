@@ -1075,16 +1075,18 @@ def whatsapp_enviar(request):
     if _validar_sessao_cliente(request) is not None:
         messages.error(request, "A conta WhatsApp foi alterada. Nenhuma mensagem foi enviada.")
         return redirect("whatsapp")
-    if (request.POST.get("conteudo") or "mensagem") == "boletim":
-        return _enfileirar_boletins(request)
-
-    modo_envio = request.POST.get("modo") or "todos"
-    if modo_envio == "turma_boletim" and limpeza_historico_pendente():
+    modo_envio = request.POST.get("modo") or ""
+    if modo_envio not in {"individual", "turma", "turma_boletim", "todos"}:
+        messages.error(request, "Selecione explicitamente os destinatários antes de enviar.")
+        return redirect("whatsapp")
+    if limpeza_historico_pendente():
         messages.error(
             request, "A limpeza da conexão WhatsApp está pendente. "
             "Nenhuma mensagem será enviada até a sessão ser verificada.",
         )
         return redirect("whatsapp")
+    if (request.POST.get("conteudo") or "mensagem") == "boletim":
+        return _enfileirar_boletins(request)
 
     mensagem = (request.POST.get("mensagem") or "").strip()
     anexo = request.FILES.get("anexo")
@@ -2366,6 +2368,8 @@ def whatsapp_nova_conversa_api(request):
     erro_sessao = _validar_sessao_cliente(request)
     if erro_sessao is not None:
         return erro_sessao
+    if limpeza_historico_pendente():
+        return JsonResponse({"ok": False, "erro": "Limpeza da sessão pendente. Nenhum envio realizado."}, status=423)
     jid = (request.POST.get("jid") or "").strip()
     numero = re.sub(r"\D", "", request.POST.get("numero") or "")
     mensagem = (request.POST.get("mensagem") or "").strip()
@@ -2524,6 +2528,8 @@ def whatsapp_enviar_midia_api(request):
     erro_sessao = _validar_sessao_cliente(request)
     if erro_sessao is not None:
         return erro_sessao
+    if limpeza_historico_pendente():
+        return JsonResponse({"ok": False, "erro": "Limpeza da sessão pendente. Nenhum envio realizado."}, status=423)
     jid = (request.POST.get("jid") or "").strip()
     legenda = (request.POST.get("legenda") or "").strip()
     arquivo = request.FILES.get("arquivo")
@@ -2576,6 +2582,8 @@ def whatsapp_responder_api(request):
     erro_sessao = _validar_sessao_cliente(request)
     if erro_sessao is not None:
         return erro_sessao
+    if limpeza_historico_pendente():
+        return JsonResponse({"ok": False, "erro": "Limpeza da sessão pendente. Nenhum envio realizado."}, status=423)
     try:
         dados = request.POST
         jid = (dados.get("jid") or "").strip()
