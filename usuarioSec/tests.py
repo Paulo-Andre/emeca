@@ -166,7 +166,9 @@ class ImportacaoDeclaracoesTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, ".xls")
-        self.assertContains(response, 'accept=".xls,.xlsx,.csv"')
+        self.assertContains(response, 'accept=".xls,.xlsx"')
+        self.assertContains(response, '".xls,.xlsx,.csv"')
+        self.assertContains(response, 'value="novos"')
         self.assertContains(response, "Telefones repetidos")
 
 
