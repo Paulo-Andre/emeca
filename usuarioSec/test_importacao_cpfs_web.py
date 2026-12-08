@@ -28,7 +28,8 @@ class FluxoCPFsWebTestes(TestCase):
     def test_formulario_existente_exibe_dois_modos(self):
         resposta = self.client.get(reverse("importar_alunos"))
         self.assertEqual(resposta.status_code, 200)
-        self.assertContains(resposta, "Atualizar CPFs das declarações existentes")
+        self.assertContains(resposta, "Atualizar CPFs existentes")
+        self.assertContains(resposta, "Não cria registros nem altera boletins, notas ou faltas.")
         self.assertContains(resposta, "Importar novas declarações")
 
     def test_nao_aceita_arquivo_de_formato_errado(self):
@@ -79,5 +80,9 @@ class FluxoCPFsWebTestes(TestCase):
 
     def test_usuario_nao_autenticado_bloqueado(self):
         self.client.logout()
-        r = self.client.post(reverse("importar_cpfs"), {"acao": "confirmar"})
-        self.assertEqual(r.status_code, 403)
+        with patch("usuarioSec.importacao_cpfs_web.call_command") as cmd:
+            r = self.client.post(reverse("importar_cpfs"), {"acao": "confirmar"})
+        self.assertIn(r.status_code, (302, 403))
+        if r.status_code == 302:
+            self.assertTrue(r["Location"].startswith(reverse("login") + "?next="))
+        cmd.assert_not_called()
