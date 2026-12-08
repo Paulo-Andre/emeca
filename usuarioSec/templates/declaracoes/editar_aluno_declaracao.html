@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
-  <link rel="stylesheet" href="{% static 'css/school-ui.css' %}">
+  {% include 'includes/school_styles.html' %}
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
     .de-edit-main { min-width: 0; }
@@ -121,7 +121,7 @@
     </div>
   </main>
   <script>
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) if (window.lucide) window.lucide.createIcons();
     document.querySelectorAll('[data-phone-target]').forEach(function(botao) {
       botao.addEventListener('click', function() {
         const destino = document.getElementById(botao.dataset.phoneTarget);

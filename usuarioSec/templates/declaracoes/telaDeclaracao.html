@@ -579,7 +579,7 @@
         }
       }
     </style>
-    <link rel="stylesheet" href="{% static 'css/school-ui.css' %}?v=20261017-sidebar-hover-overlay-06">
+    {% include 'includes/school_styles.html' %}
   </head>
 
   <body class="secretaria-dashboard declaration-page">
@@ -940,7 +940,7 @@
     </main>
 
     <script>
-      lucide.createIcons();
+      if (window.lucide) window.lucide.createIcons();
 
       let tipoAtual = {};
       let tipoDec ;
