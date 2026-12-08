@@ -953,6 +953,18 @@ def _enfileirar_boletins(request):
         )
         return redirect("whatsapp")
 
+    if not _conferir_quantidade_whatsapp(request, len(dados["itens"])):
+        messages.error(request, "A quantidade de boletins mudou. Confira a seleção novamente.")
+        return redirect("whatsapp")
+    sessao_envio = _sessao_envio_whatsapp(request)
+    if sessao_envio != sessao_atual_id() or limpeza_historico_pendente():
+        messages.error(request, "Sessão WhatsApp alterada. Nada foi enfileirado.")
+        return redirect("whatsapp")
+    reserva = _reservar_envio_whatsapp(request, sessao_envio)
+    if reserva is not None:
+        messages.error(request, "Não foi possível reservar o envio. Confira o histórico antes de repetir.")
+        return redirect("whatsapp")
+
     referencia_anexo = ""
     if anexo_boletim:
         try:
@@ -965,7 +977,7 @@ def _enfileirar_boletins(request):
         with transaction.atomic():
             envio = EnvioBoletimWhatsApp.objects.create(
                 usuario=request.user,
-                sessao=sessao_atual_id(),
+                sessao=sessao_envio,
                 tipo_periodo=dados["tipo"],
                 numero_periodo=dados["numero"],
                 ano=dados["ano"],
@@ -1126,6 +1138,18 @@ def whatsapp_enviar(request):
         )
         return redirect("whatsapp")
 
+    if not _conferir_quantidade_whatsapp(request, len(destinatarios)):
+        messages.error(request, "A quantidade de destinatários mudou. Revise a seleção antes de enviar.")
+        return redirect("whatsapp")
+    sessao_envio = _sessao_envio_whatsapp(request)
+    if sessao_envio != sessao_atual_id() or limpeza_historico_pendente():
+        messages.error(request, "Sessão WhatsApp alterada. Nada foi enviado.")
+        return redirect("whatsapp")
+    reserva = _reservar_envio_whatsapp(request, sessao_envio)
+    if reserva is not None:
+        messages.error(request, "Não foi possível reservar o envio. Confira o histórico antes de repetir.")
+        return redirect("whatsapp")
+
     try:
         nao_localizados = 0
         if modo_envio == "turma_boletim":
@@ -1165,13 +1189,13 @@ def whatsapp_enviar(request):
                 resposta = confirmar_operacao_wa(
                     enviar_midia(
                         jid_real, anexo.read(), formato_anexo["nome"],
-                        formato_anexo["mime"], formato_anexo["tipo"], mensagem,
+                        formato_anexo["mime"], formato_anexo["tipo"], mensagem, sessao_id=sessao_envio,
                     ),
                     "envio individual de anexo",
                 )
             else:
                 resposta = confirmar_operacao_wa(
-                    enviar_mensagem_chat(jid_real, mensagem), "envio individual",
+                    enviar_mensagem_chat(jid_real, mensagem, sessao_id=sessao_envio), "envio individual",
                 )
             broadcast_id = None
         else:
@@ -1179,13 +1203,13 @@ def whatsapp_enviar(request):
                 resposta = confirmar_operacao_wa(
                     enviar_broadcast_midia(
                         destinatarios, mensagem, anexo.read(),
-                        formato_anexo["nome"], formato_anexo["mime"],
+                        formato_anexo["nome"], formato_anexo["mime"], sessao_id=sessao_envio,
                     ),
                     "disparo de imagem/PDF",
                 )
             else:
                 resposta = confirmar_operacao_wa(
-                    enviar_broadcast(destinatarios, mensagem), "envio coletivo",
+                    enviar_broadcast(destinatarios, mensagem, sessao_id=sessao_envio), "envio coletivo",
                 )
             broadcast_id = (resposta.get("data") or {}).get("broadcastId")
     except WhatsAppGatewayError as exc:
@@ -2364,6 +2388,19 @@ def whatsapp_foto_api(request):
 
     return JsonResponse({"ok": True, "url": None})
 
+def _sessao_envio_whatsapp(request):
+    return (request.headers.get("X-EMECA-WA-SESSION")
+            or request.POST.get("wa_session_id")
+            or sessao_atual_id()).strip()
+
+
+def _conferir_quantidade_whatsapp(request, total):
+    informada = request.POST.get("quantidade_confirmada")
+    if informada is None:
+        return True  # compatibilidade com formulários legados
+    return str(total) == informada
+
+
 def _reservar_envio_whatsapp(request, sessao_id):
     """Reserva um identificador por operação no banco, inclusive entre workers.
 
@@ -2396,7 +2433,7 @@ def whatsapp_nova_conversa_api(request):
         return erro_sessao
     if limpeza_historico_pendente():
         return JsonResponse({"ok": False, "erro": "Limpeza da sessão pendente. Nenhum envio realizado."}, status=423)
-    sessao_envio = sessao_atual_id()
+    sessao_envio = _sessao_envio_whatsapp(request)
     jid = (request.POST.get("jid") or "").strip()
     numero = re.sub(r"\D", "", request.POST.get("numero") or "")
     mensagem = (request.POST.get("mensagem") or "").strip()
@@ -2595,9 +2632,15 @@ def whatsapp_enviar_midia_api(request):
     else:
         tipo = "document"
 
+    sessao_envio = _sessao_envio_whatsapp(request)
+    if sessao_envio != sessao_atual_id() or limpeza_historico_pendente():
+        return JsonResponse({"ok": False, "erro": "Sessão alterada; envio cancelado."}, status=409)
+    reserva = _reservar_envio_whatsapp(request, sessao_envio)
+    if reserva is not None:
+        return reserva
     try:
         resposta = confirmar_operacao_wa(
-            enviar_midia(jid, arquivo.read(), nome, content_type, tipo, legenda),
+            enviar_midia(jid, arquivo.read(), nome, content_type, tipo, legenda, sessao_id=sessao_envio),
             "envio de arquivo na conversa",
         )
         return JsonResponse({"ok": True, "tipo": tipo, "resposta": resposta})
@@ -2627,8 +2670,14 @@ def whatsapp_responder_api(request):
         if len(texto) > 4000:
             raise ValueError("A mensagem deve ter no máximo 4.000 caracteres.")
 
+        sessao_envio = _sessao_envio_whatsapp(request)
+        if sessao_envio != sessao_atual_id() or limpeza_historico_pendente():
+            return JsonResponse({"ok": False, "erro": "Sessão alterada; envio cancelado."}, status=409)
+        reserva = _reservar_envio_whatsapp(request, sessao_envio)
+        if reserva is not None:
+            return reserva
         resposta = confirmar_operacao_wa(
-            enviar_mensagem_chat(jid, texto), "mensagem de conversa",
+            enviar_mensagem_chat(jid, texto, sessao_id=sessao_envio), "mensagem de conversa",
         )
         return JsonResponse({"ok": True, "resposta": resposta})
     except ValueError as exc:
