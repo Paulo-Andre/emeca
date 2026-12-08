@@ -186,3 +186,23 @@ body.public-site {
 @media(prefers-reduced-motion:reduce){
   .public-site .home-services .quick-card:hover {transform:none;}
 }
+
+.public-site .portal-page-title {
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+.public-site .carousel-play {
+  position:absolute;z-index:6;bottom:12px;right:12px;min-height:40px;padding:6px 14px;
+  background:#fffdf7;color:#214632;border:1px solid #b1c3aa;border-radius:7px;font-weight:700;cursor:pointer;
+}
+.public-site .carousel-play[hidden] {display:none;}
+.public-site .hero-carousel .carousel-dots button {min-width:14px;min-height:14px;}
+@media(max-width:1020px) {
+  .public-site .site-nav-band .site-nav {left:0;right:0;width:auto;background:#214632;}
+}
+@media(max-width:650px) {
+  .public-site .site-header__actions :is(.header-report,.header-enrollment) {width:auto;min-width:0;padding:0 14px;}
+  .public-site .site-header__actions :is(.header-report,.header-enrollment) span {display:inline;}
+  .public-site .site-header__top .site-brand strong {max-width:none;}
+  .public-site .site-header__top .site-brand small {display:block;}
+  .public-site .carousel-play {min-height:36px;font-size:12px;}
+}
