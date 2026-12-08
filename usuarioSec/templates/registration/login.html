@@ -16,7 +16,7 @@
         <div class="login-brand">
           <img src="{% static 'imagens/logo.svg' %}" alt="Brasão da E. M. Egídio Cordeiro Aquino">
           <h1>Secretaria Escolar Digital</h1>
-          <p>Um único ambiente para matrículas, declarações e histórico escolar da E. M. Egídio Cordeiro Aquino.</p>
+          <p>Um único ambiente para matrículas, declarações, históricos, boletins e comunicação da E. M. Egídio Cordeiro Aquino.</p>
         </div>
         <div class="login-brand-note">Acesso restrito a usuários autorizados.</div>
       </div>
@@ -65,6 +65,7 @@
 
           <button class="login-submit" type="submit">Entrar</button>
         </form>
+        <a class="login-return" href="{% url 'site_publico:home' %}">← Voltar ao portal da escola</a>
       </div>
     </section>
   </main>
