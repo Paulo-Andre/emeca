@@ -179,6 +179,14 @@ docker compose up -d --no-deps --no-build whatsapp-worker
 wa_default_image=$("${wa[@]}" config --images app)
 docker tag "$candidate" "$wa_default_image"
 trap - ERR
+# Implantação e exclusão são autorizações distintas. Por padrão preservar
+# todo o histórico e deixar a confirmação administrativa na interface.
+if [[ "${EMECA_INICIAR_LIMPEZA:-0}" != "1" ]]; then
+  echo "Implantação concluída. Nenhuma limpeza iniciada pelo instalador."
+  echo "Backups: $backup"
+  echo "Confirme a exclusão somente em WhatsApp → Gerenciamento."
+  exit 0
+fi
 docker compose exec -T -e "EMECA_SESSAO_ALVO=$sid" web python manage.py shell -c '
 from usuarioSec.limpeza_historico_whatsapp import enfileirar
 from usuarioSec.sessao_whatsapp import sessao_atual_id
