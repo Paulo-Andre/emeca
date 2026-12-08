@@ -1423,3 +1423,37 @@ textarea.wa-new-chat-input{resize:vertical;min-height:94px}
   color:#0d5673;border-color:#89bfd3;background:#dff2fb;
 }
 .wa-chat-filter span {font-size:.7rem;font-variant-numeric:tabular-nums;}
+
+/* Caderno aberto: communication is a task, not a dashboard of decoration. */
+@media screen {
+ .whatsapp-main {width:100%;max-width:1500px;}
+ .whatsapp-main .connection-card {background:#fff;border:1px solid #cfded1;box-shadow:none;border-radius:12px;padding:16px 20px;gap:16px;}
+ .whatsapp-main .send-grid {gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+ .whatsapp-main .send-grid .card {min-width:0;padding:clamp(16px,2vw,24px);}
+ .whatsapp-main .section-heading {gap:12px;margin-bottom:16px;flex-wrap:wrap;}
+ .whatsapp-main .section-heading h3 {color:#214632;}
+ .whatsapp-main .step {background:#e8f0e5;color:#214632;border-radius:8px;}
+ .whatsapp-main .mode-content,.whatsapp-main .content-option>span {background:#fff;border-radius:10px;border:1px solid #dce2d8;padding:14px;box-shadow:none;}
+ .whatsapp-main .mode-option input:checked+.mode-content {background:#edf4e9;border:2px solid #347257;box-shadow:none;padding:13px;}
+ .whatsapp-main .content-option input:checked+span {background:#edf3f7;border:2px solid #245b83;box-shadow:none;padding:13px;}
+ .whatsapp-main :is(.mode-option,.content-option) input:focus-visible+span {outline:3px solid #245b83;outline-offset:3px;}
+ .whatsapp-main .recipient-preview {background:#214632;border-radius:10px;flex-wrap:wrap;}
+ .whatsapp-main .preview-number {color:#f0c65a;}
+ .whatsapp-main .bulletin-preview {background:#245b83;border-radius:10px;flex-wrap:wrap;}
+ .whatsapp-main .bulletin-preview>div {white-space:normal;}
+ .whatsapp-main .btn-send {background:#347257;border-radius:9px;box-shadow:none;min-height:46px;}
+ .whatsapp-main .btn-send:disabled {background:#6d7c73;color:#fff;opacity:1;}
+ .whatsapp-main :is(.wa-manager-card,.history-item) {border-radius:12px;border-color:#dce2d8;box-shadow:none;}
+ .whatsapp-main .message-card textarea {min-height:150px;}
+ .whatsapp-main [hidden] {display:none!important;}
+}
+@media screen and (max-width:1240px) {
+ body:has(>.sidebar.emeca-menu-ready:not(.is-collapsed)) .whatsapp-main .send-grid {grid-template-columns:1fr;}
+}
+@media screen and (max-width:1000px) {
+ .whatsapp-main .send-grid {grid-template-columns:1fr;}
+}
+@media screen and (max-width:560px) {
+ .whatsapp-main :is(.mode-grid,.content-mode-grid,.bulletin-period-grid) {grid-template-columns:1fr;}
+ .whatsapp-main .connection-actions {flex-direction:column;}
+}
