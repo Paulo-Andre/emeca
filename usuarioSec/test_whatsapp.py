@@ -1963,7 +1963,7 @@ class WhatsAppExclusaoMensagemTests(TestCase):
         self.assertContains(resposta, "Apagar para todos")
 
 
-class SidebarFlutuanteAutomaticoTests(TestCase):
+class SidebarUnificadoTests(TestCase):
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=False)
     def test_sidebar_exibe_botao_manual_e_css_novo_e_carregado(self, _gateway):
         usuario = get_user_model().objects.create_user(
@@ -1978,9 +1978,9 @@ class SidebarFlutuanteAutomaticoTests(TestCase):
         self.assertContains(resposta, 'aria-controls="emeca-sidebar-nav"')
         self.assertContains(resposta, 'aria-expanded="true"')
         self.assertContains(resposta, "js/emeca-sidebar.js")
-        self.assertContains(resposta, "20261017-sidebar-hover-overlay-06")
+        self.assertContains(resposta, "20261208-layout-02")
 
-    def test_css_menu_flutuante_preserva_largura_do_conteudo(self):
+    def test_css_menu_manual_preserva_largura_do_conteudo(self):
         from pathlib import Path
         from django.contrib.staticfiles.finders import find
         caminho = find("css/school-ui.css")
@@ -1988,6 +1988,7 @@ class SidebarFlutuanteAutomaticoTests(TestCase):
         css = Path(caminho).read_text(encoding="utf-8")
         self.assertIn("position: fixed !important", css)
         self.assertIn("body:has(> .sidebar)", css)
-        self.assertIn("padding-left: 76px", css)
-        self.assertIn(".sidebar:is(:hover, :focus-within)", css)
-        self.assertNotIn(".sidebar.is-collapsed", css)
+        self.assertIn("--emeca-sidebar-width:76px", css)
+        self.assertIn("--emeca-sidebar-width:248px", css)
+        self.assertIn("padding-left:var(--emeca-sidebar-width)", css)
+        self.assertNotIn(".sidebar:is(:hover, :focus-within)", css)

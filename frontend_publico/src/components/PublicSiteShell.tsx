@@ -74,14 +74,14 @@ export default function PublicSiteShell({ children }: { children: ReactNode }) {
 
             <div className="school-public-actions">
               {paginas.boletim && (
-                <a className="shell-report" href="/boletim/" onClick={closeMenu}>
+                <a className="shell-report" aria-label="Consultar boletim" href="/boletim/" onClick={closeMenu}>
                   <FileText size={20} />
                   <span>Boletim</span>
                 </a>
               )}
 
               {paginas.matricula && (
-                <a className="shell-enrollment active" href="/matricula-escolar/" onClick={closeMenu}>
+                <a className="shell-enrollment active" aria-label="Matrícula escolar" href="/matricula-escolar/" onClick={closeMenu}>
                   <ClipboardPenLine size={20} />
                   <span>Matrícula</span>
                 </a>

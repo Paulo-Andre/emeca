@@ -1,18 +1,18 @@
 :root {
-  --public-wine: #395723;
-  --public-wine-dark: #243b17;
-  --public-wine-soft: #eef4ea;
-  --public-gold: #d4aa00;
-  --public-gold-bright: #ffc200;
-  --public-gold-soft: #fff8dc;
-  --public-blue: #800000;
-  --public-green: #395723;
-  --public-green-soft: #eef4ea;
-  --public-bg: #f5f8f2;
+  --public-wine: #214632;
+  --public-wine-dark: #163527;
+  --public-wine-soft: #eaf3e9;
+  --public-gold: #b48d28;
+  --public-gold-bright: #f0c65a;
+  --public-gold-soft: #fff5d7;
+  --public-blue: #245b83;
+  --public-green: #214632;
+  --public-green-soft: #eaf3e9;
+  --public-bg: #fbf8ef;
   --public-surface: #ffffff;
-  --public-text: #374033;
-  --public-muted: #697263;
-  --public-border: #dde5d7;
+  --public-text: #233c32;
+  --public-muted: #526257;
+  --public-border: #dce2d8;
   --public-danger: #b42318;
   --public-shadow: 0 18px 48px rgba(42,67,29,.11);
 }
@@ -274,3 +274,7 @@
     width: 100%;
   }
 }
+
+.public-page {background:var(--public-bg);}
+.matricula-info {border-radius:16px;box-shadow:none;}
+.matricula-btn-primary {box-shadow:none;}

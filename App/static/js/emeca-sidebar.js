@@ -11,10 +11,12 @@
   let desktopCollapsed = false;
   try { desktopCollapsed = localStorage.getItem(key) === "1"; } catch (_) {}
   let collapsed = mobile.matches || desktopCollapsed;
-  sidebar.querySelectorAll(".nav-item").forEach(item => {
+  sidebar.querySelectorAll(".nav-item,.sidebar-subitem").forEach(item => {
     const label = item.querySelector("span")?.textContent.trim();
     if (label) { item.setAttribute("aria-label", label); item.title = label; }
-    if (item.classList.contains("active") && item.tagName === "A") item.setAttribute("aria-current", "page");
+    if (item.classList.contains("active") && item.tagName === "A") {
+      item.setAttribute("aria-current", new URL(item.href).pathname === location.pathname ? "page" : "location");
+    }
   });
   function apply() {
     sidebar.classList.toggle("is-collapsed", collapsed);

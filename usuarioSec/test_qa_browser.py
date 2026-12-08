@@ -162,3 +162,101 @@ class QANavegadorWhatsAppTests(StaticLiveServerTestCase):
             contexto.close()
             navegador.close()
             motor.stop()
+
+
+@unittest.skipUnless(sync_playwright, "Requer Playwright no workflow de navegador")
+class QANavegadorLayoutTests(StaticLiveServerTestCase):
+    """O mesmo menu deve sobreviver à navegação e desaparecer na impressão."""
+    def setUp(self):
+        from historico.models import Aluno, RegistroAcademico
+        self.user = get_user_model().objects.create_superuser(
+            username="qa_layout", password="SenhaSinteticaLayout!2026",
+            email="layout@example.invalid",
+        )
+        self.aluno = Aluno.objects.create(
+            codigo=987654, nome="ALUNO FICTICIO DE LAYOUT",
+            nascimento="10/05/2015",
+        )
+        RegistroAcademico.objects.create(
+            aluno=self.aluno, nome_original=self.aluno.nome,
+            ano=2025, serie=5, resultado="APROVADO",
+        )
+        self.client.force_login(self.user)
+
+    def abrir(self, largura, altura):
+        motor = sync_playwright().start()
+        self.addCleanup(motor.stop)
+        navegador = motor.chromium.launch(headless=True, args=["--no-sandbox"])
+        self.addCleanup(navegador.close)
+        contexto = navegador.new_context(viewport={"width": largura, "height": altura})
+        self.addCleanup(contexto.close)
+        contexto.add_cookies([{
+            "name": settings.SESSION_COOKIE_NAME,
+            "value": self.client.cookies[settings.SESSION_COOKIE_NAME].value,
+            "url": self.live_server_url,
+        }])
+        contexto.route("https://**/*", lambda route: route.abort())
+        pagina = contexto.new_page()
+        return pagina
+
+    def navegar(self, pagina, nome, args=None):
+        from django.urls import reverse
+        resposta = pagina.goto(
+            self.live_server_url + reverse(nome, args=args or []),
+            wait_until="domcontentloaded",
+        )
+        self.assertEqual(resposta.status, 200, nome)
+        pagina.locator("body > .sidebar.emeca-menu-ready").wait_for()
+        self.assertEqual(pagina.locator("body > .sidebar").count(), 1, nome)
+        self.assertEqual(pagina.locator(".document-sidebar").count(), 0, nome)
+        self.assertTrue(pagina.locator(".sidebar-toggle").is_visible(), nome)
+        self.assertEqual(pagina.locator(".sidebar").evaluate(
+            "(e) => getComputedStyle(e).backgroundColor"), "rgb(33, 70, 50)", nome)
+
+    def test_desktop_menu_persiste_em_modulos_e_historico_imprime_sem_menu(self):
+        pagina = self.abrir(1366, 850)
+        self.navegar(pagina, "historico:inicio")
+        menu = pagina.locator(".sidebar")
+        botao = pagina.locator(".sidebar-toggle")
+        self.assertAlmostEqual(menu.bounding_box()["width"], 248, delta=1)
+        botao.click()
+        self.assertEqual(botao.get_attribute("aria-expanded"), "false")
+        self.assertAlmostEqual(menu.bounding_box()["width"], 76, delta=1)
+        for nome in ("dashboard", "telaDeclaracao", "importar_alunos",
+                     "gerenciar_acessos", "site_publico:gestao_site",
+                     "site_publico:gestao_boletins"):
+            with self.subTest(modulo=nome):
+                self.navegar(pagina, nome)
+                self.assertEqual(botao.get_attribute("aria-expanded"), "false")
+                self.assertAlmostEqual(menu.bounding_box()["width"], 76, delta=1)
+                self.assertGreaterEqual(pagina.locator("body > main").bounding_box()["x"], 75)
+        self.navegar(pagina, "historico:historico", [self.aluno.codigo])
+        self.assertEqual(botao.get_attribute("aria-expanded"), "false")
+        self.assertAlmostEqual(menu.bounding_box()["width"], 76, delta=1)
+        self.assertGreaterEqual(pagina.locator(".document-app-shell").bounding_box()["x"], 75)
+        botao.click()
+        self.assertAlmostEqual(menu.bounding_box()["width"], 248, delta=1)
+        QANavegadorWhatsAppTests.salvar_tela(pagina, "historico_layout_desktop.png")
+        pagina.emulate_media(media="print")
+        self.assertFalse(menu.is_visible())
+        self.assertFalse(pagina.locator(".editor-toolbar").is_visible())
+        self.assertTrue(pagina.locator(".document-sheet").is_visible())
+        self.assertAlmostEqual(pagina.locator(".document-sheet").bounding_box()["width"], 210 * 96 / 25.4, delta=2)
+
+    def test_mobile_historico_menu_teclado_e_folha_em_area_rolavel(self):
+        pagina = self.abrir(390, 844)
+        self.navegar(pagina, "historico:historico", [self.aluno.codigo])
+        botao = pagina.locator(".sidebar-toggle")
+        nav = pagina.locator(".sidebar-nav")
+        self.assertEqual(botao.get_attribute("aria-expanded"), "false")
+        self.assertFalse(nav.is_visible())
+        botao.click()
+        self.assertTrue(nav.is_visible())
+        pagina.keyboard.press("Escape")
+        self.assertFalse(nav.is_visible())
+        self.assertEqual(botao.get_attribute("aria-expanded"), "false")
+        self.assertTrue(pagina.locator(".document-shell").evaluate(
+            "(e) => e.scrollWidth > e.clientWidth"
+        ))
+        self.assertLessEqual(pagina.evaluate("document.documentElement.scrollWidth"), 391)
+        QANavegadorWhatsAppTests.salvar_tela(pagina, "historico_layout_mobile.png")

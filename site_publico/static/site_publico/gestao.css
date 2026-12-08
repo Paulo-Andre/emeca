@@ -2830,3 +2830,37 @@
   font-size: 9px;
   line-height: 1.5;
 }
+
+/* A gestão do portal usa os mesmos tokens da Secretaria, não uma paleta paralela. */
+@media screen {
+  .site-manager-page {
+    --mgr-green:var(--school-primary-strong);
+    --mgr-green-dark:#163527;
+    --mgr-green-soft:var(--school-accent-soft);
+    --mgr-red:var(--school-danger);
+    --mgr-gold:#b48d28;
+    --mgr-blue:var(--school-primary);
+    --mgr-bg:var(--school-bg);
+    --mgr-text:var(--school-text);
+    --mgr-muted:var(--school-muted);
+    --mgr-border:var(--school-border);
+    --mgr-shadow:var(--school-shadow-soft);
+  }
+  .site-manager-page .manager-hero {background:var(--school-primary-strong);box-shadow:none;border-radius:var(--school-radius);}
+  .site-manager-page .manager-kicker {color:#f2e2a5;}
+  .site-manager-page .manager-btn {min-height:44px;border-radius:var(--school-radius-sm);font-size:13px;}
+  .site-manager-page .manager-btn--primary {background:var(--school-primary);box-shadow:none;}
+  .site-manager-page .manager-btn--primary:hover {background:var(--school-primary-hover);}
+  .site-manager-page .manager-btn--secondary {background:var(--school-surface);border-color:var(--school-border);color:var(--school-primary-strong);}
+  .site-manager-page .page-status-card {border-color:var(--school-border);border-radius:var(--school-radius);box-shadow:none;}
+  .site-manager-page .manager-table-card {border-color:var(--school-border);border-radius:var(--school-radius);box-shadow:none;max-width:100%;overflow-x:auto;}
+  .site-manager-page .manager-section__heading {flex-wrap:wrap;}
+  .site-manager-page .manager-section__heading h2 {font-size:1.1rem;}
+  .site-manager-page .manager-section__heading > a {font-size:13px;}
+  .site-manager-page .site-manager-main {padding:clamp(20px,3vw,38px) clamp(16px,4vw,56px) 56px;max-width:1400px;width:100%;margin-inline:auto;}
+}
+@media screen and (max-width:680px) {
+  .site-manager-page .manager-hero {align-items:flex-start;flex-direction:column;padding:20px;gap:16px;}
+  .site-manager-page .manager-hero__actions {justify-content:flex-start;}
+  .site-manager-page .site-manager-main {padding:20px 12px 36px;}
+}

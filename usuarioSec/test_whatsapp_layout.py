@@ -58,7 +58,8 @@ class WhatsAppInboxDesignTests(TestCase):
             composer.index('id="attachPdfButton"'),
             composer.index('id="replyMessage"'),
         )
-        self.assertIn("20261023-compose-tools-01", html)
+        # O cache-buster deve acompanhar a versão atual, não uma data histórica fixa.
+        self.assertRegex(html, r'whatsapp-inbox-redesign\.css\?v=\d{8}-[a-zA-Z0-9-]+"')
 
     def test_composer_responsivo_na_folha_estatica(self):
         caminho = finders.find("css/whatsapp-inbox-redesign.css")

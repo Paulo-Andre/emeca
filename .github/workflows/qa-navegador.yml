@@ -6,10 +6,31 @@ on:
     paths:
       - ".github/workflows/qa-navegador.yml"
       - "usuarioSec/test_qa_browser.py"
-      - "usuarioSec/templates/whatsapp_mensagens.html"
-      - "usuarioSec/static/css/whatsapp*.css"
+      - "usuarioSec/templates/**"
+      - "usuarioSec/static/css/**"
+      - "App/static/**"
       - "App/settings.py"
+      - "historico/templates/**"
+      - "historico/static/**"
+      - "site_publico/templates/**"
+      - "site_publico/static/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/qa-navegador.yml"
+      - "usuarioSec/test_qa_browser.py"
+      - "usuarioSec/templates/**"
+      - "usuarioSec/static/css/**"
+      - "App/static/**"
+      - "App/settings.py"
+      - "historico/templates/**"
+      - "historico/static/**"
+      - "site_publico/templates/**"
+      - "site_publico/static/**"
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   usabilidade:
@@ -42,7 +63,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: qa-telas-whatsapp-sinteticas
+          name: qa-telas-emeca-sinteticas
           path: qa_screens/
           if-no-files-found: ignore
           retention-days: 7

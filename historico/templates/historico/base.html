@@ -11,7 +11,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
 
   <link rel="stylesheet" href="{% static 'historico/css/app.css' %}?v=20261010-06">
-  <link rel="stylesheet" href="{% static 'css/school-ui.css' %}?v=20261017-sidebar-hover-overlay-06">
+  {% include 'includes/school_styles.html' %}
   <link rel="stylesheet" href="{% static 'historico/css/unificado.css' %}?v=20261015-01">
   {% block extra_head %}{% endblock %}
 </head>
@@ -28,7 +28,7 @@
   </main>
 
   {% if request.user.is_authenticated %}
-    <script>lucide.createIcons();</script>
+    <script>if (window.lucide) window.lucide.createIcons();</script>
   {% endif %}
   {% block extra_js %}{% endblock %}
 </body>

@@ -1,15 +1,15 @@
 :root {
-  --shell-wine: #395723;
-  --shell-wine-dark: #243b17;
-  --shell-wine-soft: #eef4ea;
-  --shell-gold: #d4aa00;
-  --shell-gold-bright: #ffc200;
-  --shell-blue: #800000;
-  --shell-green: #395723;
-  --shell-text: #374033;
-  --shell-muted: #697263;
-  --shell-border: #dde5d7;
-  --shell-bg: #f5f8f2;
+  --shell-wine: #214632;
+  --shell-wine-dark: #163527;
+  --shell-wine-soft: #eaf3e9;
+  --shell-gold: #b48d28;
+  --shell-gold-bright: #f0c65a;
+  --shell-blue: #245b83;
+  --shell-green: #214632;
+  --shell-text: #233c32;
+  --shell-muted: #526257;
+  --shell-border: #dce2d8;
+  --shell-bg: #fbf8ef;
 }
 
 .school-public-shell {
@@ -1182,4 +1182,47 @@
     min-width: 42px;
     padding: 0;
   }
+}
+
+/* A matrícula usa o mesmo cabeçalho compacto e a mesma identidade do portal Django. */
+.school-public-shell {background:var(--shell-bg);color:var(--shell-text);}
+.school-public-shell .school-public-header {position:relative;top:auto;padding:0;background:#fffdf7;border-bottom:1px solid #e6e1d4;box-shadow:none;backdrop-filter:none;}
+.school-public-shell .school-public-frame {width:min(1240px,calc(100% - 48px));margin:auto;border:0;border-radius:0;background:transparent;box-shadow:none;}
+.school-public-shell .school-public-header__top {min-height:94px;padding:14px 0;gap:18px;}
+.school-public-shell .school-public-header__top .school-public-brand {gap:12px;min-width:0;}
+.school-public-shell .school-public-header__top .school-public-brand img {width:62px;height:62px;object-fit:contain;padding:0;}
+.school-public-shell .school-public-brand strong {color:#214632;font-size:clamp(18px,2.1vw,26px);line-height:1.12;}
+.school-public-shell .school-public-brand small {font-size:13px;color:var(--shell-muted);font-weight:500;}
+.school-public-shell .school-public-actions {gap:10px;}
+.school-public-shell .school-public-actions :is(.shell-report,.shell-enrollment) {min-height:44px;padding:0 17px;border-radius:8px;box-shadow:none;font:700 14px/1.2 Inter,sans-serif;transform:none;}
+.school-public-shell .school-public-actions .shell-report {background:#245b83!important;border-color:#245b83!important;color:#fff!important;}
+.school-public-shell .school-public-actions .shell-enrollment {background:#a03732!important;border-color:#a03732!important;color:#fff!important;}
+.school-public-shell .school-public-nav-band {position:sticky;top:0;z-index:200;width:100%;background:#214632;box-shadow:none;border-radius:0;}
+.school-public-shell .school-public-nav-band .school-public-nav {min-height:54px;width:min(1240px,calc(100% - 48px));margin:auto;padding:0;gap:2px;justify-content:flex-start;}
+.school-public-shell .school-public-nav-band :is(.shell-nav-main,.school-public-more) {flex:0 1 auto;}
+.school-public-shell .school-public-nav-band :is(.shell-nav-main,.school-public-more > summary) {min-height:54px;padding:0 14px;gap:8px;font-size:14px;font-weight:650;}
+.school-public-shell .school-public-nav-band :is(.shell-nav-main,.school-public-more)::before {display:none;}
+.school-public-shell .school-public-nav-band :is(.shell-nav-main,.school-public-more > summary) svg {width:18px;height:18px;flex:0 0 18px;}
+.school-public-shell .school-public-nav-accent {height:3px;border-radius:0;grid-template-columns:75fr 25fr;}
+.school-public-shell .school-public-nav-accent span:first-child {background:#f0c65a;}
+.school-public-shell .school-public-nav-accent span:last-child {background:#a03732;}
+.school-public-shell .school-public-footer {background:#214632;}
+.school-public-shell :is(a,button,summary):focus-visible {outline:3px solid #245b83;outline-offset:3px;}
+.school-public-shell .school-public-nav-band :is(a,button,summary):focus-visible {outline-color:#f0c65a;outline-offset:-4px;}
+@media (max-width:1020px) {
+  .school-public-shell .school-public-nav-band {min-height:54px;padding:5px 0 0;}
+  .school-public-shell .school-public-nav-band .shell-menu-button {background:#f0c65a;color:#214632;box-shadow:none;border-radius:7px;}
+  .school-public-shell .school-public-nav-band .school-public-nav {left:0;right:0;top:100%;width:auto;margin:0;padding:8px;gap:2px;background:#214632;max-height:calc(100dvh - 65px);overflow:auto;}
+  .school-public-shell .school-public-nav-band :is(.shell-nav-main,.school-public-more) {flex:0 0 auto;width:100%;}
+  .school-public-shell .school-public-nav-band :is(.shell-nav-main,.school-public-more > summary) {min-height:44px;padding:0 12px;justify-content:flex-start;}
+}
+@media (max-width:720px) {
+  .school-public-shell .school-public-frame {width:calc(100% - 32px);}
+  .school-public-shell .school-public-header__top {flex-wrap:wrap;min-height:0;gap:10px;}
+  .school-public-shell .school-public-header__top .school-public-brand {flex-basis:100%;}
+  .school-public-shell .school-public-header__top .school-public-brand img {width:48px;height:48px;}
+  .school-public-shell .school-public-brand small {display:block;}
+  .school-public-shell .school-public-actions {width:100%;justify-content:flex-start;flex-wrap:wrap;}
+  .school-public-shell .school-public-actions :is(.shell-report,.shell-enrollment) {width:auto;min-width:0;padding:0 14px;}
+  .school-public-shell .school-public-actions :is(.shell-report,.shell-enrollment) span {display:inline;}
 }

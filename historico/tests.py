@@ -1397,8 +1397,12 @@ class DocumentoAutenticadoTests(TestCase):
         self.assertContains(response, "historico/css/document.css")
         self.assertContains(response, "data:image/jpeg;base64,/9j/")
         self.assertContains(response, "historico/css/print-fidelity.css")
-        self.assertNotContains(response, "school-ui.css")
-        self.assertNotContains(response, 'class="sidebar"')
+        self.assertContains(response, 'school-ui.css')
+        self.assertContains(response, 'media="screen"')
+        self.assertContains(response, 'class="sidebar"')
+        self.assertContains(response, 'id="emeca-sidebar-nav"')
+        self.assertNotContains(response, 'class="document-sidebar screen-only"')
+        self.assertContains(response, 'js/emeca-sidebar.js')
 
     def test_emissao_exige_login(self):
         self.client.logout()
