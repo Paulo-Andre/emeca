@@ -371,8 +371,8 @@ def obter_mensagens_chat(jid):
     return _request("GET", f"chat/{session_id}/{jid_codificado}")
 
 
-def enviar_mensagem_chat(jid, texto):
-    session_id = quote(sessao_atual_id(), safe="")
+def enviar_mensagem_chat(jid, texto, *, sessao_id=None):
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     jid_codificado = quote(jid, safe="")
     return _request(
         "POST",
