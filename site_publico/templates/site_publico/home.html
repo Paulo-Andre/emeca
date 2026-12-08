@@ -9,7 +9,9 @@
         {% for item in slides_home %}
           <article class="hero-slide{% if forloop.first %} is-active{% endif %}" data-slide>
             {% if item.imagem %}
-              <img src="{{ item.imagem }}" alt="">
+              <img src="{{ item.imagem }}" alt="" {% if not forloop.first %}loading="lazy"{% endif %}>
+            {% else %}
+              <div class="school-illustration" aria-hidden="true"><i data-lucide="book-open"></i></div>
             {% endif %}
             <div class="hero-slide__veil"></div>
             <div class="hero-slide__content">
@@ -27,6 +29,7 @@
         {% endfor %}
         {% if slides_home|length == 1 %}
           <article class="hero-slide hero-slide--learning" data-slide>
+          <div class="school-illustration" aria-hidden="true"><i data-lucide="book-open"></i></div>
             <div class="hero-slide__veil"></div>
             <div class="hero-slide__content">
               <span class="hero-badge">Nossa escola</span>
@@ -43,6 +46,7 @@
         {% endif %}
       {% else %}
         <article class="hero-slide hero-slide--institutional is-active" data-slide>
+          <div class="school-illustration" aria-hidden="true"><i data-lucide="book-open"></i></div>
           <div class="hero-slide__veil"></div>
           <div class="hero-slide__content">
             <span class="hero-badge">Bem-vindos</span>
@@ -58,6 +62,7 @@
         </article>
 
         <article class="hero-slide hero-slide--learning" data-slide>
+          <div class="school-illustration" aria-hidden="true"><i data-lucide="book-open"></i></div>
           <div class="hero-slide__veil"></div>
           <div class="hero-slide__content">
             <span class="hero-badge">{{ secoes_site.home_fallback_slide.rotulo|default:"Aprender e participar" }}</span>
@@ -134,8 +139,8 @@
 </section>
 {% endif %}
 
-<section class="section">
-  <div class="section-heading section-heading--center">
+<section class="section home-services">
+  <div class="section-heading">
     <span class="section-kicker">{{ secoes_site.home_acesso.rotulo|default:"Acesso rápido" }}</span>
     <h2>{{ secoes_site.home_acesso.titulo|default:"Informações e serviços da escola" }}</h2>
     <p>{{ secoes_site.home_acesso.texto|default:"Encontre rapidamente os principais caminhos para estudantes e famílias." }}</p>
@@ -144,6 +149,14 @@
   {% if secoes_site.home_acesso.imagem %}<img class="editable-public-image" src="{{ secoes_site.home_acesso.imagem.url }}" alt="">{% endif %}
 
   <div class="quick-grid">
+    {% if paginas_ativas.boletim %}
+    <a class="quick-card quick-card--blue" href="{% url 'site_publico:boletim' %}">
+      <span class="quick-card__icon"><i data-lucide="notebook-tabs"></i></span>
+      <strong>Boletim escolar</strong>
+      <span>Consulte as notas e faltas do estudante.</span>
+      <em>Consultar <i data-lucide="arrow-up-right"></i></em>
+    </a>
+    {% endif %}
     {% if paginas_ativas.matricula %}
     <a class="quick-card quick-card--red" href="{% url 'site_publico:matricula_landing' %}">
       <span class="quick-card__icon"><i data-lucide="clipboard-pen-line"></i></span>
