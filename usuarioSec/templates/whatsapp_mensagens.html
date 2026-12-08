@@ -1379,6 +1379,7 @@
         if (replySending) return;
         if (replyMessage.value.trim() || replyFile.files?.length || quotedMessage) {
           if (quiet || !confirm("Descartar a mensagem ou anexo preparado para a conversa anterior?")) return;
+          replyToken = null;
           replyMessage.value = "";
           replyFile.value = "";
           replyMessage.style.height = "auto";
@@ -1954,13 +1955,25 @@
       waSelectedContact.hidden = true;
       waContactSearch.value = "";
       waNewNumber.value = "";
+      if (newChatSending) return;
+      if (newChatToken && !confirm("Um envio anterior pode ter sido aceito. Você já conferiu o histórico?")) return;
+      newChatToken = null;
+      ++waSearchVersion;
+      document.getElementById("waNewFile").value = "";
       waNewMessage.value = "";
       waContactResults.hidden = true;
       waNewChatStatus.textContent = "";
       newChatDialog.showModal();
       setTimeout(() => waContactSearch.focus(), 50);
     });
-    document.getElementById("closeNewChat").addEventListener("click", () => newChatDialog.close());
+    document.getElementById("closeNewChat").addEventListener("click", () => { if (!newChatSending) newChatDialog.close(); });
+    newChatDialog.addEventListener("cancel", event => { if (newChatSending) event.preventDefault(); });
+    waNewNumber.addEventListener("input", () => {
+      waSelectedJid.value = "";
+      waSelectedContact.hidden = true;
+      waContactResults.hidden = true;
+      ++waSearchVersion;
+    });
 
     let waSearchTimer = null;
     let waSearchVersion = 0;
@@ -2011,6 +2024,7 @@
 
     let newChatSending = false;
     let newChatToken = null;
+    const tokenEnvio = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,"0")).join("");
     newChatForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (newChatSending) return;
@@ -2030,7 +2044,7 @@
       if (waNewNumber.value) body.append("numero", waNewNumber.value);
       body.append("mensagem", message);
       body.append("csrfmiddlewaretoken", csrfToken());
-      if (!newChatToken) newChatToken = crypto.randomUUID();
+      if (!newChatToken) newChatToken = tokenEnvio();
       body.append("envio_id", newChatToken);
       const submit = newChatForm.querySelector('button[type="submit"]');
       newChatSending = true;
@@ -2127,6 +2141,7 @@
     });
 
     let replySending = false;
+    let replyToken = null;
     replyForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (replySending) return;
@@ -2142,6 +2157,8 @@
       replyStatus.className = "wa-reply-status";
 
       const formData = new FormData(replyForm);
+      if (!replyToken) replyToken = tokenEnvio();
+      formData.append("envio_id", replyToken);
       try {
         let resp;
         if (attachment) {
@@ -2149,6 +2166,7 @@
           body.append("jid", activeJid);
           body.append("arquivo", attachment);
           body.append("legenda", text);
+          body.append("envio_id", replyToken);
           body.append("csrfmiddlewaretoken", csrfToken());
           resp = await waFetch("{% url 'whatsapp_enviar_midia_api' %}", {
             method: "POST", body, headers: {"X-CSRFToken": csrfToken()}
@@ -2173,6 +2191,7 @@
         }
         const data = await resp.json();
         if (!resp.ok || !data.ok) throw new Error(data.erro || "Não foi possível enviar.");
+        replyToken = null;
         replyMessage.value = "";
         replyFile.value = "";
         replyMessage.style.height = "auto";
