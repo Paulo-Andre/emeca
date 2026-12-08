@@ -1375,6 +1375,18 @@
     async function openChat(chat, quiet=false) {
       if (!chat?.jid) return;
       const switched = chat.jid !== activeJid;
+      if (switched && activeJid) {
+        if (replySending) return;
+        if (replyMessage.value.trim() || replyFile.files?.length || quotedMessage) {
+          if (quiet || !confirm("Descartar a mensagem ou anexo preparado para a conversa anterior?")) return;
+          replyMessage.value = "";
+          replyFile.value = "";
+          replyMessage.style.height = "auto";
+          quotedMessage = null;
+          quotedBanner.hidden = true;
+          quotedPreview.textContent = "";
+        }
+      }
       activeJid = chat.jid;
       replyJid.value = chat.jid;
       updateChatActionButtons(chat);
@@ -1951,9 +1963,12 @@
     document.getElementById("closeNewChat").addEventListener("click", () => newChatDialog.close());
 
     let waSearchTimer = null;
+    let waSearchVersion = 0;
     waContactSearch.addEventListener("input", () => {
       clearTimeout(waSearchTimer);
+      const version = ++waSearchVersion;
       const q = waContactSearch.value.trim();
+      waContactResults.hidden = true;
       waSelectedJid.value = "";
       waSelectedContact.hidden = true;
       if (q.length < 2) {
@@ -1964,6 +1979,8 @@
         try {
           const resp = await waFetch("{% url 'whatsapp_buscar_contatos_wa' %}?q=" + encodeURIComponent(q));
           const data = await resp.json();
+          if (version !== waSearchVersion) return;
+          if (!resp.ok || !Array.isArray(data.results)) throw new Error("Falha ao pesquisar contatos.");
           waContactResults.innerHTML = "";
           (data.results || []).forEach(item => {
             const button = document.createElement("button");
@@ -1985,13 +2002,18 @@
           });
           waContactResults.hidden = !(data.results || []).length;
         } catch (_) {
-          waContactResults.hidden = true;
+          if (version !== waSearchVersion) return;
+          waContactResults.textContent = "Não foi possível pesquisar contatos.";
+          waContactResults.hidden = false;
         }
       }, 250);
     });
 
+    let newChatSending = false;
+    let newChatToken = null;
     newChatForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (newChatSending) return;
       const message = waNewMessage.value.trim();
       const attachment = document.getElementById("waNewFile").files?.[0];
       if (!message && !attachment) {
@@ -2008,6 +2030,11 @@
       if (waNewNumber.value) body.append("numero", waNewNumber.value);
       body.append("mensagem", message);
       body.append("csrfmiddlewaretoken", csrfToken());
+      if (!newChatToken) newChatToken = crypto.randomUUID();
+      body.append("envio_id", newChatToken);
+      const submit = newChatForm.querySelector('button[type="submit"]');
+      newChatSending = true;
+      submit.disabled = true;
       waNewChatStatus.textContent = "Enviando…";
       try {
         const resp = await waFetch("{% url 'whatsapp_nova_conversa_api' %}", {
@@ -2017,7 +2044,10 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.ok) throw new Error(data.erro || "Não foi possível enviar.");
-        waNewChatStatus.textContent = attachment ? "Arquivo enviado." : "Mensagem enviada.";
+        newChatToken = null;
+        waNewMessage.value = "";
+        document.getElementById("waNewFile").value = "";
+        waNewChatStatus.textContent = "Envio aceito pelo WhatsApp. Confira a entrega na conversa.";
         await refreshChats();
         const chat = chats.find(item => item.jid === data.jid || item.phoneJid === data.jid);
         if (chat) {
@@ -2027,7 +2057,10 @@
           setTimeout(() => newChatDialog.close(), 500);
         }
       } catch (err) {
-        waNewChatStatus.textContent = err.message;
+        waNewChatStatus.textContent = err.message + " Confira a conversa antes de repetir o envio.";
+      } finally {
+        newChatSending = false;
+        submit.disabled = false;
       }
     });
 
@@ -2093,13 +2126,17 @@
       replyStatus.className = "wa-reply-status";
     });
 
+    let replySending = false;
     replyForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (replySending) return;
       const text = replyMessage.value.trim();
       const attachment = replyFile.files?.[0];
       if (!activeJid || (!text && !attachment)) return;
 
       const button = document.getElementById("sendReply");
+      const sendingJid = activeJid;
+      replySending = true;
       button.disabled = true;
       replyStatus.textContent = "Enviando…";
       replyStatus.className = "wa-reply-status";
@@ -2142,15 +2179,16 @@
         quotedMessage = null;
         quotedBanner.hidden = true;
         quotedPreview.textContent = "";
-        replyStatus.textContent = attachment ? "Arquivo enviado." : "Mensagem enviada.";
+        replyStatus.textContent = "Envio aceito pelo WhatsApp. Confira a entrega na conversa.";
         replyStatus.className = "wa-reply-status success";
-        const current = chats.find(c => c.jid === activeJid) || {jid:activeJid};
-        setTimeout(() => openChat(current, true), 500);
+        const current = chats.find(c => c.jid === sendingJid) || {jid:sendingJid};
+        setTimeout(() => { if (activeJid === sendingJid) openChat(current, true); }, 500);
         setTimeout(refreshChats, 900);
       } catch (err) {
         replyStatus.textContent = err.message;
         replyStatus.className = "wa-reply-status error";
       } finally {
+        replySending = false;
         button.disabled = false;
         replyMessage.focus();
       }
