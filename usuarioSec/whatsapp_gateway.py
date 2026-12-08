@@ -85,8 +85,8 @@ def _request(method, path, payload=None):
         ) from exc
 
 
-def obter_sessao():
-    session_id = quote(sessao_atual_id(), safe="")
+def obter_sessao(sessao_id=None):
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     return _request("GET", f"sessions/{session_id}")
 
 

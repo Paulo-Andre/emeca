@@ -115,6 +115,20 @@ docker compose run --rm --no-deps -T -e SKIP_DJANGO_INIT=1 web python manage.py 
 docker compose run --rm --no-deps -T -e SKIP_DJANGO_INIT=1 -e DJANGO_DB_ENGINE=sqlite -e DJANGO_DB_PATH=/tmp/qa.sqlite3 \
   -e DJANGO_DATA_DIR=/tmp/qa-data -e DJANGO_DEBUG=1 -e DJANGO_SECURE_SSL_REDIRECT=0 \
   -e DJANGO_RATE_LIMIT_ENABLED=0 -e WA_AKG_BASE_URL= -e WA_AKG_API_KEY= web python manage.py test usuarioSec.test_limpeza_sessao_whatsapp --noinput
+# Ensaiar as migrações sobre uma cópia do snapshot, antes de trocar serviços.
+cp -- "$backup/emeca.sqlite3" "$backup/ensaio.sqlite3"
+docker compose run --rm --no-deps -T -e SKIP_DJANGO_INIT=1 \
+  -e "DJANGO_DB_PATH=/backups/$(basename "$backup")/ensaio.sqlite3" web python manage.py migrate --noinput
+python3 - "$backup/ensaio.sqlite3" <<'PY'
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as con:
+    if con.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+        raise SystemExit("Falha no ensaio de migração.")
+    if not con.execute("SELECT 1 FROM django_migrations WHERE app=? AND name=?",
+                       ("usuarioSec", "0020_limpeza_whatsapp_lotes")).fetchone():
+        raise SystemExit("Migração da limpeza não aplicada ao ensaio.")
+PY
+rm -- "$backup/ensaio.sqlite3"
 check_queue
 # Revalidar identidade imediatamente antes da troca.
 python3 - <<'PY'

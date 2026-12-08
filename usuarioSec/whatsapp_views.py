@@ -733,11 +733,12 @@ def whatsapp_desconectar(request):
         return redirect(destino)
 
     try:
-        sessao_id = sessao_atual_id()
+        sessao_id = (request.headers.get("X-EMECA-WA-SESSION")
+                     or request.POST.get("wa_session_id") or sessao_atual_id()).strip()
         if limpeza_historico_pendente() and acao == "pausar":
             messages.info(request, "A limpeza está pendente. Use os controles em Gerenciamento.")
             return redirect(destino)
-        sessao = obter_sessao()
+        sessao = obter_sessao(sessao_id)
         sessao = sessao if isinstance(sessao, dict) else {}
         dados = sessao.get("data") or {}
         dados = dados if isinstance(dados, dict) else {}
