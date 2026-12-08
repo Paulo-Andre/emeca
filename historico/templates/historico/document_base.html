@@ -11,76 +11,14 @@
   <script src="https://unpkg.com/lucide@latest"></script>
 
   <link rel="stylesheet" href="{% static 'historico/css/app.css' %}?v=20261010-06">
-  <link rel="stylesheet" href="{% static 'historico/css/document-screen-shell.css' %}?v=20261015-icons-01">
+  {% include 'includes/school_styles.html' with screen_only=True %}
+  <link rel="stylesheet" href="{% static 'historico/css/document-screen-shell.css' %}?v=20261208-layout-02">
   {% block extra_head %}{% endblock %}
 </head>
 
 <body class="document-app">
+  {% include 'includes/sidebar.html' %}
   <div class="document-app-shell">
-    <aside class="document-sidebar screen-only" aria-label="Navegação da secretaria">
-      <div class="document-sidebar__brand">
-        <img src="{% static 'imagens/logo.svg' %}" alt="">
-        <span class="document-sidebar__brand-copy">
-          <strong>E. M. Egídio Cordeiro Aquino</strong>
-          <span>Secretaria Digital</span>
-        </span>
-      </div>
-
-      <div class="document-nav-label">Atendimento</div>
-      <a class="document-nav-item" href="{% url 'dashboard' %}">
-        <i data-lucide="users-round"></i>
-        <span>Matrículas</span>
-      </a>
-      <a class="document-nav-item" href="{% url 'telaDeclaracao' %}">
-        <i data-lucide="file-text"></i>
-        <span>Declarações</span>
-      </a>
-      <a class="document-nav-item is-active" href="{% url 'historico:inicio' %}">
-        <i data-lucide="graduation-cap"></i>
-        <span>Histórico Escolar</span>
-      </a>
-
-      <div class="document-nav-label">Site público</div>
-      <a class="document-nav-item" href="{% url 'site_publico:gestao_site' %}">
-        <i data-lucide="panel-top"></i>
-        <span>Gestão do Site</span>
-      </a>
-
-      <div class="document-nav-label">Histórico</div>
-      <a class="document-nav-item is-subitem" href="{% url 'historico:inicio' %}">
-        <i data-lucide="layout-dashboard"></i>
-        <span>Painel</span>
-      </a>
-      <a class="document-nav-item is-subitem" href="{% url 'historico:aluno_novo' %}">
-        <i data-lucide="user-plus"></i>
-        <span>Novo aluno</span>
-      </a>
-      <a class="document-nav-item is-subitem" href="{% url 'historico:relatorios' %}">
-        <i data-lucide="files"></i>
-        <span>Relatórios</span>
-      </a>
-      <a class="document-nav-item is-subitem" href="{% url 'historico:integridade_dados' %}">
-        <i data-lucide="shield-check"></i>
-        <span>Conferir dados</span>
-      </a>
-
-      {% if request.user.is_superuser or perms.auth.add_user %}
-        <div class="document-nav-label">Administração</div>
-        <a class="document-nav-item is-subitem" href="{% url 'historico:importar_lista_alunos' %}">
-          <i data-lucide="users-round"></i>
-          <span>Atualizar lista</span>
-        </a>
-        <a class="document-nav-item is-subitem" href="{% url 'historico:importar_notas_pdf' %}">
-          <i data-lucide="file-up"></i>
-          <span>Importar notas</span>
-        </a>
-      {% endif %}
-
-      <a class="document-nav-item is-logout" href="{% url 'sair' %}">
-        <i data-lucide="log-out"></i>
-        <span>Sair</span>
-      </a>
-    </aside>
 
     <section class="document-workspace">
       <header class="document-workspace__topbar screen-only">
@@ -88,10 +26,10 @@
           <i data-lucide="graduation-cap"></i>
         </span>
         <div class="document-workspace__title">
-          <strong>Histórico oficial</strong>
+          <h1>Histórico oficial</h1>
           <span>Visualização e edição do documento escolar oficial</span>
         </div>
-        <a class="document-workspace__back" href="{% url 'historico:inicio' %}">
+        <a class="document-workspace__back" aria-label="Voltar ao Histórico" href="{% url 'historico:inicio' %}">
           <i data-lucide="arrow-left"></i>
           <span>Voltar ao Histórico</span>
         </a>
@@ -103,7 +41,7 @@
     </section>
   </div>
 
-  <script>lucide.createIcons();</script>
+  <script>if (window.lucide) window.lucide.createIcons();</script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>
