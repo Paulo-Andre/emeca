@@ -81,7 +81,7 @@ class HistoricoFalhasWhatsAppTests(TestCase):
             patch("usuarioSec.whatsapp_views.limpeza_historico_pendente",
                   return_value=True),
             patch("usuarioSec.management.commands.processar_envios_whatsapp.enviar_documento") as enviar,
-            patch("usuarioSec.whatsapp_views.excluir_historico_sessao") as limpar,
+            patch("usuarioSec.whatsapp_views.enfileirar") as limpar,
         ):
             response = self.client.get(reverse("whatsapp"))
         self.assertEqual(response.status_code, 200)
@@ -144,7 +144,7 @@ class HistoricoFalhasWhatsAppTests(TestCase):
             patch("usuarioSec.whatsapp_views.limpeza_historico_pendente",
                   return_value=False),
             patch("usuarioSec.management.commands.processar_envios_whatsapp.enviar_documento") as enviar,
-            patch("usuarioSec.whatsapp_views.excluir_historico_sessao") as limpar,
+            patch("usuarioSec.whatsapp_views.enfileirar") as limpar,
         ):
             response = self.client.get(reverse("whatsapp"))
         self.assertEqual(response.status_code, 200)

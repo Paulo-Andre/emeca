@@ -1,0 +1,39 @@
+name: Limpeza WhatsApp com MySQL
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: emeca_batch_test
+          MYSQL_USER: qa
+          MYSQL_PASSWORD: qa-fixture
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+        ports: ["33306:3306"]
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=3s --health-retries=30
+    env:
+      DATABASE_URL: mysql://qa:qa-fixture@127.0.0.1:33306/emeca_batch_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: mrifqidaffaaditya/WA-AKG
+          ref: 67acb95dd3a82e39ba870b24754ca6f2ca28e7ab
+          path: wa-source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - working-directory: wa-source
+        run: |
+          npm ci --ignore-scripts --legacy-peer-deps
+          node_modules/.bin/prisma db push
+          route='src/app/api/sessions/[sessionId]/history-batch'
+          mkdir -p "$route"
+          cp "../deploy/wa-akg/overrides/$route/route.ts" "$route/"
+          node_modules/.bin/tsc --noEmit
+      - run: node deploy/wa-akg/qa-limpeza/api.cjs wa-source --mysql

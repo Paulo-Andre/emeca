@@ -1457,7 +1457,7 @@ class WhatsAppDesconexaoTests(TestCase):
         self.assertRedirects(result, reverse("whatsapp"), fetch_redirect_response=False)
         pausar.assert_called_once_with()
 
-    @patch("usuarioSec.whatsapp_views.excluir_historico_sessao",
+    @patch("usuarioSec.whatsapp_views.enfileirar",
            return_value={"status": True, "data": {"messages": 12, "mediaErrors": 0}})
     @patch("usuarioSec.whatsapp_views.desvincular_sessao", return_value={"status": True})
     @patch("usuarioSec.whatsapp_views.obter_sessao",
@@ -1476,7 +1476,7 @@ class WhatsAppDesconexaoTests(TestCase):
         )
         desvincular.assert_called_once_with()
         limpar.assert_called_once_with(sessao_anterior)
-        self.assertNotEqual(sessao_atual_id(), sessao_anterior)
+        self.assertEqual(sessao_atual_id(), sessao_anterior)
 
     @patch("usuarioSec.whatsapp_views.desvincular_sessao")
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)

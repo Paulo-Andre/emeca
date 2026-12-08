@@ -397,3 +397,14 @@ class GrupoOcultoWhatsApp(models.Model):
         ]
         verbose_name = "Grupo removido da lista EMECA"
         verbose_name_plural = "Grupos removidos da lista EMECA"
+
+
+class LimpezaWhatsApp(models.Model):
+    sessao = models.CharField(primary_key=True, max_length=120)
+    pausada = models.BooleanField(default=False)
+    total = models.PositiveBigIntegerField(default=0)
+    removidos = models.PositiveBigIntegerField(default=0)
+    remota_concluida = models.BooleanField(default=False)
+    locais = models.PositiveBigIntegerField(default=0)
+    concluida = models.BooleanField(default=False)
+    aviso = models.CharField(max_length=160, blank=True)

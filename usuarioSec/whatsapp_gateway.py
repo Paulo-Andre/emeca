@@ -126,19 +126,19 @@ def desvincular_sessao():
     return _request("POST", f"sessions/{session_id}/logout", {})
 
 
-def excluir_historico_sessao(sessao_id=None):
-    """Apaga no WA-AKG todo o histórico da sessão DESVINCULADA.
-
-    Nunca é executado na ação de pausa. Exige logout confirmado e a
-    confirmação administrativa feita na view do EMECA.
-    """
-    session_id = quote(sessao_id or sessao_atual_id(), safe="")
-    resposta = _request("POST", f"sessions/{session_id}/purge-history", {})
-    if not isinstance(resposta, dict) or resposta.get("status") is not True:
-        raise WhatsAppGatewayError(
-            str((resposta or {}).get("message") or "O WA-AKG não confirmou a exclusão.")
-        )
-    return resposta
+def executar_lote_historico(sid, offset):
+    resposta = _request("POST", f"sessions/{quote(sid, safe='')}/history-batch",
+                        {"protocol": 1, "offset": offset})
+    data = resposta.get("data") if isinstance(resposta, dict) else None
+    if (not isinstance(data, dict) or resposta.get("status") is not True
+            or type(data.get("protocol")) is not int or data["protocol"] != 1
+            or data.get("sessionId") != sid or type(data.get("total")) is not int
+            or type(data.get("removed")) is not int or type(data.get("done")) is not bool
+            or not offset <= data["removed"] <= min(data["total"], offset + 500)
+            or data["done"] != (data["removed"] == data["total"])
+            or (not data["done"] and data["removed"] == offset)):
+        raise WhatsAppGatewayError("Checkpoint de limpeza inválido.", 409)
+    return data
 
 
 def obter_qr():

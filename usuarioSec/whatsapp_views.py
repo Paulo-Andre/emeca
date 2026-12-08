@@ -31,7 +31,8 @@ from .sessao_whatsapp import (
     limpeza_historico_pendente, marcar_limpeza_historico_pendente,
 )
 from .agenda_android import AgendaImportError, MAX_VCF_BYTES, processar_agenda_vcf
-from .limpeza_historico_whatsapp import limpar_emeca_e_criar_sessao_nova
+from .limpeza_historico_whatsapp import enfileirar
+from .models import LimpezaWhatsApp
 from .anexos_boletim_whatsapp import salvar_anexo, mensagem_com_anexo, apagar_anexo
 from .models import (
     EnvioBoletimWhatsApp,
@@ -77,7 +78,6 @@ from .whatsapp_gateway import (
     iniciar_sessao,
     pausar_sessao,
     desvincular_sessao,
-    excluir_historico_sessao,
     listar_agendamentos,
     listar_chats,
     listar_chats_pagina,
@@ -734,20 +734,10 @@ def whatsapp_desconectar(request):
 
     try:
         sessao_id = sessao_atual_id()
-        pendente = limpeza_historico_pendente()
-        sessao_remota_ja_excluida = False
-        try:
-            sessao = obter_sessao()
-        except WhatsAppGatewayError as exc:
-            # Se o WA-AKG concluiu a purga mas o EMECA falhou ao rotacionar
-            # o ponteiro, permitir finalizar só quando temos pendência
-            # previamente registrada E a sessão não existe mais no WA-AKG.
-            if (exc.status_code == 404 and pendente
-                    and acao == "finalizar_limpeza"):
-                sessao = {}
-                sessao_remota_ja_excluida = True
-            else:
-                raise
+        if limpeza_historico_pendente() and acao == "pausar":
+            messages.info(request, "A limpeza está pendente. Use os controles em Gerenciamento.")
+            return redirect(destino)
+        sessao = obter_sessao()
         sessao = sessao if isinstance(sessao, dict) else {}
         dados = sessao.get("data") or {}
         dados = dados if isinstance(dados, dict) else {}
@@ -774,46 +764,14 @@ def whatsapp_desconectar(request):
                 raise WhatsAppGatewayError("O WA-AKG não confirmou o logout.")
         elif status == "LOGGED_OUT":
             marcar_limpeza_historico_pendente(sessao_id)
-        elif not sessao_remota_ja_excluida:
+        else:
             raise WhatsAppGatewayError(
                 "É preciso desvincular realmente o WhatsApp. "
                 "Não é permitido apagar histórico de uma sessão pausada ou ativa."
             )
 
-        # O socket pode levar alguns segundos para fechar após logout().
-        # Se o endpoint recusar (409), não liberar a próxima conexão.
-        import time
-        resposta_limpeza = None
-        if sessao_remota_ja_excluida:
-            resposta_limpeza = {
-                "status": True,
-                "data": {"alreadyDeleted": True, "mediaWarning": False},
-            }
-        else:
-            for tentativa in range(8):
-                try:
-                    resposta_limpeza = excluir_historico_sessao(sessao_id)
-                    break
-                except WhatsAppGatewayError as exc:
-                    if exc.status_code != 409 or tentativa == 7:
-                        raise
-                    time.sleep(1)
-        if not isinstance(resposta_limpeza, dict) or resposta_limpeza.get("status") is not True:
-            raise WhatsAppGatewayError("O WA-AKG não confirmou a remoção do histórico.")
-
-        resultado = limpar_emeca_e_criar_sessao_nova(sessao_id)
-        if (resposta_limpeza.get("data") or {}).get("mediaWarning"):
-            messages.warning(
-                request,
-                "Mensagens removidas do banco, porém alguns arquivos de mídia "
-                "não puderam ser excluídos do armazenamento. Verifique o servidor."
-            )
-        messages.success(
-            request,
-            "Conta desvinculada e histórico desta sessão apagado do WA-AKG "
-            "e do EMECA. A nova conexão começará com uma sessão vazia. "
-            "Os registros apagados não poderão ser recuperados por este sistema."
-        )
+        enfileirar(sessao_id)
+        messages.success(request, "Limpeza em segundo plano. Acompanhe em Gerenciamento.")
     except (WhatsAppGatewayError, ValueError) as exc:
         logger.warning(
             "Desconexão WhatsApp incompleta na sessão %s: %s",
@@ -3346,3 +3304,24 @@ def whatsapp_foto_imagem(request):
             continue
 
     return HttpResponse(status=404)
+
+@login_required
+def whatsapp_limpeza(request):
+    if not _pode_desconectar_whatsapp(request.user):
+        return HttpResponseForbidden()
+    if request.method not in ("GET", "POST"):
+        return JsonResponse({"erro": "Método inválido."}, status=405)
+    sid = request.POST.get("wa_session_id") or request.GET.get("wa_session_id")
+    job = LimpezaWhatsApp.objects.filter(sessao=sid).first()
+    if not job:
+        return JsonResponse({"estado": "aguardando"}, status=200 if request.method == "GET" else 409)
+    if request.method == "POST":
+        acao = request.POST.get("acao")
+        if sid != sessao_atual_id() or job.concluida or acao not in ("pausar", "retomar"):
+            return JsonResponse({"erro": "Operação inválida."}, status=409)
+        LimpezaWhatsApp.objects.filter(pk=sid, concluida=False).update(pausada=acao == "pausar", aviso="")
+        return redirect("whatsapp_gerenciamento")
+    estado = ("concluída" if job.concluida else "pausada" if job.pausada else
+              "limpeza local" if job.remota_concluida else "em andamento")
+    return JsonResponse({"estado": estado, "total": job.total, "removidos": job.removidos,
+                         "locais": job.locais, "aviso": job.aviso})

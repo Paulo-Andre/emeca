@@ -73,7 +73,18 @@
             <p>A conta saiu do WhatsApp, mas ainda há dados antigos para remover antes de conectar outro número.</p>
           </div>
         </div>
-        <form method="post" action="{% url 'whatsapp_desconectar' %}"
+        <div id="wa-progresso" data-url="{% url 'whatsapp_limpeza' %}" data-sessao="{{ wa_sessao_id }}">
+          <progress aria-label="Mensagens e contatos removidos"></progress>
+          <p role="status" data-status>Consultando o progresso…</p>
+          <form method="post" action="{% url 'whatsapp_limpeza' %}" hidden data-controle>
+            {% csrf_token %}
+            <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
+            <button class="btn-secondary" name="acao" value="pausar">Pausar após o lote atual</button>
+            <button class="btn-secondary" name="acao" value="retomar">Retomar limpeza</button>
+          </form>
+        </div>
+        <script defer src="{% static 'js/limpeza-whatsapp.js' %}"></script>
+        <form id="wa-enfileirar" method="post" action="{% url 'whatsapp_desconectar' %}"
           onsubmit="return confirm('APAGAR DEFINITIVAMENTE o histórico restante desta sessão? Os dados não poderão ser recuperados.');">
           {% csrf_token %}
           <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
