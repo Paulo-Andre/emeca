@@ -150,6 +150,12 @@ class FilaBoletimPrivacidadeTests(TestCase):
         modulo = "usuarioSec.management.commands.processar_envios_whatsapp"
         with (
             patch(f"{modulo}.sessao_atual_id", return_value=sessao or self.lote.sessao),
+            patch(f"{modulo}.verificar_numeros", return_value={
+                "status": True, "data": {"results": [{
+                    "number": self.item.jid.split("@")[0],
+                    "exists": True, "jid": self.item.jid,
+                }]}
+            }),
             patch(f"{modulo}.gerar_pdf_boletim", return_value=BytesIO(b"%PDF-1.4 ficticio")) as render,
             patch(f"{modulo}.enviar_documento", return_value=resposta, side_effect=falha) as enviar,
         ):
@@ -230,6 +236,7 @@ class FilaBoletimPrivacidadeTests(TestCase):
                     self.assertEqual(midia.call_count, 1)
                     self.assertEqual(midia.call_args.args[0], self.item.jid)
                     self.assertEqual(midia.call_args.args[3], "image/png")
+                    self.assertEqual(midia.call_args.kwargs["sessao_id"], self.lote.sessao)
                 finally:
                     apagar_anexo(referencia)
 
@@ -263,3 +270,11 @@ class FilaBoletimPrivacidadeTests(TestCase):
         self.assertEqual(self.item.enviado_em, None)
         self.assertEqual(self.item.status, "ERRO")
         self.assertEqual(enviar.call_count, 1)
+
+    def test_limpeza_pendente_impede_geracao_e_envio(self):
+        modulo = "usuarioSec.management.commands.processar_envios_whatsapp"
+        with patch(f"{modulo}.limpeza_historico_pendente", return_value=True):
+            resultado, render, enviar = self._processar_sem_rede(resposta={"status": True})
+        self.assertEqual(resultado, "ERRO")
+        render.assert_not_called()
+        enviar.assert_not_called()
