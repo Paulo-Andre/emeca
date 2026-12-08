@@ -12,11 +12,14 @@
   <nav class="sidebar-nav" id="emeca-sidebar-nav">
     {% if acessos_emeca.secretaria %}
       <div class="nav-section-label">Atendimento</div>
-      <a class="nav-item{% if request.resolver_match.url_name == 'dashboard' %} active{% endif %}" href="{% url 'dashboard' %}">
+      <a class="nav-item{% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'buscar_cadrasto' or request.resolver_match.url_name == 'edit_aluno' %} active{% endif %}" href="{% url 'dashboard' %}">
         <i data-lucide="users-round"></i><span>Matrículas</span>
       </a>
-      <a class="nav-item{% if request.resolver_match.url_name == 'telaDeclaracao' %} active{% endif %}" href="{% url 'telaDeclaracao' %}">
+      <a class="nav-item{% if request.resolver_match.url_name == 'telaDeclaracao' or request.resolver_match.url_name == 'buscar_dados_declaracao' or request.resolver_match.url_name == 'editar_aluno_declaracao' %} active{% endif %}" href="{% url 'telaDeclaracao' %}">
         <i data-lucide="file-text"></i><span>Declarações</span>
+      </a>
+      <a class="nav-item{% if request.resolver_match.url_name == 'importar_alunos' or request.resolver_match.url_name == 'importar_cpfs' %} active{% endif %}" href="{% url 'importar_alunos' %}">
+        <i data-lucide="file-up"></i><span>Importar declarações</span>
       </a>
     {% endif %}
 
@@ -88,9 +91,7 @@
       <a class="nav-item{% if request.resolver_match.url_name == 'gerenciar_acessos' %} active{% endif %}" href="{% url 'gerenciar_acessos' %}">
         <i data-lucide="shield-check"></i><span>Gerenciar acessos</span>
       </a>
-      <a class="nav-item{% if request.resolver_match.url_name == 'importar_alunos' %} active{% endif %}" href="{% url 'importar_alunos' %}">
-        <i data-lucide="file-up"></i><span>Importar declarações</span>
-      </a>
+
     {% endif %}
   </nav>
 
@@ -101,5 +102,5 @@
     </button>
   </form>
 </aside>
-<script src="{% static 'js/emeca-sidebar.js' %}?v=20261208-01" defer></script>
+<script src="{% static 'js/emeca-sidebar.js' %}?v=20261208-layout-02" defer></script>
 

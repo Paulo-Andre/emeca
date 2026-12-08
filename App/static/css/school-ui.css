@@ -1043,121 +1043,6 @@ table thead th {
 }
 
 
-/* ===== Menu lateral flutuante e automático (desktop) =====
-   Faixa fixa de ícones; hover e foco por teclado abrem o menu SOBRE o
-   conteúdo. Como o padding do body é constante, a página nunca pula. */
-@media (min-width: 1101px) and (hover: hover) and (pointer: fine) {
-  body:has(> .sidebar) {
-    padding-left: 76px;
-  }
-
-  body:has(> .sidebar) > main {
-    min-width: 0;
-  }
-
-  .sidebar {
-    position: fixed !important;
-    left: 0;
-    top: 0;
-    z-index: 1100;
-    height: 100dvh;
-    width: 76px !important;
-    min-width: 76px !important;
-    padding: 16px 10px !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    scrollbar-width: none;
-    box-shadow: 4px 0 16px rgba(13, 39, 51, .10);
-    transition: width .20s ease, padding .20s ease, box-shadow .20s ease;
-  }
-
-  .sidebar::-webkit-scrollbar { width: 0; }
-
-  .sidebar:is(:hover, :focus-within) {
-    width: 282px !important;
-    min-width: 282px !important;
-    padding: 20px 18px !important;
-    scrollbar-width: thin;
-    box-shadow: 12px 0 36px rgba(10, 30, 44, .24);
-  }
-
-  .sidebar:is(:hover, :focus-within)::-webkit-scrollbar { width: 8px; }
-
-  .sidebar .logo {
-    min-height: 58px;
-    gap: 0;
-    justify-content: center;
-    margin: 0 0 20px;
-    padding: 2px 0 13px;
-    overflow: hidden;
-  }
-
-  .sidebar:is(:hover, :focus-within) .logo {
-    gap: 12px;
-    justify-content: flex-start;
-    margin: 0 6px 26px;
-    padding: 2px 2px 18px;
-  }
-
-  .sidebar .logo__mark {
-    flex: 0 0 44px;
-  }
-
-  .sidebar .logo__copy,
-  .sidebar .nav-section-label,
-  .sidebar .sidebar-subnav,
-  .sidebar .nav-item > span {
-    display: none !important;
-  }
-
-  .sidebar:is(:hover, :focus-within) .logo__copy { display: grid !important; }
-  .sidebar:is(:hover, :focus-within) .nav-section-label { display: block !important; }
-  .sidebar:is(:hover, :focus-within) .sidebar-subnav { display: grid !important; }
-  .sidebar:is(:hover, :focus-within) .nav-item > span { display: inline !important; }
-
-  .sidebar .nav-item,
-  .sidebar button.nav-item {
-    justify-content: center !important;
-    gap: 0 !important;
-    width: 100%;
-    min-height: 44px;
-    padding: 7px !important;
-    font-size: 0 !important;
-    white-space: nowrap;
-    overflow: hidden !important;
-  }
-
-  .sidebar:is(:hover, :focus-within) .nav-item,
-  .sidebar:is(:hover, :focus-within) button.nav-item {
-    justify-content: flex-start !important;
-    gap: 11px !important;
-    padding: 10px 12px !important;
-    font-size: 13.5px !important;
-    overflow: visible !important;
-  }
-
-  .sidebar .nav-item > svg { flex: 0 0 34px; margin: 0; }
-  .sidebar .sidebar-logout-form { margin-top: auto; }
-}
-
-/* Em dispositivos grandes SEM mouse, não exigir hover para navegar.
-   Mantém o menu completo e o conteúdo ao lado dele, sem botão manual. */
-@media (min-width: 1101px) and (hover: none) {
-  body:has(> .sidebar) { padding-left: 282px; }
-  body:has(> .sidebar) > main { min-width: 0; }
-  .sidebar {
-    position: fixed !important;
-    left: 0;
-    top: 0;
-    z-index: 1100;
-    height: 100dvh;
-    width: 282px !important;
-    min-width: 282px !important;
-    overflow-y: auto;
-  }
-}
-
-
 /* EMECA 2026 — Caderno aberto / Secretaria Digital.
    Screen only: do not modify printable documents. */
 @media screen {
@@ -1197,7 +1082,24 @@ table thead th {
   }
   .sidebar-toggle svg {width:20px;height:20px;flex:none;}
   .sidebar.emeca-menu-ready .sidebar-toggle {display:flex;}
+  body:has(> .sidebar) {background:var(--school-bg);color:var(--school-text);}
+  body:has(> .sidebar) > :is(main,.document-app-shell) {min-width:0;}
   body:has(> .sidebar) :is(.main,.historico-main) {min-width:0;}
+  .sidebar .logo__copy span {color:#c3d3c4;}
+  .sidebar .nav-item > i {width:28px;height:28px;flex:0 0 28px;}
+  .sidebar .sidebar-subitem {min-height:36px;}
+  .sidebar .nav-item > span {min-width:0;}
+  .sidebar .nav-item.active:hover {background:#f2e2a5;color:#214632;}
+  .sidebar .sidebar-logout-form {padding-top:8px;border-top:1px solid #ffffff35;}
+  .sidebar-toggle:focus-visible {outline-color:#f0c65a;}
+  body:has(> .sidebar) .site-manager-header__icon {background:var(--school-accent-soft);color:var(--school-primary-strong);box-shadow:none;}
+  body:has(> .sidebar) .site-manager-header h1 {font-size:clamp(1.35rem,2.3vw,1.9rem);}
+  body:has(> .sidebar) .site-manager-header {align-items:center;}
+  body.matricula-edit-page .section-card {border:1px solid var(--school-border);border-radius:var(--school-radius);box-shadow:none;}
+  body.matricula-edit-page .input-group {min-width:0;}
+  body.matricula-edit-page .form-container {margin-inline:auto;width:100%;}
+  body.matricula-edit-page .section-header {color:var(--school-primary-strong);text-transform:none;font-size:1rem;}
+  body.matricula-edit-page .actions {border:1px solid var(--school-border);border-radius:var(--school-radius);}
   body:has(> .sidebar) .header {gap:14px;margin-bottom:22px;}
   body:has(> .sidebar) .header h2 {font-size:clamp(1.35rem,2.3vw,1.9rem);line-height:1.2;}
   body:has(> .sidebar) :is(.header-icon,.historico-page-header__icon) {background:#e5eee1;color:#214632;box-shadow:none;}
@@ -1216,11 +1118,11 @@ table thead th {
   .login-return {display:inline-flex;margin-top:22px;color:#245b83;font-weight:600;text-decoration:underline;text-underline-offset:3px;}
 }
 @media screen and (min-width:1101px) {
-  body:has(> .sidebar.emeca-menu-ready) {padding-left:248px !important;}
-  body:has(> .sidebar.emeca-menu-ready.is-collapsed) {padding-left:76px !important;}
-  .sidebar.emeca-menu-ready:is(.sidebar,:hover,:focus-within) {
-    width:248px !important;min-width:248px !important;padding:16px 12px !important;
-    position:fixed!important;left:0;top:0;height:100dvh;overflow-y:auto!important;
+  body:has(> .sidebar) {--emeca-sidebar-width:248px;display:flex;padding-left:var(--emeca-sidebar-width) !important;}
+  body:has(> .sidebar.emeca-menu-ready.is-collapsed) {--emeca-sidebar-width:76px;}
+  body > .sidebar {
+    width:var(--emeca-sidebar-width) !important;min-width:var(--emeca-sidebar-width) !important;padding:16px 12px !important;
+    position: fixed !important;left:0;top:0;height:100dvh;overflow-y:auto!important;z-index:1100;
     overflow-x:hidden!important;box-shadow:none;scrollbar-width:thin;
   }
   .sidebar.emeca-menu-ready .logo {gap:10px;justify-content:flex-start;margin:0 0 16px;padding:5px 3px 14px;}
@@ -1233,14 +1135,15 @@ table thead th {
     font-size:13px!important;min-height:44px;overflow:visible!important;
   }
   .sidebar.emeca-menu-ready .nav-item > svg {width:28px;height:28px;flex-basis:28px;padding:4px;}
-  .sidebar.emeca-menu-ready.is-collapsed {width:76px!important;min-width:76px!important;padding:16px 10px!important;}
+  .sidebar.emeca-menu-ready.is-collapsed {padding:16px 10px!important;}
   .sidebar.emeca-menu-ready.is-collapsed .logo {justify-content:center;gap:0;}
   .sidebar.emeca-menu-ready.is-collapsed :is(.logo__copy,.nav-section-label,.sidebar-subnav,.nav-item > span,.sidebar-toggle > span) {display:none!important;}
   .sidebar.emeca-menu-ready.is-collapsed :is(.nav-item,button.nav-item) {justify-content:center!important;gap:0!important;padding:7px!important;font-size:0!important;}
 }
 @media screen and (max-width:1100px) {
+  body:has(> .sidebar) {display:block;padding-left:0 !important;}
   .sidebar.emeca-menu-ready {
-    min-height:60px;height:60px;overflow:visible!important;display:flex;align-items:center;
+    min-height:60px;height:60px;overflow:visible!important;display:flex;flex-direction:row;align-items:center;
     justify-content:space-between;padding:8px 14px;box-shadow:none;z-index:1100;
   }
   .sidebar.emeca-menu-ready .logo {border:0;margin:0;padding:0;gap:8px;}
@@ -1248,10 +1151,15 @@ table thead th {
   .sidebar.emeca-menu-ready .logo__copy strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;}
   .sidebar.emeca-menu-ready .logo__copy span {display:none;}
   .sidebar.emeca-menu-ready .sidebar-toggle {margin:0;padding:0 12px;flex-shrink:0;}
-  .sidebar.emeca-menu-ready .sidebar-nav {display:flex;position:absolute;top:60px;left:0;right:0;max-height:calc(100dvh - 115px);overflow:auto;padding:12px 16px;background:#214632;box-shadow:0 8px 15px #0002;}
+  .sidebar.emeca-menu-ready .sidebar-nav {display:flex;flex-direction:column;position:absolute;top:60px;left:0;right:0;max-height:calc(100dvh - 115px);overflow:auto;padding:12px 16px;background:#214632;box-shadow:0 8px 15px #0002;}
   .sidebar.emeca-menu-ready .sidebar-nav .nav-item {width:100%;margin:0;min-height:44px;}
   .sidebar.emeca-menu-ready .sidebar-subnav {display:grid;}
   .sidebar.emeca-menu-ready .nav-section-label {display:block;}
   .sidebar.emeca-menu-ready .sidebar-logout-form {display:block;margin-top:12px;padding-top:8px;border-top:1px solid #ffffff35;}
   .sidebar.emeca-menu-ready.is-collapsed :is(.sidebar-nav,.sidebar-logout-form) {display:none;}
+}
+
+@media print {
+  body:has(> .sidebar) {padding-left:0 !important;}
+  body > .sidebar {display:none !important;}
 }
