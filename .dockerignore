@@ -5,6 +5,9 @@ __pycache__
 *.py[cod]
 *.sqlite3
 .env
+.env.*
+**/.env
+**/.env.*
 node_modules
 frontend_publico/node_modules
 frontend_publico/dist
