@@ -267,8 +267,8 @@ def _request_multipart(path, fields, filename, content_type, content):
         ) from exc
 
 
-def enviar_midia(jid, conteudo, nome_arquivo, content_type, tipo, legenda=""):
-    session_id = quote(sessao_atual_id(), safe="")
+def enviar_midia(jid, conteudo, nome_arquivo, content_type, tipo, legenda="", *, sessao_id=None):
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     jid_codificado = quote(jid, safe="")
     return _request_multipart(
         f"messages/{session_id}/{jid_codificado}/media",
