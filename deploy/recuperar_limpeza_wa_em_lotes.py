@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Recuperar limpeza P2028 de sessão WA-AKG LOGGED_OUT sem recriar contêineres.
---preflight: somente leitura. --aplicar: backups e purga por lotes autocommit.
-ATENÇÃO: a exclusão solicitada é irreversível; revisar backups antes.
-"""
+"""Diagnóstico e backup da sessão desvinculada. Exclusão delegada ao worker."""
 import argparse
 import gzip
 import json
@@ -15,8 +12,6 @@ import subprocess
 from datetime import datetime, timezone
 
 PAT = re.compile(r"[A-Za-z0-9_-]{3,120}\Z")
-CONFIRM = "APAGAR_HISTORICO_DESVINCULADO"
-BATCH = 2000
 
 def run(args, timeout=60):
     p = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
@@ -133,6 +128,7 @@ def backup_all():
 
 def main():
     p = argparse.ArgumentParser()
+    p.add_argument("--preflight", action="store_true")
     p.add_argument("--aplicar", action="store_true")
     p.add_argument("--confirmar", default="")
     args = p.parse_args()

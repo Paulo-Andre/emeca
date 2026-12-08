@@ -9,6 +9,7 @@ import { canAccessSession, getAuthenticatedUser } from "@/lib/api-auth";
 const BATCH = 500;
 type Tx = Prisma.TransactionClient;
 class Conflict extends Error {}
+class AwaitLogout extends Error {}
 
 async function cleanFiles(tx: Tx, sessionId: string, id: string, rows: {mediaUrl: string | null}[]) {
     const prefix = "/api/media/" + sessionId + "-";
@@ -69,9 +70,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
             const locked = await tx.$queryRaw<{id: string}[]>`SELECT id FROM Session WHERE sessionId = ${sessionId} FOR UPDATE`;
             const session = await tx.session.findUnique({where: {sessionId}});
             const socket = waManager.getInstance(sessionId);
-            if (!locked.length || !session || session.sessionId !== sessionId || session.status !== "LOGGED_OUT" ||
+            if (!locked.length || !session || session.sessionId !== sessionId) throw new Conflict();
+            if (session.status !== "LOGGED_OUT" ||
                 (socket && !["LOGGED_OUT", "DISCONNECTED", "STOPPED"].includes(socket.status)) ||
-                await tx.authState.count({where: {sessionId}})) throw new Conflict();
+                await tx.authState.count({where: {sessionId}})) throw new AwaitLogout();
             const id = session.id;
             const where = {sessionId: id};
             const config = session.config ?? {};
@@ -111,6 +113,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         }, {timeout: 30000});
         return NextResponse.json({status: true, data: result});
     } catch (error) {
+        if (error instanceof AwaitLogout) return fail(425, "Aguardando logout e revogação das credenciais.");
         return fail(error instanceof Conflict ? 409 : 503, "Lote não confirmado. Verifique sessão, autenticação e armazenamento.");
     }
 }

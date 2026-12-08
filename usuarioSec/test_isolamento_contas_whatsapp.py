@@ -125,7 +125,7 @@ class IsolamentoContasWhatsAppTests(TestCase):
             "confirmar_exclusao": "APAGAR_HISTORICO",
         })
         self.assertEqual(response.status_code, 302)
-        logout.assert_called_once_with()
+        logout.assert_called_once_with("emeca-legado")
         apagar.assert_called_once_with("emeca-legado")
         self.assertEqual(sessao_atual_id(), "emeca-legado")
 

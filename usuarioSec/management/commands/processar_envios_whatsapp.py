@@ -281,7 +281,7 @@ class Command(BaseCommand):
         while True:
             try:
                 if processar_lote():
-                    time.sleep(0.1)
+                    time.sleep(1.1)
                     continue
                 envio = claim_proximo_lote()
             except (OperationalError, ProgrammingError):

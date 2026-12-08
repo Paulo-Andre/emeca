@@ -120,9 +120,9 @@ def pausar_sessao():
     return _request("POST", f"sessions/{session_id}/stop", {})
 
 
-def desvincular_sessao():
+def desvincular_sessao(sessao_id=None):
     """Faz logout do aparelho: revoga o vínculo, mas não apaga mensagens."""
-    session_id = quote(sessao_atual_id(), safe="")
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     return _request("POST", f"sessions/{session_id}/logout", {})
 
 

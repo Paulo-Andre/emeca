@@ -58,7 +58,7 @@ async function main() {
     const shared = "qa-old-shared.jpg";
     for (const file of [media, shared]) await fs.writeFile("data/media/" + file, "fixture");
     function msg(sessionId, i, file) {
-        return {sessionId, keyId: String(i), remoteJid: "qa", mediaUrl: file ? "/api/media/" + file : null};
+        return {sessionId, fromMe: false, keyId: String(i), remoteJid: "qa", mediaUrl: file ? "/api/media/" + file : null};
     }
     await prisma.message.createMany({data: Array.from({length: 501}, (_, i) =>
         msg(old.id, i, [media, shared][i]))});
@@ -66,10 +66,10 @@ async function main() {
     await prisma.contact.createMany({data: [old, other].map(s => ({sessionId: s.id, jid: "qa"}))});
     assert.equal((await GET({}, params)).body.data.batchSize, 500);
     socket = {status: "CONNECTED"};
-    assert.equal((await post(0)).status, 409);
+    assert.equal((await post(0)).status, 425);
     socket = null;
     await prisma.authState.create({data: {sessionId: sid, key: "qa", value: "{}"}});
-    assert.equal((await post(0)).status, 409);
+    assert.equal((await post(0)).status, 425);
     await prisma.authState.deleteMany({where: {sessionId: sid}});
     const concurrent = await Promise.all([post(0), post(0)]);
     for (const res of concurrent) assert.equal(res.body.data.removed, 500);

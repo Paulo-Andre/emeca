@@ -757,20 +757,21 @@ def whatsapp_desconectar(request):
 
         # Somente LOGGED_OUT pode ser limpo. Uma falha de rede (DISCONNECTED)
         # nunca deve apagar registros do atendimento institucional.
-        if status == "CONNECTED" and acao != "finalizar_limpeza":
-            marcar_limpeza_historico_pendente(sessao_id)
-            resposta = desvincular_sessao()
-            if not isinstance(resposta, dict) or resposta.get("status") is not True:
-                raise WhatsAppGatewayError("O WA-AKG não confirmou o logout.")
-        elif status == "LOGGED_OUT":
-            marcar_limpeza_historico_pendente(sessao_id)
-        else:
+        precisa_logout = status == "CONNECTED" and acao != "finalizar_limpeza"
+        if not precisa_logout and status != "LOGGED_OUT":
             raise WhatsAppGatewayError(
                 "É preciso desvincular realmente o WhatsApp. "
                 "Não é permitido apagar histórico de uma sessão pausada ou ativa."
             )
-
-        enfileirar(sessao_id)
+        # A autorização e o trabalho sobrevivem juntos a uma queda logo após
+        # o logout. O gateway só aceita lotes depois de revogar a autenticação.
+        with transaction.atomic():
+            marcar_limpeza_historico_pendente(sessao_id)
+            enfileirar(sessao_id)
+        if precisa_logout:
+            resposta = desvincular_sessao(sessao_id)
+            if not isinstance(resposta, dict) or resposta.get("status") is not True:
+                raise WhatsAppGatewayError("O WA-AKG não confirmou o logout.")
         messages.success(request, "Limpeza em segundo plano. Acompanhe em Gerenciamento.")
     except (WhatsAppGatewayError, ValueError) as exc:
         logger.warning(

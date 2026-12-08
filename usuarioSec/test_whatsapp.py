@@ -1474,7 +1474,7 @@ class WhatsAppDesconexaoTests(TestCase):
         self.assertRedirects(
             result, reverse("whatsapp_mensagens"), fetch_redirect_response=False
         )
-        desvincular.assert_called_once_with()
+        desvincular.assert_called_once_with(sessao_anterior)
         limpar.assert_called_once_with(sessao_anterior)
         self.assertEqual(sessao_atual_id(), sessao_anterior)
 
