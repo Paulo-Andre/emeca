@@ -154,7 +154,9 @@
 
     <form method="post" enctype="multipart/form-data" action="{% url 'whatsapp_enviar' %}" id="formEnvio" class="send-grid">
       {% csrf_token %}
-          <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
+      <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
+      <input type="hidden" name="envio_id" id="envioId">
+      <input type="hidden" name="quantidade_confirmada" id="quantidadeConfirmada">
       <section class="card audience-card">
         <div class="section-heading">
           <div>
@@ -477,6 +479,7 @@
     const enviarButton = document.getElementById("btnEnviar");
     const gatewayConnected = {% if gateway_status == "CONNECTED" %}true{% else %}false{% endif %};
     let recipientVersion = 0, bulletinVersion = 0, recipientReady = false, bulletinReady = false, sending = false;
+    document.getElementById("envioId").value = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,"0")).join("");
     function updateSendButton() {
       const ready = conteudoAtual() === "boletim" ? bulletinReady : recipientReady;
       enviarButton.disabled = !gatewayConnected || !modoAtual() || !ready || sending;
@@ -767,6 +770,7 @@
         return;
       }
       const total = Number((conteudoAtual() === "boletim" ? boletimCount : recipientCount).textContent);
+      document.getElementById("quantidadeConfirmada").value = String(total);
       const audience = modos.find(el => el.checked)?.closest("label")?.querySelector("strong")?.textContent || "seleção atual";
       if (modoAtual() !== "individual" && !confirm("Confirma o envio para " + total + " destinatário(s)/documento(s)? Seleção: " + audience + ". Revise antes de continuar.")) {
         event.preventDefault();
