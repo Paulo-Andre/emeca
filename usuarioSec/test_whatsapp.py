@@ -335,7 +335,7 @@ class WhatsAppBoletimTests(TestCase):
         with (
             patch("usuarioSec.whatsapp_views.limpeza_historico_pendente", return_value=True),
             patch("usuarioSec.whatsapp_views.obter_sessao") as consultar_sessao,
-            patch("usuarioSec.whatsapp_views.enviar_documento") as enviar_pdf,
+            patch("usuarioSec.management.commands.processar_envios_whatsapp.enviar_documento") as enviar_pdf,
         ):
             resposta = self.client.post(reverse("whatsapp_enviar"), {
                 "conteudo": "boletim",
@@ -733,6 +733,7 @@ class WhatsAppInboxTests(TestCase):
         enviar_mock.assert_called_once_with(
             "5538999990000@s.whatsapp.net",
             "Resposta da secretaria.",
+            sessao_id=settings.WA_AKG_SESSION_ID,
         )
 
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=False)
@@ -809,6 +810,7 @@ class WhatsAppAtendimentoCompletoTests(TestCase):
         enviar_mock.assert_called_once_with(
             "5538999991111@s.whatsapp.net",
             "Mensagem de teste.",
+            sessao_id=settings.WA_AKG_SESSION_ID,
         )
 
     @patch("usuarioSec.whatsapp_views.gerenciar_chat")
@@ -982,6 +984,7 @@ class WhatsAppRecursosAvancadosTests(TestCase):
             "5538999990000@s.whatsapp.net",
             "msg-1",
             "Resposta citada.",
+            sessao_id=settings.WA_AKG_SESSION_ID,
         )
 
     @patch("usuarioSec.whatsapp_views.reagir_mensagem")
@@ -1962,7 +1965,7 @@ class WhatsAppExclusaoMensagemTests(TestCase):
 
 class SidebarFlutuanteAutomaticoTests(TestCase):
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=False)
-    def test_sidebar_nao_exibe_botao_manual_e_css_novo_e_carregado(self, _gateway):
+    def test_sidebar_exibe_botao_manual_e_css_novo_e_carregado(self, _gateway):
         usuario = get_user_model().objects.create_user(
             username="teste_menu_hover", password="SenhaExemploNaoReal123"
         )
@@ -1971,8 +1974,10 @@ class SidebarFlutuanteAutomaticoTests(TestCase):
         resposta = self.client.get(reverse("whatsapp_mensagens"))
         self.assertEqual(resposta.status_code, 200)
         self.assertContains(resposta, 'aria-label="Navegação da secretaria"')
-        self.assertNotContains(resposta, 'class="sidebar-toggle"')
-        self.assertNotContains(resposta, "js/sidebar.js")
+        self.assertContains(resposta, 'class="sidebar-toggle"')
+        self.assertContains(resposta, 'aria-controls="emeca-sidebar-nav"')
+        self.assertContains(resposta, 'aria-expanded="true"')
+        self.assertContains(resposta, "js/emeca-sidebar.js")
         self.assertContains(resposta, "20261017-sidebar-hover-overlay-06")
 
     def test_css_menu_flutuante_preserva_largura_do_conteudo(self):
