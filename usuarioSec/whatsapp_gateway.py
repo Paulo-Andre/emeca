@@ -476,8 +476,8 @@ def buscar_mensagens(q="", jid="", tipo="", page=1, limit=50):
     return _request("GET", f"messages/{session_id}/search?{'&'.join(params)}")
 
 
-def responder_mensagem_citada(jid, message_id, texto):
-    session_id = quote(sessao_atual_id(), safe="")
+def responder_mensagem_citada(jid, message_id, texto, *, sessao_id=None):
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     jid_codificado = quote(jid, safe="")
     message_id_codificado = quote(message_id, safe="")
     return _request(
@@ -530,8 +530,8 @@ def apagar_mensagem(jid, message_id):
     )
 
 
-def encaminhar_mensagem(from_jid, message_id, to_jids):
-    session_id = quote(sessao_atual_id(), safe="")
+def encaminhar_mensagem(from_jid, message_id, to_jids, *, sessao_id=None):
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     return _request(
         "POST",
         f"messages/{session_id}/forward",
