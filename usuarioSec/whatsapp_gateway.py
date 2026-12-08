@@ -146,8 +146,8 @@ def obter_qr():
     return _request("GET", f"sessions/{session_id}/qr")
 
 
-def enviar_broadcast(recipients, message):
-    session_id = quote(sessao_atual_id(), safe="")
+def enviar_broadcast(recipients, message, *, sessao_id=None):
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     return _request(
         "POST",
         f"messages/{session_id}/broadcast",
@@ -160,12 +160,12 @@ def enviar_broadcast(recipients, message):
 
 
 
-def enviar_broadcast_midia(recipients, message, content, filename, content_type):
+def enviar_broadcast_midia(recipients, message, content, filename, content_type, *, sessao_id=None):
     """Inicia um lote de mensagens individuais com imagem/PDF.
 
     Não envia uma mensagem coletiva a um grupo do WhatsApp.
     """
-    session_id = quote(sessao_atual_id(), safe="")
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     return _request_multipart(
         f"messages/{session_id}/broadcast",
         {
