@@ -199,6 +199,22 @@ class QANavegadorLayoutTests(StaticLiveServerTestCase):
         pagina = contexto.new_page()
         return pagina
 
+    def test_limpeza_exibe_progresso_e_pausa_retoma_no_celular(self):
+        from django.urls import reverse
+        from .models import LimpezaWhatsApp, SessaoWhatsAppAtiva
+        sid = "qa-progresso"
+        SessaoWhatsAppAtiva.objects.create(sessao_id=sid, limpeza_pendente=True)
+        LimpezaWhatsApp.objects.create(sessao=sid, total=750, removidos=500)
+        pagina = self.abrir(390, 844)
+        pagina.goto(self.live_server_url + reverse("whatsapp_gerenciamento"))
+        painel = pagina.locator("#wa-progresso")
+        painel.get_by_text("500 de 750", exact=False).wait_for()
+        self.assertEqual(painel.locator("progress").evaluate("(p) => p.value"), 500)
+        painel.get_by_role("button", name="Pausar após o lote atual").click()
+        painel.get_by_text("Limpeza pausada", exact=False).wait_for()
+        painel.get_by_role("button", name="Retomar limpeza").click()
+        painel.get_by_text("Limpeza em andamento", exact=False).wait_for()
+
     def navegar(self, pagina, nome, args=None):
         from django.urls import reverse
         resposta = pagina.goto(

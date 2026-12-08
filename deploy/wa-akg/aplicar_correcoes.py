@@ -955,12 +955,19 @@ def prepare(source: pathlib.Path, patch_dir: pathlib.Path):
             "Para preservar suas alterações, revise o diff antes de continuar."
         )
     edits[profile_route_target] = profile_route_overlay.read_text(encoding="utf-8")
-    if purge_route_target.exists() and purge_route_target.read_bytes() != purge_route_overlay.read_bytes():
+    if (purge_route_target.exists() and purge_route_target.read_bytes() != purge_route_overlay.read_bytes()
+            and hashlib.sha256(purge_route_target.read_bytes()).hexdigest() !=
+            "b0e6d928725600c0a8f6c62a6b6aa31566c8136d0209efa624e89ec5035d909d"):
         raise RuntimeError(
             "purge-history/route.ts já existe e está diferente do módulo EMECA. "
             "Revisar o diff antes de atualizar para não sobrescrever código local."
         )
     edits[purge_route_target] = purge_route_overlay.read_text(encoding="utf-8")
+    batch_target = purge_route_target.parent.parent / "history-batch/route.ts"
+    batch_overlay = purge_route_overlay.parent.parent / "history-batch/route.ts"
+    if batch_target.exists() and batch_target.read_bytes() != batch_overlay.read_bytes():
+        raise RuntimeError("Endpoint history-batch personalizado. Revise antes de atualizar.")
+    edits[batch_target] = batch_overlay.read_text(encoding="utf-8")
     for original, patch in [
         (group_route_target, group_route_overlay),
         (scheduler_target, scheduler_overlay),

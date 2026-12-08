@@ -9,6 +9,7 @@ from django.shortcuts import redirect
 
 
 urlpatterns = [
+    path("whatsapp/limpeza/", whatsapp_views.whatsapp_limpeza, name="whatsapp_limpeza"),
     path('', lambda request: redirect('dashboard/')),  # 👈 AQUI
     path('cadastro', AccountCreateView.as_view(), name="cadastro"),
     path('usuarios/acessos/', views.gerenciar_acessos, name="gerenciar_acessos"),

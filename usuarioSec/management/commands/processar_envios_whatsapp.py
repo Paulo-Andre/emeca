@@ -11,6 +11,7 @@ from django.utils.text import slugify
 from site_publico.boletim_services import gerar_pdf_boletim
 from site_publico.models import BoletimAluno, ConfiguracaoSite
 
+from usuarioSec.limpeza_historico_whatsapp import processar_lote
 from usuarioSec.models import EnvioBoletimWhatsApp, ItemEnvioBoletimWhatsApp, TelefoneDeclaracao
 from usuarioSec.sessao_whatsapp import sessao_atual_id, limpeza_historico_pendente
 from usuarioSec.anexos_boletim_whatsapp import (
@@ -240,6 +241,8 @@ def recuperar_lotes_obsoletos():
 
 
 def claim_proximo_lote():
+    if limpeza_historico_pendente():
+        return None
     candidato_id = (
         EnvioBoletimWhatsApp.objects
         .filter(status="PENDENTE", sessao=sessao_atual_id())
@@ -277,6 +280,9 @@ class Command(BaseCommand):
 
         while True:
             try:
+                if processar_lote():
+                    time.sleep(1.1)
+                    continue
                 envio = claim_proximo_lote()
             except (OperationalError, ProgrammingError):
                 time.sleep(3)

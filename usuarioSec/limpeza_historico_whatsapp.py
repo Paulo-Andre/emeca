@@ -1,48 +1,85 @@
-"""Limpeza local de dados WhatsApp depois de exclusão confirmada no WA-AKG.
+"""Uma passagem do worker confirma no máximo um lote da conta desvinculada."""
+import fcntl
+import logging
 
-Nunca elimina dados escolares (alunos, boletins, documentos ou usuários).
-A sessão é identificada por ID imutável; a nova sessão recebe outro ID.
-"""
+from django.conf import settings
 from django.db import transaction
 
 from .models import (
-    ContatoAgendaWhatsApp,
-    ConversaExcluidaWhatsApp,
-    EnvioBoletimWhatsApp,
-    EstadoConversaWhatsApp,
-    EtiquetaConversaWhatsApp,
-    GrupoOcultoWhatsApp,
-    IdentidadeContatoWhatsApp,
-    LeituraChatWhatsApp,
-    MensagemOcultaWhatsApp,
+    ContatoAgendaWhatsApp, ConversaExcluidaWhatsApp, EnvioBoletimWhatsApp,
+    EstadoConversaWhatsApp, EtiquetaConversaWhatsApp, GrupoOcultoWhatsApp,
+    IdentidadeContatoWhatsApp, ItemEnvioBoletimWhatsApp, LeituraChatWhatsApp,
+    LimpezaWhatsApp, MensagemOcultaWhatsApp, SessaoWhatsAppAtiva,
 )
-from .sessao_whatsapp import criar_sessao_isolada, sessao_atual_id
+from .sessao_whatsapp import criar_sessao_isolada
+from .whatsapp_gateway import executar_lote_historico, WhatsAppGatewayError
+
+logger = logging.getLogger(__name__)
+
+
+def enfileirar(sessao):
+    if not SessaoWhatsAppAtiva.objects.filter(sessao_id=sessao, limpeza_pendente=True).exists():
+        raise ValueError("A sessão não está em limpeza.")
+    return LimpezaWhatsApp.objects.get_or_create(sessao=sessao)[0]
 
 
 @transaction.atomic
-def limpar_emeca_e_criar_sessao_nova(sessao_antiga):
-    """Apaga registros EMECA daquela conta e troca o ponteiro atomicamente."""
-    if not sessao_antiga or sessao_atual_id() != sessao_antiga:
-        raise ValueError("A sessão ativa mudou. Exclusão cancelada.")
+def lote_local(job):
+    ativa = SessaoWhatsAppAtiva.objects.select_for_update().get(chave="secretaria")
+    if ativa.sessao_id != job.sessao or not ativa.limpeza_pendente:
+        raise ValueError("Sessão alterada durante a limpeza.")
+    filhos = ItemEnvioBoletimWhatsApp.objects.filter(envio__sessao=job.sessao)
+    modelos = (EnvioBoletimWhatsApp, LeituraChatWhatsApp, IdentidadeContatoWhatsApp,
+               ContatoAgendaWhatsApp, EstadoConversaWhatsApp, EtiquetaConversaWhatsApp,
+               MensagemOcultaWhatsApp, ConversaExcluidaWhatsApp, GrupoOcultoWhatsApp)
+    for qs in [filhos, *(m.objects.filter(sessao=job.sessao) for m in modelos)]:
+        ids = list(qs.order_by("pk").values_list("pk", flat=True)[:500])
+        if ids:
+            n, _ = qs.filter(pk__in=ids).delete()
+            if n > 500:
+                raise ValueError("Cascata inesperada no lote local.")
+            job.locais += n
+            job.save(update_fields=["locais"])
+            return
+    criar_sessao_isolada()
+    job.concluida = True
+    job.aviso = ""
+    job.save(update_fields=["concluida", "aviso"])
 
-    modelos = (
-        EnvioBoletimWhatsApp,  # elimina também itens de envio via FK
-        LeituraChatWhatsApp,
-        IdentidadeContatoWhatsApp,
-        ContatoAgendaWhatsApp,
-        EstadoConversaWhatsApp,
-        EtiquetaConversaWhatsApp,
-        MensagemOcultaWhatsApp,
-        ConversaExcluidaWhatsApp,
-        GrupoOcultoWhatsApp,
-    )
-    totals = {}
-    for modelo in modelos:
-        queryset = modelo.objects.filter(sessao=sessao_antiga)
-        totals[modelo.__name__] = queryset.count()
-        queryset.delete()
 
-    nova = criar_sessao_isolada()
-    if nova["anterior"] != sessao_antiga:
-        raise ValueError("Sessão ativa inesperada durante rotação.")
-    return {"sessao": nova["atual"], "removidos": totals}
+def processar_lote():
+    # Mesmo volume /data para todos os workers no Mini PC. O kernel libera
+    # o lock em SIGKILL. O checkpoint remoto cobre perda da resposta HTTP.
+    with (settings.DATA_DIR / "limpeza-whatsapp.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        sid = SessaoWhatsAppAtiva.objects.filter(
+            chave="secretaria", limpeza_pendente=True).values_list("sessao_id", flat=True).first()
+        job = LimpezaWhatsApp.objects.filter(sessao=sid, pausada=False, concluida=False).first()
+        if not job:
+            return False
+        try:
+            if EnvioBoletimWhatsApp.objects.filter(status__in=["PENDENTE", "PROCESSANDO"]).exists():
+                raise ValueError("Há envios pendentes. Revise a fila antes de retomar.")
+            if job.remota_concluida:
+                lote_local(job)
+            else:
+                dados = executar_lote_historico(sid, job.removidos)
+                job.total = dados["total"]
+                job.removidos = dados["removed"]
+                job.remota_concluida = dados["done"]
+                job.aviso = ""
+                job.save(update_fields=["total", "removidos", "remota_concluida", "aviso"])
+            return True
+        except (ValueError, WhatsAppGatewayError) as exc:
+            # Falhas de transporte podem ocorrer depois do commit remoto.
+            # Repetir o mesmo offset é idempotente.
+            permanente = isinstance(exc, ValueError) or getattr(exc, "status_code", None) in (400, 401, 403, 404, 409, 410)
+            campos = {"aviso": "Lote não confirmado. Verifique o gateway e a fila de envios."}
+            if permanente:
+                campos["pausada"] = True
+            LimpezaWhatsApp.objects.filter(pk=sid).update(**campos)
+            logger.warning("Limpeza WhatsApp interrompida. HTTP %s", getattr(exc, "status_code", None))
+            return False

@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Recuperar limpeza P2028 de sessão WA-AKG LOGGED_OUT sem recriar contêineres.
---preflight: somente leitura. --aplicar: backups e purga por lotes autocommit.
-ATENÇÃO: a exclusão solicitada é irreversível; revisar backups antes.
-"""
+"""Diagnóstico e backup da sessão desvinculada. Exclusão delegada ao worker."""
 import argparse
 import gzip
 import json
@@ -15,8 +12,6 @@ import subprocess
 from datetime import datetime, timezone
 
 PAT = re.compile(r"[A-Za-z0-9_-]{3,120}\Z")
-CONFIRM = "APAGAR_HISTORICO_DESVINCULADO"
-BATCH = 2000
 
 def run(args, timeout=60):
     p = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
@@ -131,54 +126,9 @@ def backup_all():
     print("BACKUPS CONCLUÍDOS:", root, flush=True)
     return root
 
-def batches(table, key):
-    if table not in ("Message", "Contact"):
-        raise RuntimeError("Tabela inesperada.")
-    total = 0
-    while True:
-        n = count("DELETE FROM " + table + " WHERE sessionId=" + literal(key)
-                  + " LIMIT " + str(BATCH) + "; SELECT ROW_COUNT();")
-        total += n
-        if not n:
-            return total
-        if total % 20000 < BATCH:
-            print(table, "apagados:", total, flush=True)
-
-def purge(sid, dbid):
-    if dbid:
-        msg = batches("Message", dbid)
-        contacts = batches("Contact", dbid)
-        if count("SELECT COUNT(*) FROM Message WHERE sessionId="+literal(dbid)) \
-            or count("SELECT COUNT(*) FROM Contact WHERE sessionId="+literal(dbid)):
-            raise RuntimeError("Ainda existem mensagens ou contatos: sessão preservada.")
-        db("DELETE FROM Label WHERE sessionId="+literal(sid))
-        db("DELETE FROM BroadcastLog WHERE sessionId="+literal(sid))
-        db("DELETE FROM AuthState WHERE sessionId="+literal(sid))
-        n = count("DELETE FROM Session WHERE id="+literal(dbid)
-                  +" AND sessionId="+literal(sid)
-                  +" AND status='LOGGED_OUT';SELECT ROW_COUNT();")
-        if n != 1:
-            raise RuntimeError("Sessão não foi removida; pendência permanece.")
-        print("WA-AKG: removidos",msg,"mensagens e",contacts,"contatos.", flush=True)
-    if count("SELECT COUNT(*) FROM Session WHERE sessionId="+literal(sid)):
-        raise RuntimeError("WA-AKG ainda tem esta sessão; não finalizar EMECA.")
-    finish = (
-        "import json;"
-        "from usuarioSec.sessao_whatsapp import sessao_atual_id,limpeza_historico_pendente;"
-        "from usuarioSec.limpeza_historico_whatsapp import limpar_emeca_e_criar_sessao_nova;"
-        "antiga="+repr(sid)+";"
-        "assert limpeza_historico_pendente() and sessao_atual_id()==antiga;"
-        "r=limpar_emeca_e_criar_sessao_nova(antiga);"
-        "print('WA_RECUPERACAO:'+json.dumps({'finalizada':True}))"
-    )
-    if not django(finish, 120).get("finalizada"):
-        raise RuntimeError("Django não confirmou finalização.")
-    print("EMECA: pendência encerrada; sessão nova e isolada.")
-    print("Mídias da sessão antiga no volume WA-AKG foram preservadas;")
-    print("a remoção delas exige etapa separada e verificação por arquivo.")
-
 def main():
     p = argparse.ArgumentParser()
+    p.add_argument("--preflight", action="store_true")
     p.add_argument("--aplicar", action="store_true")
     p.add_argument("--confirmar", default="")
     args = p.parse_args()
@@ -188,13 +138,9 @@ def main():
         print("Limpeza pendente: SIM; remoto:", "LOGGED_OUT" if dbid else "AUSENTE")
         print("Mensagens da sessão:",total)
         if not args.aplicar:
-            print("SOMENTE LEITURA. Para aplicar: --aplicar --confirmar="+CONFIRM)
+            print("SOMENTE LEITURA. Use a fila do EMECA.")
             return
-        if args.confirmar != CONFIRM:
-            raise RuntimeError("Confirmação explícita ausente; nada apagado.")
-        backup_all()
-        purge(sid, dbid)
-        print("FIM. Nenhum boletim escolar foi apagado por esta recuperação.")
+        raise RuntimeError("Recuperador desativado. Use a fila de limpeza do EMECA.")
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
         print("INTERROMPIDO:",str(exc))
         print("Em interrupções após o primeiro lote, a pendência permanece.")
