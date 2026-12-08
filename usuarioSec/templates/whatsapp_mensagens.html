@@ -503,6 +503,8 @@
     let chatRequestId = 0;
     let quotedMessage = null;
     let currentMessages = [];
+    let replySending = false;
+    let replyToken = null;
 
 
     function csrfToken() {
@@ -1951,12 +1953,12 @@
     });
 
     document.getElementById("newChatButton").addEventListener("click", () => {
+      if (newChatSending) return;
+      if (newChatToken && !confirm("Um envio anterior pode ter sido aceito. Você já conferiu o histórico?")) return;
       waSelectedJid.value = "";
       waSelectedContact.hidden = true;
       waContactSearch.value = "";
       waNewNumber.value = "";
-      if (newChatSending) return;
-      if (newChatToken && !confirm("Um envio anterior pode ter sido aceito. Você já conferiu o histórico?")) return;
       newChatToken = null;
       ++waSearchVersion;
       document.getElementById("waNewFile").value = "";
@@ -1984,6 +1986,7 @@
       waContactResults.hidden = true;
       waSelectedJid.value = "";
       waSelectedContact.hidden = true;
+      if (q) waNewNumber.value = "";
       if (q.length < 2) {
         waContactResults.hidden = true;
         return;
@@ -2140,8 +2143,6 @@
       replyStatus.className = "wa-reply-status";
     });
 
-    let replySending = false;
-    let replyToken = null;
     replyForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (replySending) return;
