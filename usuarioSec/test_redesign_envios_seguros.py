@@ -53,3 +53,15 @@ class EnvioExplicitoRedesignTests(TestCase):
         resposta = views.whatsapp_enviar(self.request({"modo": "individual", "mensagem": "teste"}))
         self.assertEqual(resposta.status_code, 302)
         destinatarios.assert_not_called()
+
+    def test_identificador_repetido_reserva_apenas_uma_vez(self):
+        token = "a" * 32
+        request = self.request({"envio_id": token})
+        self.assertIsNone(views._reservar_envio_whatsapp(request, "conta"))
+        self.assertEqual(views._reservar_envio_whatsapp(request, "conta").status_code, 429)
+
+    def test_previa_com_quantidade_alterada_nao_confirma(self):
+        self.assertFalse(views._conferir_quantidade_whatsapp(
+            self.request({"quantidade_confirmada": "4"}), 5))
+        self.assertTrue(views._conferir_quantidade_whatsapp(
+            self.request({"quantidade_confirmada": "5"}), 5))
