@@ -2801,9 +2801,18 @@ def whatsapp_acao_mensagem_api(request):
 
     try:
         if acao == "reply":
-            if not texto:
-                raise ValueError("Digite a resposta.")
-            resposta = responder_mensagem_citada(jid, message_id, texto)
+            if not texto or len(texto) > 4000:
+                raise ValueError("Digite uma resposta de até 4.000 caracteres.")
+            sessao_envio = _sessao_envio_whatsapp(request)
+            if sessao_envio != sessao_atual_id() or limpeza_historico_pendente():
+                return JsonResponse({"ok": False, "erro": "Sessão alterada ou em limpeza; resposta cancelada."}, status=409)
+            reserva = _reservar_envio_whatsapp(request, sessao_envio)
+            if reserva is not None:
+                return reserva
+            resposta = confirmar_operacao_wa(
+                responder_mensagem_citada(jid, message_id, texto, sessao_id=sessao_envio),
+                "resposta citada",
+            )
         elif acao == "star":
             resposta = favoritar_mensagem(jid, message_id, True, from_me)
         elif acao == "unstar":
@@ -2883,10 +2892,22 @@ def whatsapp_encaminhar_api(request):
     destinos = [item.strip() for item in request.POST.getlist("to_jids") if item.strip()]
     if not from_jid or not message_id or not destinos:
         return JsonResponse({"ok": False, "erro": "Informe a mensagem e o destino."}, status=400)
+    destinos = list(dict.fromkeys(destinos))
     if len(destinos) > 20:
         return JsonResponse({"ok": False, "erro": "Encaminhe para no máximo 20 conversas por vez."}, status=400)
+    if len(from_jid) > 120 or len(message_id) > 190 or any(len(jid) > 120 for jid in destinos):
+        return JsonResponse({"ok": False, "erro": "Mensagem ou destino inválido."}, status=400)
+    sessao_envio = _sessao_envio_whatsapp(request)
+    if sessao_envio != sessao_atual_id() or limpeza_historico_pendente():
+        return JsonResponse({"ok": False, "erro": "Sessão alterada ou em limpeza; encaminhamento cancelado."}, status=409)
+    reserva = _reservar_envio_whatsapp(request, sessao_envio)
+    if reserva is not None:
+        return reserva
     try:
-        resposta = encaminhar_mensagem(from_jid, message_id, destinos)
+        resposta = confirmar_operacao_wa(
+            encaminhar_mensagem(from_jid, message_id, destinos, sessao_id=sessao_envio),
+            "encaminhamento",
+        )
         return JsonResponse({"ok": True, "resposta": resposta})
     except WhatsAppGatewayError as exc:
         return JsonResponse({"ok": False, "erro": str(exc)}, status=exc.status_code or 502)
