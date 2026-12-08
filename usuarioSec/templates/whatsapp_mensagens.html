@@ -2179,6 +2179,7 @@
           body.append("acao", "reply");
           body.append("from_me", quotedMessage.fromMe ? "1" : "0");
           body.append("texto", text);
+          body.append("envio_id", replyToken);
           body.append("csrfmiddlewaretoken", csrfToken());
           resp = await waFetch("{% url 'whatsapp_acao_mensagem_api' %}", {
             method:"POST", body, headers:{"X-CSRFToken":csrfToken()}
