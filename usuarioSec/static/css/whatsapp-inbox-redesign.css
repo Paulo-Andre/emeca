@@ -531,15 +531,7 @@
   outline: 2px solid #277fa1;
   outline-offset: 2px;
 }
-/* QA real em Chromium: o menu lateral expansível ocupa até 282px e
-   interceptava cliques nos filtros de conversas. Reservamos essa largura
-   somente na central de mensagens para evitar sobreposição de controles,
-   sem modificar as demais telas da Secretaria. */
-@media (min-width: 1101px) and (hover: hover) and (pointer: fine) {
-  body:has(> .sidebar):has(> main.whatsapp-inbox-main) {
-    padding-left: 282px;
-  }
-}
+/* O espaço lateral é definido exclusivamente por school-ui.css. */
 
 /* O restante da secretaria mantém seu visual próprio. Estas regras se
    aplicam aos diálogos porque estão fora do elemento main. */
@@ -754,8 +746,6 @@
  .whatsapp-inbox-main .wa-chat-list-tools .wa-new-chat-compact,.wa-new-chat-dialog .wa-new-chat-send {background:#347257;}
 }
 @media screen and (min-width:1101px) {
- body:has(>.sidebar.emeca-menu-ready):has(>main.whatsapp-inbox-main) {padding-left:248px!important;}
- body:has(>.sidebar.emeca-menu-ready.is-collapsed):has(>main.whatsapp-inbox-main) {padding-left:76px!important;}
  .whatsapp-inbox-main .wa-inbox-shell {grid-template-columns:minmax(240px,31%) minmax(0,1fr);}
 }
 @media screen and (max-width:1100px) {
