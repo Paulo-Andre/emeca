@@ -177,6 +177,8 @@ def processar_item(envio, item, config, escola):
             f"boletim-{aluno_slug}-{periodo_slug}-"
             f"{item.boletim.periodo.ano}.pdf"
         )
+        if limpeza_historico_pendente() or envio.sessao != sessao_atual_id():
+            raise WhatsAppGatewayError("Sessão alterada: PDF cancelado antes da transmissão.")
         resposta = enviar_documento(
             jid_confirmado, conteudo, nome_arquivo,
             _legenda(envio, item, escola),
