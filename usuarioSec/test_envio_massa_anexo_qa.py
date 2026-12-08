@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from usuarioSec.access_control import GRUPO_WHATSAPP
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 
@@ -20,6 +20,7 @@ class CampanhaComAnexoTests(TestCase):
         self.usuario.groups.add(grupo)
         self.client.force_login(self.usuario)
 
+    @override_settings(EMECA_RBAC_STRICT=True)
     def test_sem_perfil_whatsapp_o_acesso_continua_proibido(self):
         self.usuario.groups.clear()
         resposta = self.client.post(reverse("whatsapp_enviar"), {

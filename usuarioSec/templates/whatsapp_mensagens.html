@@ -503,6 +503,8 @@
     let chatRequestId = 0;
     let quotedMessage = null;
     let currentMessages = [];
+    let replySending = false;
+    let replyToken = null;
 
 
     function csrfToken() {
@@ -1375,6 +1377,19 @@
     async function openChat(chat, quiet=false) {
       if (!chat?.jid) return;
       const switched = chat.jid !== activeJid;
+      if (switched && activeJid) {
+        if (replySending) return;
+        if (replyMessage.value.trim() || replyFile.files?.length || quotedMessage) {
+          if (quiet || !confirm("Descartar a mensagem ou anexo preparado para a conversa anterior?")) return;
+          replyToken = null;
+          replyMessage.value = "";
+          replyFile.value = "";
+          replyMessage.style.height = "auto";
+          quotedMessage = null;
+          quotedBanner.hidden = true;
+          quotedPreview.textContent = "";
+        }
+      }
       activeJid = chat.jid;
       replyJid.value = chat.jid;
       updateChatActionButtons(chat);
@@ -1938,24 +1953,40 @@
     });
 
     document.getElementById("newChatButton").addEventListener("click", () => {
+      if (newChatSending) return;
+      if (newChatToken && !confirm("Um envio anterior pode ter sido aceito. Você já conferiu o histórico?")) return;
       waSelectedJid.value = "";
       waSelectedContact.hidden = true;
       waContactSearch.value = "";
       waNewNumber.value = "";
+      newChatToken = null;
+      ++waSearchVersion;
+      document.getElementById("waNewFile").value = "";
       waNewMessage.value = "";
       waContactResults.hidden = true;
       waNewChatStatus.textContent = "";
       newChatDialog.showModal();
       setTimeout(() => waContactSearch.focus(), 50);
     });
-    document.getElementById("closeNewChat").addEventListener("click", () => newChatDialog.close());
-
-    let waSearchTimer = null;
-    waContactSearch.addEventListener("input", () => {
-      clearTimeout(waSearchTimer);
-      const q = waContactSearch.value.trim();
+    document.getElementById("closeNewChat").addEventListener("click", () => { if (!newChatSending) newChatDialog.close(); });
+    newChatDialog.addEventListener("cancel", event => { if (newChatSending) event.preventDefault(); });
+    waNewNumber.addEventListener("input", () => {
       waSelectedJid.value = "";
       waSelectedContact.hidden = true;
+      waContactResults.hidden = true;
+      ++waSearchVersion;
+    });
+
+    let waSearchTimer = null;
+    let waSearchVersion = 0;
+    waContactSearch.addEventListener("input", () => {
+      clearTimeout(waSearchTimer);
+      const version = ++waSearchVersion;
+      const q = waContactSearch.value.trim();
+      waContactResults.hidden = true;
+      waSelectedJid.value = "";
+      waSelectedContact.hidden = true;
+      if (q) waNewNumber.value = "";
       if (q.length < 2) {
         waContactResults.hidden = true;
         return;
@@ -1964,6 +1995,8 @@
         try {
           const resp = await waFetch("{% url 'whatsapp_buscar_contatos_wa' %}?q=" + encodeURIComponent(q));
           const data = await resp.json();
+          if (version !== waSearchVersion) return;
+          if (!resp.ok || !Array.isArray(data.results)) throw new Error("Falha ao pesquisar contatos.");
           waContactResults.innerHTML = "";
           (data.results || []).forEach(item => {
             const button = document.createElement("button");
@@ -1985,13 +2018,19 @@
           });
           waContactResults.hidden = !(data.results || []).length;
         } catch (_) {
-          waContactResults.hidden = true;
+          if (version !== waSearchVersion) return;
+          waContactResults.textContent = "Não foi possível pesquisar contatos.";
+          waContactResults.hidden = false;
         }
       }, 250);
     });
 
+    let newChatSending = false;
+    let newChatToken = null;
+    const tokenEnvio = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,"0")).join("");
     newChatForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (newChatSending) return;
       const message = waNewMessage.value.trim();
       const attachment = document.getElementById("waNewFile").files?.[0];
       if (!message && !attachment) {
@@ -2008,6 +2047,11 @@
       if (waNewNumber.value) body.append("numero", waNewNumber.value);
       body.append("mensagem", message);
       body.append("csrfmiddlewaretoken", csrfToken());
+      if (!newChatToken) newChatToken = tokenEnvio();
+      body.append("envio_id", newChatToken);
+      const submit = newChatForm.querySelector('button[type="submit"]');
+      newChatSending = true;
+      submit.disabled = true;
       waNewChatStatus.textContent = "Enviando…";
       try {
         const resp = await waFetch("{% url 'whatsapp_nova_conversa_api' %}", {
@@ -2017,7 +2061,10 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.ok) throw new Error(data.erro || "Não foi possível enviar.");
-        waNewChatStatus.textContent = attachment ? "Arquivo enviado." : "Mensagem enviada.";
+        newChatToken = null;
+        waNewMessage.value = "";
+        document.getElementById("waNewFile").value = "";
+        waNewChatStatus.textContent = "Envio aceito pelo WhatsApp. Confira a entrega na conversa.";
         await refreshChats();
         const chat = chats.find(item => item.jid === data.jid || item.phoneJid === data.jid);
         if (chat) {
@@ -2027,7 +2074,10 @@
           setTimeout(() => newChatDialog.close(), 500);
         }
       } catch (err) {
-        waNewChatStatus.textContent = err.message;
+        waNewChatStatus.textContent = err.message + " Confira a conversa antes de repetir o envio.";
+      } finally {
+        newChatSending = false;
+        submit.disabled = false;
       }
     });
 
@@ -2095,16 +2145,21 @@
 
     replyForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (replySending) return;
       const text = replyMessage.value.trim();
       const attachment = replyFile.files?.[0];
       if (!activeJid || (!text && !attachment)) return;
 
       const button = document.getElementById("sendReply");
+      const sendingJid = activeJid;
+      replySending = true;
       button.disabled = true;
       replyStatus.textContent = "Enviando…";
       replyStatus.className = "wa-reply-status";
 
       const formData = new FormData(replyForm);
+      if (!replyToken) replyToken = tokenEnvio();
+      formData.append("envio_id", replyToken);
       try {
         let resp;
         if (attachment) {
@@ -2112,6 +2167,7 @@
           body.append("jid", activeJid);
           body.append("arquivo", attachment);
           body.append("legenda", text);
+          body.append("envio_id", replyToken);
           body.append("csrfmiddlewaretoken", csrfToken());
           resp = await waFetch("{% url 'whatsapp_enviar_midia_api' %}", {
             method: "POST", body, headers: {"X-CSRFToken": csrfToken()}
@@ -2123,6 +2179,7 @@
           body.append("acao", "reply");
           body.append("from_me", quotedMessage.fromMe ? "1" : "0");
           body.append("texto", text);
+          body.append("envio_id", replyToken);
           body.append("csrfmiddlewaretoken", csrfToken());
           resp = await waFetch("{% url 'whatsapp_acao_mensagem_api' %}", {
             method:"POST", body, headers:{"X-CSRFToken":csrfToken()}
@@ -2136,21 +2193,23 @@
         }
         const data = await resp.json();
         if (!resp.ok || !data.ok) throw new Error(data.erro || "Não foi possível enviar.");
+        replyToken = null;
         replyMessage.value = "";
         replyFile.value = "";
         replyMessage.style.height = "auto";
         quotedMessage = null;
         quotedBanner.hidden = true;
         quotedPreview.textContent = "";
-        replyStatus.textContent = attachment ? "Arquivo enviado." : "Mensagem enviada.";
+        replyStatus.textContent = "Envio aceito pelo WhatsApp. Confira a entrega na conversa.";
         replyStatus.className = "wa-reply-status success";
-        const current = chats.find(c => c.jid === activeJid) || {jid:activeJid};
-        setTimeout(() => openChat(current, true), 500);
+        const current = chats.find(c => c.jid === sendingJid) || {jid:sendingJid};
+        setTimeout(() => { if (activeJid === sendingJid) openChat(current, true); }, 500);
         setTimeout(refreshChats, 900);
       } catch (err) {
         replyStatus.textContent = err.message;
         replyStatus.className = "wa-reply-status error";
       } finally {
+        replySending = false;
         button.disabled = false;
         replyMessage.focus();
       }

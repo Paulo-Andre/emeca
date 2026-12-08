@@ -12,7 +12,7 @@ from site_publico.boletim_services import gerar_pdf_boletim
 from site_publico.models import BoletimAluno, ConfiguracaoSite
 
 from usuarioSec.models import EnvioBoletimWhatsApp, ItemEnvioBoletimWhatsApp, TelefoneDeclaracao
-from usuarioSec.sessao_whatsapp import sessao_atual_id
+from usuarioSec.sessao_whatsapp import sessao_atual_id, limpeza_historico_pendente
 from usuarioSec.anexos_boletim_whatsapp import (
     extrair_mensagem_anexo, ler_anexo, apagar_anexo,
 )
@@ -157,7 +157,7 @@ def processar_item(envio, item, config, escola):
     item.save(update_fields=["status", "erro"])
     try:
         validar_destinatario_do_boletim(item)
-        if envio.sessao != sessao_atual_id():
+        if limpeza_historico_pendente() or envio.sessao != sessao_atual_id():
             raise WhatsAppGatewayError(
                 "Conta WhatsApp alterada: envio da sessão anterior cancelado."
             )
@@ -177,6 +177,8 @@ def processar_item(envio, item, config, escola):
             f"boletim-{aluno_slug}-{periodo_slug}-"
             f"{item.boletim.periodo.ano}.pdf"
         )
+        if limpeza_historico_pendente() or envio.sessao != sessao_atual_id():
+            raise WhatsAppGatewayError("Sessão alterada: PDF cancelado antes da transmissão.")
         resposta = enviar_documento(
             jid_confirmado, conteudo, nome_arquivo,
             _legenda(envio, item, escola),
@@ -190,10 +192,12 @@ def processar_item(envio, item, config, escola):
         _, referencia_anexo = extrair_mensagem_anexo(envio.mensagem)
         if referencia_anexo:
             try:
+                if limpeza_historico_pendente() or envio.sessao != sessao_atual_id():
+                    raise WhatsAppGatewayError("Sessão alterada: anexo complementar cancelado.")
                 dados_anexo, nome_anexo, mime_anexo, tipo_anexo = ler_anexo(referencia_anexo)
                 resposta_anexo = enviar_midia(
                     jid_confirmado, dados_anexo, nome_anexo, mime_anexo,
-                    tipo_anexo, "",
+                    tipo_anexo, "", sessao_id=envio.sessao,
                 )
                 confirmar_operacao_wa(resposta_anexo, "anexo complementar do boletim")
             except (WhatsAppGatewayError, OSError, ValueError) as exc:

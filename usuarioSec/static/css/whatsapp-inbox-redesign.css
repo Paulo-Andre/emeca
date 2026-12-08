@@ -737,3 +737,27 @@
     grid-row: 2;
   }
 }
+
+/* Caderno aberto: chat with independent scroll regions and stable navigation. */
+@media screen {
+ .whatsapp-inbox-main {--wa-brand:#347257;--wa-brand-dark:#214632;--wa-brand-soft:#eaf3e9;--wa-line:#dce2d8;--wa-ink:#233c32;--wa-muted:#526257;background:#f7f6f0;}
+ .whatsapp-inbox-main .wa-inbox-shell {border-radius:12px;border:1px solid #dce2d8;box-shadow:none;}
+ .whatsapp-inbox-main .wa-chat-list-head {min-height:74px;padding:12px 14px;}
+ .whatsapp-inbox-main .wa-chat-list-head strong {color:#214632;}
+ .whatsapp-inbox-main .wa-chat-list-panel,.whatsapp-inbox-main .wa-conversation-panel {min-width:0;min-height:0;}
+ .whatsapp-inbox-main .wa-chat-list,.whatsapp-inbox-main .wa-message-thread {min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a6b9a6 transparent;}
+ .whatsapp-inbox-main .wa-chat-list .wa-chat-item.active {background:#e8f0e5;border-left-color:#347257;}
+ .whatsapp-inbox-main .wa-chat-list .wa-chat-item:focus-visible {outline:3px solid #245b83;outline-offset:-3px;}
+ .whatsapp-inbox-main .wa-conversation-head {background:#fffdf7;}
+ .whatsapp-inbox-main .wa-reply-form {border-top:1px solid #dce2d8;}
+ .whatsapp-inbox-main .wa-chat-filter.active {background:#e8f0e5;color:#214632;border-color:#97b696;}
+ .whatsapp-inbox-main .wa-chat-list-tools .wa-new-chat-compact,.wa-new-chat-dialog .wa-new-chat-send {background:#347257;}
+}
+@media screen and (min-width:1101px) {
+ body:has(>.sidebar.emeca-menu-ready):has(>main.whatsapp-inbox-main) {padding-left:248px!important;}
+ body:has(>.sidebar.emeca-menu-ready.is-collapsed):has(>main.whatsapp-inbox-main) {padding-left:76px!important;}
+ .whatsapp-inbox-main .wa-inbox-shell {grid-template-columns:minmax(240px,31%) minmax(0,1fr);}
+}
+@media screen and (max-width:1100px) {
+ body:has(>.sidebar.emeca-menu-ready) .whatsapp-inbox-main {height:calc(100dvh - 60px);min-height:0;}
+}

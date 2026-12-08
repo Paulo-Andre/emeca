@@ -73,7 +73,9 @@ class ExclusaoConversaWhatsAppTests(TestCase):
         enriquecer.return_value = [self.chat]
         resposta = self._excluir()
         self.assertEqual(resposta.status_code, 200)
-        carregamento = self.client.get(reverse("whatsapp_chats_api"))
+        with patch("usuarioSec.whatsapp_views.listar_chats_pagina", return_value=listar.return_value) as pagina:
+            carregamento = self.client.get(reverse("whatsapp_chats_api"))
+        pagina.assert_called_once_with(limit=30, before="")
         self.assertEqual(carregamento.status_code, 200)
         self.assertEqual(carregamento.json()["chats"], [])
 

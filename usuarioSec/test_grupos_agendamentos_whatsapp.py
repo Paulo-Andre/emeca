@@ -65,7 +65,7 @@ class GruposSemMensagemTests(TestCase):
     @patch("usuarioSec.whatsapp_views._enriquecer_chats",
            side_effect=lambda chats: chats)
     @patch("usuarioSec.whatsapp_views.listar_grupos")
-    @patch("usuarioSec.whatsapp_views.listar_chats")
+    @patch("usuarioSec.whatsapp_views.listar_chats_pagina")
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
     def test_api_mensagens_inclui_grupo_novo(
         self, _config, chats, grupos, _enriquecer, _leituras

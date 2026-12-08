@@ -2,19 +2,22 @@
 {% block title %}Início · E. M. Egídio Cordeiro Aquino{% endblock %}
 
 {% block content %}
-<section class="home-stage">
+<h1 class="portal-page-title">{{ config_site.nome_escola|default:"E. M. Egídio Cordeiro Aquino" }}</h1>
+<section class="home-stage" aria-label="Destaques da escola">
   <div class="hero-carousel" data-carousel>
     <div class="hero-carousel__viewport">
       {% if slides_home %}
         {% for item in slides_home %}
           <article class="hero-slide{% if forloop.first %} is-active{% endif %}" data-slide>
             {% if item.imagem %}
-              <img src="{{ item.imagem }}" alt="">
+              <img src="{{ item.imagem }}" alt="" {% if not forloop.first %}loading="lazy"{% endif %}>
+            {% else %}
+              <div class="school-illustration" aria-hidden="true"><i data-lucide="book-open"></i></div>
             {% endif %}
             <div class="hero-slide__veil"></div>
             <div class="hero-slide__content">
               <span class="hero-badge">{{ item.rotulo }}</span>
-              <h1>{{ item.titulo }}</h1>
+              <h2>{{ item.titulo }}</h2>
               {% if item.descricao %}<p>{{ item.descricao }}</p>{% endif %}
               {% if item.link %}
                 <a class="button button--light" href="{{ item.link }}">
@@ -27,10 +30,11 @@
         {% endfor %}
         {% if slides_home|length == 1 %}
           <article class="hero-slide hero-slide--learning" data-slide>
+          <div class="school-illustration" aria-hidden="true"><i data-lucide="book-open"></i></div>
             <div class="hero-slide__veil"></div>
             <div class="hero-slide__content">
               <span class="hero-badge">Nossa escola</span>
-              <h1>Aprendizagem, projetos e participação</h1>
+              <h2>Aprendizagem, projetos e participação</h2>
               <p>Conheça as atividades, projetos e momentos que fazem parte da vida escolar.</p>
               {% if paginas_ativas.projetos %}
               <a class="button button--light" href="{% url 'site_publico:projetos' %}">
@@ -43,10 +47,11 @@
         {% endif %}
       {% else %}
         <article class="hero-slide hero-slide--institutional is-active" data-slide>
+          <div class="school-illustration" aria-hidden="true"><i data-lucide="book-open"></i></div>
           <div class="hero-slide__veil"></div>
           <div class="hero-slide__content">
             <span class="hero-badge">Bem-vindos</span>
-            <h1>{{ config_site.nome_escola|default:"E. M. Egídio Cordeiro Aquino" }}</h1>
+            <h2>{{ config_site.nome_escola|default:"E. M. Egídio Cordeiro Aquino" }}</h2>
             <p>{{ config_site.subtitulo|default:"Educação, acolhimento e aprendizagem construídos juntos." }}</p>
             {% if paginas_ativas.escola %}
               <a class="button button--light" href="{% url 'site_publico:escola' %}">
@@ -58,10 +63,11 @@
         </article>
 
         <article class="hero-slide hero-slide--learning" data-slide>
+          <div class="school-illustration" aria-hidden="true"><i data-lucide="book-open"></i></div>
           <div class="hero-slide__veil"></div>
           <div class="hero-slide__content">
             <span class="hero-badge">{{ secoes_site.home_fallback_slide.rotulo|default:"Aprender e participar" }}</span>
-            <h1>{{ secoes_site.home_fallback_slide.titulo|default:"Atividades, projetos e notícias da escola" }}</h1>
+            <h2>{{ secoes_site.home_fallback_slide.titulo|default:"Atividades, projetos e notícias da escola" }}</h2>
             <p>{{ secoes_site.home_fallback_slide.texto|default:"Quando fotos e notícias forem publicadas, elas passam a ocupar este carrossel automaticamente." }}</p>
             {% if paginas_ativas.noticias %}
               <a class="button button--light" href="{% url 'site_publico:noticias' %}">
@@ -81,6 +87,7 @@
       <i data-lucide="chevron-right"></i>
     </button>
 
+    <button class="carousel-play" type="button" data-carousel-play aria-label="Reproduzir destaques" aria-pressed="false">Reproduzir</button>
     <div class="carousel-dots" aria-label="Escolher destaque">
       {% if slides_home %}
         {% for item in slides_home %}
@@ -134,8 +141,8 @@
 </section>
 {% endif %}
 
-<section class="section">
-  <div class="section-heading section-heading--center">
+<section class="section home-services">
+  <div class="section-heading">
     <span class="section-kicker">{{ secoes_site.home_acesso.rotulo|default:"Acesso rápido" }}</span>
     <h2>{{ secoes_site.home_acesso.titulo|default:"Informações e serviços da escola" }}</h2>
     <p>{{ secoes_site.home_acesso.texto|default:"Encontre rapidamente os principais caminhos para estudantes e famílias." }}</p>
@@ -144,6 +151,14 @@
   {% if secoes_site.home_acesso.imagem %}<img class="editable-public-image" src="{{ secoes_site.home_acesso.imagem.url }}" alt="">{% endif %}
 
   <div class="quick-grid">
+    {% if paginas_ativas.boletim %}
+    <a class="quick-card quick-card--blue" href="{% url 'site_publico:boletim' %}">
+      <span class="quick-card__icon"><i data-lucide="notebook-tabs"></i></span>
+      <strong>Boletim escolar</strong>
+      <span>Consulte as notas e faltas do estudante.</span>
+      <em>Consultar <i data-lucide="arrow-up-right"></i></em>
+    </a>
+    {% endif %}
     {% if paginas_ativas.matricula %}
     <a class="quick-card quick-card--red" href="{% url 'site_publico:matricula_landing' %}">
       <span class="quick-card__icon"><i data-lucide="clipboard-pen-line"></i></span>

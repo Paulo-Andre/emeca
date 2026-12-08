@@ -1156,3 +1156,102 @@ table thead th {
     overflow-y: auto;
   }
 }
+
+
+/* EMECA 2026 — Caderno aberto / Secretaria Digital.
+   Screen only: do not modify printable documents. */
+@media screen {
+  :root {
+    --school-primary:#245b83;
+    --school-primary-strong:#214632;
+    --school-primary-hover:#194866;
+    --school-accent:#347257;
+    --school-accent-soft:#eaf3e9;
+    --school-bg:#f7f6f0;
+    --school-text:#233c32;
+    --school-muted:#526257;
+    --school-border:#dce2d8;
+    --school-surface-soft:#fafaf5;
+    --school-radius-sm:8px;
+    --school-radius:12px;
+    --school-radius-lg:16px;
+    --school-shadow:0 3px 12px rgba(33,70,50,.06);
+    --school-shadow-soft:0 1px 5px rgba(33,70,50,.05);
+  }
+  :is(a,button,input,select,textarea,summary):focus-visible {
+    outline:3px solid #245b83;outline-offset:3px;
+  }
+  .sidebar {background:#214632;box-shadow:none;}
+  .sidebar .nav-item {color:#e7efe7;}
+  .sidebar .nav-item.active {background:#f2e2a5;color:#214632;box-shadow:none;}
+  .sidebar .nav-item > svg {background:transparent;border:0;color:currentColor;box-shadow:none;}
+  .sidebar .nav-item.active > svg {background:transparent;border:0;color:#214632;box-shadow:none;}
+  .sidebar .nav-section-label {color:#c3d3c4;}
+  .sidebar .sidebar-subitem {color:#e0ebe1;}
+  .sidebar .sidebar-subitem.active {background:#ffffff20;}
+  .sidebar :is(a,button):focus-visible {outline-color:#f0c65a;outline-offset:-3px;}
+  .sidebar-toggle {
+    display:none;min-height:44px;align-items:center;justify-content:center;gap:8px;
+    border:1px solid #ffffff35;border-radius:8px;color:#fff;background:#ffffff0d;
+    cursor:pointer;font:600 13px/1.2 Inter,system-ui,sans-serif;margin-bottom:10px;
+  }
+  .sidebar-toggle svg {width:20px;height:20px;flex:none;}
+  .sidebar.emeca-menu-ready .sidebar-toggle {display:flex;}
+  body:has(> .sidebar) :is(.main,.historico-main) {min-width:0;}
+  body:has(> .sidebar) .header {gap:14px;margin-bottom:22px;}
+  body:has(> .sidebar) .header h2 {font-size:clamp(1.35rem,2.3vw,1.9rem);line-height:1.2;}
+  body:has(> .sidebar) :is(.header-icon,.historico-page-header__icon) {background:#e5eee1;color:#214632;box-shadow:none;}
+  body:has(> .sidebar) :is(.card,.results-container) {border-radius:12px;box-shadow:none;border:1px solid #dce2d8;}
+  body:has(> .sidebar) .card h3 {font-size:1.06rem;}
+  body:has(> .sidebar) :is(.card input:not([type=checkbox]):not([type=radio]),.card select,.card textarea) {min-height:42px;font-size:14px;}
+  body:has(> .sidebar) :is(.results-container,.table-wrap,.table-responsive) {max-width:100%;overflow-x:auto;}
+  body:has(> .sidebar) .results-container :is(td,th) {font-size:13px;}
+  body:has(> .sidebar) .results-container th {background:#edf2e9;color:#214632;}
+  body:has(> .sidebar) button.btn-primary {background:#245b83;box-shadow:none;}
+  .login-page {background:#f7f6f0;}
+  .login-shell {border:1px solid #dce2d8;box-shadow:0 6px 28px rgba(33,70,50,.09);}
+  .login-brand-panel {background:#214632;}
+  .login-brand-panel::after {opacity:.15;}
+  .login-card .login-submit {background:#245b83;box-shadow:none;}
+  .login-return {display:inline-flex;margin-top:22px;color:#245b83;font-weight:600;text-decoration:underline;text-underline-offset:3px;}
+}
+@media screen and (min-width:1101px) {
+  body:has(> .sidebar.emeca-menu-ready) {padding-left:248px !important;}
+  body:has(> .sidebar.emeca-menu-ready.is-collapsed) {padding-left:76px !important;}
+  .sidebar.emeca-menu-ready:is(.sidebar,:hover,:focus-within) {
+    width:248px !important;min-width:248px !important;padding:16px 12px !important;
+    position:fixed!important;left:0;top:0;height:100dvh;overflow-y:auto!important;
+    overflow-x:hidden!important;box-shadow:none;scrollbar-width:thin;
+  }
+  .sidebar.emeca-menu-ready .logo {gap:10px;justify-content:flex-start;margin:0 0 16px;padding:5px 3px 14px;}
+  .sidebar.emeca-menu-ready .logo__copy {display:grid!important;}
+  .sidebar.emeca-menu-ready .nav-section-label {display:block!important;}
+  .sidebar.emeca-menu-ready .sidebar-subnav {display:grid!important;}
+  .sidebar.emeca-menu-ready .nav-item > span {display:inline!important;}
+  .sidebar.emeca-menu-ready :is(.nav-item,button.nav-item) {
+    justify-content:flex-start!important;gap:8px!important;padding:8px!important;
+    font-size:13px!important;min-height:44px;overflow:visible!important;
+  }
+  .sidebar.emeca-menu-ready .nav-item > svg {width:28px;height:28px;flex-basis:28px;padding:4px;}
+  .sidebar.emeca-menu-ready.is-collapsed {width:76px!important;min-width:76px!important;padding:16px 10px!important;}
+  .sidebar.emeca-menu-ready.is-collapsed .logo {justify-content:center;gap:0;}
+  .sidebar.emeca-menu-ready.is-collapsed :is(.logo__copy,.nav-section-label,.sidebar-subnav,.nav-item > span,.sidebar-toggle > span) {display:none!important;}
+  .sidebar.emeca-menu-ready.is-collapsed :is(.nav-item,button.nav-item) {justify-content:center!important;gap:0!important;padding:7px!important;font-size:0!important;}
+}
+@media screen and (max-width:1100px) {
+  .sidebar.emeca-menu-ready {
+    min-height:60px;height:60px;overflow:visible!important;display:flex;align-items:center;
+    justify-content:space-between;padding:8px 14px;box-shadow:none;z-index:1100;
+  }
+  .sidebar.emeca-menu-ready .logo {border:0;margin:0;padding:0;gap:8px;}
+  .sidebar.emeca-menu-ready .logo__copy {display:block;max-width:min(55vw,300px);}
+  .sidebar.emeca-menu-ready .logo__copy strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;}
+  .sidebar.emeca-menu-ready .logo__copy span {display:none;}
+  .sidebar.emeca-menu-ready .sidebar-toggle {margin:0;padding:0 12px;flex-shrink:0;}
+  .sidebar.emeca-menu-ready .sidebar-nav {display:flex;position:absolute;top:60px;left:0;right:0;max-height:calc(100dvh - 115px);overflow:auto;padding:12px 16px;background:#214632;box-shadow:0 8px 15px #0002;}
+  .sidebar.emeca-menu-ready .sidebar-nav .nav-item {width:100%;margin:0;min-height:44px;}
+  .sidebar.emeca-menu-ready .sidebar-subnav {display:grid;}
+  .sidebar.emeca-menu-ready .nav-section-label {display:block;}
+  .sidebar.emeca-menu-ready .sidebar-logout-form {display:block;margin-top:12px;padding-top:8px;border-top:1px solid #ffffff35;}
+  .sidebar.emeca-menu-ready.is-collapsed :is(.sidebar-nav,.sidebar-logout-form) {display:none;}
+}

@@ -146,8 +146,8 @@ def obter_qr():
     return _request("GET", f"sessions/{session_id}/qr")
 
 
-def enviar_broadcast(recipients, message):
-    session_id = quote(sessao_atual_id(), safe="")
+def enviar_broadcast(recipients, message, *, sessao_id=None):
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     return _request(
         "POST",
         f"messages/{session_id}/broadcast",
@@ -160,12 +160,12 @@ def enviar_broadcast(recipients, message):
 
 
 
-def enviar_broadcast_midia(recipients, message, content, filename, content_type):
+def enviar_broadcast_midia(recipients, message, content, filename, content_type, *, sessao_id=None):
     """Inicia um lote de mensagens individuais com imagem/PDF.
 
     Não envia uma mensagem coletiva a um grupo do WhatsApp.
     """
-    session_id = quote(sessao_atual_id(), safe="")
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     return _request_multipart(
         f"messages/{session_id}/broadcast",
         {
@@ -267,8 +267,8 @@ def _request_multipart(path, fields, filename, content_type, content):
         ) from exc
 
 
-def enviar_midia(jid, conteudo, nome_arquivo, content_type, tipo, legenda=""):
-    session_id = quote(sessao_atual_id(), safe="")
+def enviar_midia(jid, conteudo, nome_arquivo, content_type, tipo, legenda="", *, sessao_id=None):
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     jid_codificado = quote(jid, safe="")
     return _request_multipart(
         f"messages/{session_id}/{jid_codificado}/media",
@@ -371,8 +371,8 @@ def obter_mensagens_chat(jid):
     return _request("GET", f"chat/{session_id}/{jid_codificado}")
 
 
-def enviar_mensagem_chat(jid, texto):
-    session_id = quote(sessao_atual_id(), safe="")
+def enviar_mensagem_chat(jid, texto, *, sessao_id=None):
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     jid_codificado = quote(jid, safe="")
     return _request(
         "POST",
@@ -476,8 +476,8 @@ def buscar_mensagens(q="", jid="", tipo="", page=1, limit=50):
     return _request("GET", f"messages/{session_id}/search?{'&'.join(params)}")
 
 
-def responder_mensagem_citada(jid, message_id, texto):
-    session_id = quote(sessao_atual_id(), safe="")
+def responder_mensagem_citada(jid, message_id, texto, *, sessao_id=None):
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     jid_codificado = quote(jid, safe="")
     message_id_codificado = quote(message_id, safe="")
     return _request(
@@ -530,8 +530,8 @@ def apagar_mensagem(jid, message_id):
     )
 
 
-def encaminhar_mensagem(from_jid, message_id, to_jids):
-    session_id = quote(sessao_atual_id(), safe="")
+def encaminhar_mensagem(from_jid, message_id, to_jids, *, sessao_id=None):
+    session_id = quote(sessao_id or sessao_atual_id(), safe="")
     return _request(
         "POST",
         f"messages/{session_id}/forward",

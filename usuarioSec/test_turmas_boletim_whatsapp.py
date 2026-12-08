@@ -150,7 +150,7 @@ class TurmasBoletimWhatsAppTests(TestCase):
         broadcast.assert_not_called()
 
     @patch(BASE + "gateway_configurado", return_value=True)
-    @patch(BASE + "enviar_documento")
+    @patch("usuarioSec.management.commands.processar_envios_whatsapp.enviar_documento")
     def test_nova_modalidade_nao_envia_pdf_de_boletim(
         self, enviar_pdf, _gateway,
     ):
