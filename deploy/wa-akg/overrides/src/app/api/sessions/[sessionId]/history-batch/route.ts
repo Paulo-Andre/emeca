@@ -27,6 +27,8 @@ async function cleanFiles(tx: Tx, sessionId: string, id: string, rows: {mediaUrl
         tx.broadcastLog.findMany({ where: { mediaUrl }, select }),
         tx.broadcastTemplate.findMany({ where: { mediaUrl }, select }),
     ])).flat().map(row => row.mediaUrl));
+    const photos = await tx.contact.findMany({where: {sessionId: {not: id}, profilePic: mediaUrl}, select: {profilePic: true}});
+    for (const row of photos) shared.add(row.profilePic);
     for (const url of urls) {
         if (shared.has(url)) continue;
         try {
@@ -89,26 +91,28 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
                     typeof previous.total !== "number" || typeof previous.removed !== "number") throw new Conflict();
                 total = previous.total;
                 removed = previous.removed;
+                if (!Number.isSafeInteger(total) || !Number.isSafeInteger(removed) ||
+                    removed < 0 || removed > total) throw new Conflict();
             }
             // Resposta perdida: devolver o checkpoint confirmado, sem executar outro lote.
             if (body.offset > removed) throw new Conflict();
             if (body.offset === removed) {
-                const rows = await tx.message.findMany({where, take: BATCH, select: {id: true, mediaUrl: true}});
+                const rows = await tx.message.findMany({where, orderBy: {id: "asc"}, take: BATCH, select: {id: true, mediaUrl: true}});
                 if (rows.length) {
                     await cleanFiles(tx, sessionId, id, rows);
                     removed += (await tx.message.deleteMany({where: {...where, id: {in: rows.map(r => r.id)}}})).count;
                 } else {
-                    const contacts = await tx.contact.findMany({where, take: BATCH, select: {id: true}});
+                    const contacts = await tx.contact.findMany({where, orderBy: {id: "asc"}, take: BATCH, select: {id: true}});
                     const ids = contacts.map(r => r.id);
                     if (ids.length && await tx.message.count({where: {contactId: {in: ids}, sessionId: {not: id}}}))
                         throw new Conflict();
                     removed += (await tx.contact.deleteMany({where: {...where, id: {in: ids}}})).count;
                 }
                 if (removed > total) throw new Conflict();
-                if (removed === total && (await tx.message.count({where}) || await tx.contact.count({where})))
-                    throw new Conflict();
                 await tx.session.update({where: {id}, data: {config: {...config, emecaHistoryBatch: {total, removed}}}});
             }
+            if (removed === total && (await tx.message.count({where}) || await tx.contact.count({where})))
+                throw new Conflict();
             return {protocol: 1, sessionId, total, removed, done: total === removed};
         }, {timeout: 30000});
         return NextResponse.json({status: true, data: result});

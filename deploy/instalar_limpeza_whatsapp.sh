@@ -24,6 +24,8 @@ mkdir "$stage/release"
 git archive "$release" deploy/wa-akg/overrides deploy/recuperar_limpeza_wa_em_lotes.py | tar -C "$stage/release" -xf -
 export EMECA_BACKUP_MODULE="$stage/release/deploy"
 
+export EMECA_IDENTIDADE="$stage/sessao"
+
 # Conferência de identidade, autorização pendente, logout e ausência de credenciais e envios.
 python3 - <<'PY'
 import os, sys
@@ -32,6 +34,8 @@ from recuperar_limpeza_wa_em_lotes import preflight
 sid, dbid, total = preflight()
 if not dbid:
     raise SystemExit("Sessão remota ausente: revisar antes da implantação.")
+from pathlib import Path
+Path(os.environ["EMECA_IDENTIDADE"]).write_text(sid + "\n" + dbid)
 print("Pré-verificação concluída. Mensagens da sessão:", total)
 PY
 check_queue() {
@@ -83,7 +87,7 @@ for pair in 'wa-akg-app wa' 'emeca-web-1 web' 'emeca-whatsapp-worker-1 worker'; 
 done
 # Construir com a árvore WA-AKG do servidor, sem incluir arquivos de dados ou backups.
 mkdir "$stage/source"
-tar -C "$WA" --exclude=.git --exclude='.emeca-backups' --exclude='.env*' --exclude=data --exclude=uploads --exclude=node_modules --exclude=.next -cf - . | tar -C "$stage/source" -xf -
+tar -C "$WA" --exclude=.git --exclude='.emeca-backups' --exclude='.env*' --exclude=./data --exclude=./uploads --exclude=node_modules --exclude=.next -cf - . | tar -C "$stage/source" -xf -
 for route in purge-history history-batch; do
   install -Dm644 "$ROOT/deploy/wa-akg/overrides/$base/$route/route.ts" "$stage/source/$base/$route/route.ts"
 done
@@ -113,7 +117,16 @@ docker compose run --rm --no-deps -T -e SKIP_DJANGO_INIT=1 -e DJANGO_DB_ENGINE=s
   -e DJANGO_RATE_LIMIT_ENABLED=0 -e WA_AKG_BASE_URL= -e WA_AKG_API_KEY= web python manage.py test usuarioSec.test_limpeza_sessao_whatsapp --noinput
 check_queue
 # Revalidar identidade imediatamente antes da troca.
-python3 deploy/recuperar_limpeza_wa_em_lotes.py --preflight
+python3 - <<'PY'
+import os, sys
+from pathlib import Path
+sys.path.insert(0, os.environ["EMECA_BACKUP_MODULE"])
+from recuperar_limpeza_wa_em_lotes import preflight
+sid, dbid, _ = preflight()
+if [sid, dbid] != Path(os.environ["EMECA_IDENTIDADE"]).read_text().splitlines():
+    raise SystemExit("Identidade da sessão mudou após o backup.")
+PY
+sid=$(head -n 1 "$EMECA_IDENTIDADE")
 rollback() {
   trap - ERR
   echo "Falha antes da liberação. Restaurando imagens anteriores; backups em $backup." >&2
@@ -128,10 +141,12 @@ docker compose up -d --no-deps --no-build web
 ready=0
 for _ in {1..45}; do
   if docker compose exec -T web python manage.py migrate --check >/dev/null 2>&1 &&
-     docker compose exec -T web python manage.py shell -c '
+     docker compose exec -T -e "EMECA_SESSAO_ALVO=$sid" web python manage.py shell -c '
 from usuarioSec.sessao_whatsapp import sessao_atual_id
 from usuarioSec.whatsapp_gateway import _request
-sid=sessao_atual_id()
+import os
+sid=os.environ["EMECA_SESSAO_ALVO"]
+if sid != sessao_atual_id(): raise SystemExit(1)
 r=_request("GET", f"sessions/{sid}/history-batch")
 if r.get("status") is not True or r.get("data") != {"protocol":1,"sessionId":sid,"batchSize":500,"state":"LOGGED_OUT"}:
     raise SystemExit(1)
@@ -150,18 +165,20 @@ docker compose up -d --no-deps --no-build whatsapp-worker
 wa_default_image=$("${wa[@]}" config --images app)
 docker tag "$candidate" "$wa_default_image"
 trap - ERR
-docker compose exec -T web python manage.py shell -c '
+docker compose exec -T -e "EMECA_SESSAO_ALVO=$sid" web python manage.py shell -c '
 from usuarioSec.limpeza_historico_whatsapp import enfileirar
 from usuarioSec.sessao_whatsapp import sessao_atual_id
-job=enfileirar(sessao_atual_id())
+import os
+job=enfileirar(os.environ["EMECA_SESSAO_ALVO"])
 print("Limpeza registrada. Acompanhe em WhatsApp → Gerenciamento.")
 '
 # O worker continua processando se a conexão SSH cair.
-docker compose exec -T web python manage.py shell -c '
+docker compose exec -T -e "EMECA_SESSAO_ALVO=$sid" web python manage.py shell -c '
 import time
 from usuarioSec.models import LimpezaWhatsApp
 from usuarioSec.sessao_whatsapp import sessao_atual_id
-sid = sessao_atual_id()
+import os
+sid = os.environ["EMECA_SESSAO_ALVO"]
 while LimpezaWhatsApp.objects.filter(pk=sid).exists():
     job = LimpezaWhatsApp.objects.get(pk=sid)
     print(f"WA-AKG {job.removidos}/{job.total} | EMECA {job.locais} | {job.aviso}", flush=True)

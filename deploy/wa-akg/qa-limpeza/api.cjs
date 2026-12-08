@@ -58,7 +58,7 @@ async function main() {
     const shared = "qa-old-shared.jpg";
     for (const file of [media, shared]) await fs.writeFile("data/media/" + file, "fixture");
     function msg(sessionId, i, file) {
-        return {sessionId, fromMe: false, keyId: String(i), remoteJid: "qa", mediaUrl: file ? "/api/media/" + file : null};
+        return {id: sessionId + "-" + String(i).padStart(6, "0"), sessionId, fromMe: false, keyId: String(i), remoteJid: "qa", mediaUrl: file ? "/api/media/" + file : null};
     }
     await prisma.message.createMany({data: Array.from({length: 501}, (_, i) =>
         msg(old.id, i, [media, shared][i]))});
@@ -71,6 +71,13 @@ async function main() {
     await prisma.authState.create({data: {sessionId: sid, key: "qa", value: "{}"}});
     assert.equal((await post(0)).status, 425);
     await prisma.authState.deleteMany({where: {sessionId: sid}});
+    // Simular falha de disco antes do commit: a referência precisa sobreviver.
+    await fs.unlink("data/media/" + media);
+    await fs.mkdir("data/media/" + media);
+    assert.equal((await post(0)).status, 503);
+    assert.equal(await prisma.message.count({where: {sessionId: old.id}}), 501);
+    await fs.rmdir("data/media/" + media);
+    await fs.writeFile("data/media/" + media, "fixture");
     const concurrent = await Promise.all([post(0), post(0)]);
     for (const res of concurrent) assert.equal(res.body.data.removed, 500);
     assert.equal((await post(0)).body.data.removed, 500);

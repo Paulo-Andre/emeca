@@ -3075,6 +3075,9 @@ def whatsapp_importar_agenda(request):
 @login_required
 def whatsapp_gerenciamento(request):
     if request.method == "POST":
+        if limpeza_historico_pendente():
+            messages.error(request, "Aguarde a conclusão da limpeza para alterar esta conta.")
+            return redirect("whatsapp_gerenciamento")
         if _validar_sessao_cliente(request) is not None:
             messages.error(request, "A conta WhatsApp foi trocada. Atualize a página.")
             return redirect("whatsapp_gerenciamento")
@@ -3217,7 +3220,7 @@ def whatsapp_gerenciamento(request):
         "grupos": [],
         "config_sistema": {},
     }
-    if gateway_configurado():
+    if gateway_configurado() and not dados["limpeza_pendente"]:
         try:
             sessao = obter_sessao()
             dados["gateway_status"] = str(

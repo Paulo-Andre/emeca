@@ -161,3 +161,36 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
         self.assertTrue(job.pausada)
         self.assertEqual(job.removidos, 500)
         self.assertTrue(limpeza_historico_pendente())
+
+    def test_worker_concorrente_e_bloqueado_antes_da_api(self):
+        import fcntl
+        from django.conf import settings
+        SessaoWhatsAppAtiva.objects.create(sessao_id=self.old, limpeza_pendente=True)
+        enfileirar(self.old)
+        with (settings.DATA_DIR / "limpeza-whatsapp.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            with patch("usuarioSec.limpeza_historico_whatsapp.executar_lote_historico") as lote:
+                self.assertFalse(processar_lote())
+                lote.assert_not_called()
+
+    def test_limpeza_envio_preserva_boletim_periodo_aluno_e_declaracao(self):
+        from site_publico.models import AlunoBoletim, BoletimAluno, PeriodoBoletim
+        from .models import declaracao, EnvioBoletimWhatsApp, ItemEnvioBoletimWhatsApp
+        cadastro = declaracao.objects.create(nomeDoAluno="Aluno QA")
+        periodo = PeriodoBoletim.objects.create(tipo="TRIMESTRE", numero=1, ano=2026, turma="QA", publicado=True)
+        aluno = AlunoBoletim.objects.create(nome="Aluno QA", declaracao=cadastro)
+        boletim = BoletimAluno.objects.create(periodo=periodo, aluno=aluno, faltas_totais=7)
+        envio = EnvioBoletimWhatsApp.objects.create(sessao=self.old, ano=2026, numero_periodo=1,
+                                                    tipo_periodo="TRIMESTRE", status="CONCLUIDO")
+        ItemEnvioBoletimWhatsApp.objects.create(envio=envio, boletim=boletim, jid="qa")
+        SessaoWhatsAppAtiva.objects.create(sessao_id=self.old, limpeza_pendente=True)
+        job = enfileirar(self.old)
+        job.remota_concluida = True
+        job.save()
+        for _ in range(3):
+            self.assertTrue(processar_lote())
+        self.assertFalse(EnvioBoletimWhatsApp.objects.filter(pk=envio.pk).exists())
+        boletim.refresh_from_db()
+        self.assertEqual(boletim.faltas_totais, 7)
+        self.assertTrue(boletim.periodo.publicado)
+        self.assertEqual(boletim.aluno.declaracao_id, cadastro.pk)
