@@ -166,7 +166,7 @@
 
         <div class="mode-grid">
           <label class="mode-option">
-            <input type="radio" name="modo" value="todos" checked>
+            <input type="radio" name="modo" value="todos" required>
             <span class="mode-content">
               <i data-lucide="users"></i>
               <strong>Todos</strong>
@@ -377,7 +377,7 @@
           type="submit"
           class="btn-send"
           id="btnEnviar"
-          {% if gateway_status != "CONNECTED" %}disabled{% endif %}
+          disabled
         >
           <i data-lucide="send"></i>
           <span id="btnEnviarTexto">Enviar pelo WhatsApp</span>
@@ -474,8 +474,16 @@
     const btnEnviarTexto = document.getElementById("btnEnviarTexto");
     const sendWarningText = document.getElementById("sendWarningText");
 
+    const enviarButton = document.getElementById("btnEnviar");
+    const gatewayConnected = {% if gateway_status == "CONNECTED" %}true{% else %}false{% endif %};
+    let recipientVersion = 0, bulletinVersion = 0, recipientReady = false, bulletinReady = false, sending = false;
+    function updateSendButton() {
+      const ready = conteudoAtual() === "boletim" ? bulletinReady : recipientReady;
+      enviarButton.disabled = !gatewayConnected || !modoAtual() || !ready || sending;
+    }
+
     function modoAtual() {
-      return modos.find(el => el.checked)?.value || "todos";
+      return modos.find(el => el.checked)?.value || "";
     }
 
     function conteudoAtual() {
@@ -508,7 +516,12 @@
     }
 
     async function atualizarPreviewBoletim() {
+      const version = ++bulletinVersion;
+      bulletinReady = false;
+      boletimCount.textContent = "0";
+      updateSendButton();
       if (conteudoAtual() !== "boletim") return;
+      if (!modoAtual()) { boletimHint.textContent = "Selecione os destinatários."; return; }
       if (!boletimAno.value) {
         boletimCount.textContent = "0";
         boletimHint.textContent = "Selecione o ano letivo.";
@@ -540,7 +553,10 @@
         const resp = await fetch("{% url 'whatsapp_boletins_preview' %}?" + params.toString(), {headers: {"X-Requested-With": "XMLHttpRequest"}});
         const data = await resp.json();
         if (!resp.ok || !data.ok) throw new Error(data.erro || "Falha ao consultar os boletins.");
+        if (version !== bulletinVersion) return;
         boletimCount.textContent = data.quantidade;
+        bulletinReady = Number(data.quantidade) > 0;
+        updateSendButton();
         const avisos = [];
         if (data.alunos) avisos.push(data.alunos + " aluno(s)");
         if (data.sem_boletim) avisos.push(data.sem_boletim + " sem boletim publicado");
@@ -548,6 +564,7 @@
         if (data.ambiguos) avisos.push(data.ambiguos + " cadastro(s) ambíguo(s)");
         boletimHint.textContent = avisos.length ? avisos.join(" · ") : "Nenhum boletim disponível.";
       } catch (err) {
+        if (version !== bulletinVersion) return;
         boletimCount.textContent = "—";
         boletimHint.textContent = err.message;
       }
@@ -578,7 +595,8 @@
       sendWarningText.textContent = boletim
         ? "Cada responsável receberá individualmente o PDF do aluno correspondente. Telefones compartilhados por irmãos recebem um boletim de cada aluno."
         : "Em envios por turma ou para todos, cada número recebe uma conversa individual. Os destinatários não veem os demais contatos.";
-      if (boletim) atualizarPreviewBoletim();
+      atualizarPreviewBoletim();
+      atualizarPreview();
     }
 
     function atualizarCampos() {
@@ -598,6 +616,11 @@
     }
 
     async function atualizarPreview() {
+      const version = ++recipientVersion;
+      recipientReady = false;
+      recipientCount.textContent = "0";
+      updateSendButton();
+      if (!modoAtual()) { recipientHint.textContent = "Selecione os destinatários."; return; }
       const params = new URLSearchParams({modo: modoAtual()});
       if (modoAtual() === "turma" && turma.value) params.set("turma", turma.value);
       if (modoAtual() === "turma_boletim" && periodoBoletimId.value) params.set("periodo_boletim_id", periodoBoletimId.value);
@@ -619,11 +642,15 @@
         const resp = await fetch("{% url 'whatsapp_destinatarios' %}?" + params.toString(), {headers: {"X-Requested-With": "XMLHttpRequest"}});
         const data = await resp.json();
         if (!resp.ok || !data.ok) throw new Error(data.erro || "Falha ao calcular.");
+        if (version !== recipientVersion) return;
         recipientCount.textContent = data.quantidade;
+        recipientReady = Number(data.quantidade) > 0;
+        updateSendButton();
         recipientHint.textContent = data.invalidos
           ? data.invalidos + " telefone(s) sem DDD ou inválido(s) serão ignorados."
           : "Todos os números encontrados estão em formato utilizável.";
       } catch (err) {
+        if (version !== recipientVersion) return;
         recipientCount.textContent = "—";
         recipientHint.textContent = err.message;
       }
@@ -657,6 +684,9 @@
       const q = buscaContato.value.trim();
       contatoId.value = "";
       selecionado.hidden = true;
+      resultados.hidden = true;
+      atualizarPreview();
+      atualizarPreviewBoletim();
       if (q.length < 2) {
         resultados.hidden = true;
         atualizarPreview();
@@ -664,8 +694,11 @@
         return;
       }
       searchTimer = setTimeout(async () => {
+        try {
         const resp = await fetch("{% url 'whatsapp_buscar_contatos' %}?q=" + encodeURIComponent(q));
         const data = await resp.json();
+        if (buscaContato.value.trim() !== q) return;
+        if (!resp.ok || !Array.isArray(data.results)) throw new Error("Falha ao pesquisar contatos.");
         resultados.innerHTML = "";
         data.results.forEach(item => {
           const button = document.createElement("button");
@@ -687,6 +720,11 @@
           resultados.appendChild(button);
         });
         resultados.hidden = !data.results.length;
+        } catch (err) {
+          if (buscaContato.value.trim() !== q) return;
+          resultados.textContent = "Não foi possível pesquisar. Tente novamente.";
+          resultados.hidden = false;
+        }
       }, 250);
     });
 
@@ -723,6 +761,17 @@
     });
 
     form.addEventListener("submit", event => {
+      const ready = conteudoAtual() === "boletim" ? bulletinReady : recipientReady;
+      if (sending || !gatewayConnected || !modoAtual() || !ready) {
+        event.preventDefault();
+        return;
+      }
+      const total = Number((conteudoAtual() === "boletim" ? boletimCount : recipientCount).textContent);
+      const audience = modos.find(el => el.checked)?.closest("label")?.querySelector("strong")?.textContent || "seleção atual";
+      if (modoAtual() !== "individual" && !confirm("Confirma o envio para " + total + " destinatário(s)/documento(s)? Seleção: " + audience + ". Revise antes de continuar.")) {
+        event.preventDefault();
+        return;
+      }
       if (conteudoAtual() === "boletim") {
         if (anexoBoletim.files.length && modoAtual() !== "individual" &&
             !confirm("Enviar o anexo complementar junto de cada boletim para todos os responsáveis selecionados?")) {
@@ -744,7 +793,8 @@
             return;
           }
         }
-        document.getElementById("btnEnviar").disabled = true;
+        sending = true;
+        updateSendButton();
         btnEnviarTexto.textContent = "Registrando solicitação…";
         return;
       }
@@ -765,7 +815,8 @@
         alert("Selecione pelo menos um destinatário válido.");
         return;
       }
-      document.getElementById("btnEnviar").disabled = true;
+      sending = true;
+        updateSendButton();
       btnEnviarTexto.textContent = "Enviando…";
     });
 
