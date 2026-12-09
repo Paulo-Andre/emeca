@@ -57,7 +57,20 @@ print('WA_RECUPERACAO:'+json.dumps({
 }))
 """
 
-def preflight():
+def assert_no_writes():
+    """Falha fechada antes de consultas caras, inclusive durante rollback."""
+    active = db(
+        "SELECT COUNT(*) FROM information_schema.innodb_trx "
+        "WHERE trx_rows_modified > 0 OR trx_state = 'ROLLING BACK' "
+        "OR UPPER(COALESCE(trx_query,'')) REGEXP '^[[:space:]]*(DELETE|UPDATE|INSERT|REPLACE|ALTER|TRUNCATE|DROP)[[:space:]]'",
+        timeout=10,
+    )
+    if active != "0":
+        raise RuntimeError("Existe transação de escrita ou reversão no MySQL. Implantação bloqueada.")
+
+
+def preflight(include_count=True):
+    assert_no_writes()
     state = django(STATUS)
     sid = state.get("sid")
     literal(sid)
@@ -79,7 +92,7 @@ def preflight():
         dbid = row[0]
     if count("SELECT COUNT(*) FROM AuthState WHERE sessionId="+literal(sid)) != 0:
         raise RuntimeError("Ainda há autenticação WA-AKG: exclusão bloqueada.")
-    messages = count("SELECT COUNT(*) FROM Message WHERE sessionId="+literal(dbid)) if dbid else 0
+    messages = (count("SELECT /*+ MAX_EXECUTION_TIME(60000) */ COUNT(*) FROM Message WHERE sessionId="+literal(dbid)) if dbid else 0) if include_count else None
     return sid, dbid, messages
 
 def backup_all():
