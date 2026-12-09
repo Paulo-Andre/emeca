@@ -134,6 +134,15 @@ with sqlite3.connect(sys.argv[1]) as con:
         raise SystemExit("Migração da limpeza não aplicada ao ensaio.")
 PY
 rm -- "$backup/ensaio.sqlite3"
+# Resolver somente a imagem do serviço app antes de qualquer troca.
+wa_default_image=$("${wa[@]}" config --format json | python3 -c '
+import json, re, sys
+c = json.load(sys.stdin)
+image = c["services"]["app"].get("image") or c["name"] + "-app"
+if not isinstance(image, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/:-]*", image):
+    raise SystemExit("Referência de imagem app inválida.")
+print(image)
+')
 check_queue
 # Revalidar identidade imediatamente antes da troca.
 python3 - <<'PY'
@@ -182,7 +191,6 @@ for route in purge-history history-batch; do
 done
 docker compose up -d --no-deps --no-build whatsapp-worker
 # Fixar a imagem no nome que o Compose já usa em reinícios posteriores.
-wa_default_image=$("${wa[@]}" config --images app)
 docker tag "$candidate" "$wa_default_image"
 trap - ERR
 # Implantação e exclusão são autorizações distintas. Por padrão preservar
