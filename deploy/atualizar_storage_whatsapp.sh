@@ -8,11 +8,12 @@ WA=/srv/projetos/wa-akg
 rev=$(git rev-parse --verify "${EMECA_REVISAO:?Informe a revisão}^{commit}")
 exec 9>/srv/backups/emeca/.implantacao-limpeza.lock
 flock -n 9
-git diff --quiet && git diff --cached --quiet
+git diff --quiet
+git diff --cached --quiet
 git merge-base --is-ancestor HEAD "$rev"
 test "$(docker inspect -f '{{.State.Running}}' wa-akg-app)" = false
 test "$(docker inspect -f '{{.State.Running}}' emeca-whatsapp-worker-1)" = false
-test "$(df -Pk / | awk 'NR==2 {print $4}')" -ge 26214400
+test "$(df -Pk / | awk 'NR==2 {print $4}')" -ge 26214400 || { echo "Menos de 25 GiB livres."; exit 1; }
 stamp=$(date -u +%Y%m%dT%H%M%S)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
