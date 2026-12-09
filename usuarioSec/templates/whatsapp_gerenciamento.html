@@ -111,6 +111,21 @@
       <a class="btn-secondary" href="{% url 'whatsapp_mensagens' %}"><i data-lucide="messages-square"></i> Ver conversas sincronizadas</a>
     </section>
 
+    <section class="wa-manager-card" aria-labelledby="wa-storage-title">
+      <div class="wa-manager-card-head"><i data-lucide="database"></i><div>
+        <h3 id="wa-storage-title">Armazenamento inteligente</h3>
+        <p>Homologação da política de retenção: nenhuma exclusão automática.</p>
+      </div></div>
+      <dl>
+        <dt>Janela local planejada</dt><dd>24 horas — bloqueada para exclusão física</dd>
+        <dt>Cache de histórico na conversa</dt><dd>15 minutos</dd>
+        <dt>Paginação</dt><dd>50 mensagens por página</dd>
+        <dt>Mídia</dt><dd>Abertura sob demanda na interface; armazenamento no servidor preservado</dd>
+        <dt>Histórico remoto</dt><dd>Solicitação ao celular, dependente de retorno efetivo do WhatsApp</dd>
+      </dl>
+      <p class="wa-manager-warning">O retorno de um pedido não garante a recuperação do histórico. A exclusão automática permanece bloqueada até homologação com conta de testes e aprovação institucional dos registros que podem ser eliminados.</p>
+    </section>
+
     <section class="wa-manager-grid">
       <article class="wa-manager-card">
         <div class="wa-manager-card-head"><i data-lucide="clock-3"></i><div><h3>Configuração regional</h3><p>O agendador do WA-AKG usa este fuso horário.</p></div></div>

@@ -561,8 +561,9 @@
         if (!valid()) return;
         if (!response.ok || !data.ok) throw new Error(data.erro || "Histórico indisponível");
         if (!data.storage?.beforeId) {
-          olderStatus.textContent = "Nenhuma mensagem adicional disponível.";
-          if (remoteRequested) remoteRequested = false;
+          const proof = data.storage?.recovery;
+          olderStatus.textContent = proof?.received ? `Retorno correlacionado: ${proof.received} mensagem(ns); ${proof.persisted} gravada(s).` : "Nenhuma mensagem adicional disponível; retorno remoto não comprovado.";
+          // Permite consultar o mesmo pedido novamente, sem reenviar a cada clique.
           return;
         }
         const oldHeight = thread.scrollHeight, oldTop = thread.scrollTop;
@@ -572,7 +573,8 @@
         historyExpires = Date.now()+900000;
         renderMessages(mergeHistory(), {quiet:true});
         thread.scrollTop = Math.max(0, oldTop+thread.scrollHeight-oldHeight);
-        olderStatus.textContent = olderRows.length >= 500 ? "Limite temporário de histórico atingido. Reabra a conversa para voltar às mensagens recentes." : "";
+        const proof = data.storage.recovery;
+        olderStatus.textContent = proof?.received ? `Retorno correlacionado: ${proof.received} mensagem(ns); ${proof.persisted} gravada(s).` : olderRows.length >= 500 ? "Limite temporário de histórico atingido. Reabra a conversa para voltar às mensagens recentes." : "";
       } catch(err) { if(valid()) olderStatus.textContent = err.message; }
       finally { if(valid()) { olderBusy = false; historyButton(); } }
     }

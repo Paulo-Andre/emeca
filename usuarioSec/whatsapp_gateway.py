@@ -371,15 +371,15 @@ def obter_mensagens_chat(jid):
     return _request("GET", f"chat/{session_id}/{jid_codificado}")
 
 
-def obter_pagina_armazenamento(jid, before="", before_id=""):
-    session = quote(sessao_atual_id(), safe="")
+def obter_pagina_armazenamento(jid, before="", before_id="", *, sessao_id=None):
+    session = quote(sessao_id or sessao_atual_id(), safe="")
     chat = quote(jid, safe="")
     params = urlencode({"before": before, "beforeId": before_id})
     return _request("GET", f"chat/{session}/{chat}/storage-history?{params}")
 
 
-def solicitar_historico_remoto(jid, anchor):
-    session = quote(sessao_atual_id(), safe="")
+def solicitar_historico_remoto(jid, anchor, *, sessao_id=None):
+    session = quote(sessao_id or sessao_atual_id(), safe="")
     chat = quote(jid, safe="")
     return _request("POST", f"chat/{session}/{chat}/storage-history", {"anchor": anchor})
 

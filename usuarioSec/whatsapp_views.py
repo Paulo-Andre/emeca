@@ -2146,7 +2146,7 @@ def whatsapp_historico_remoto_api(request):
     if not cache.add(key, True, 60):
         return JsonResponse({"ok": False, "erro": "Solicitação recente. Consulte novamente em um minuto."}, status=429)
     try:
-        result = solicitar_historico_remoto(jid, anchor)
+        result = solicitar_historico_remoto(jid, anchor, sessao_id=sid)
         if sid != sessao_atual_id() or not isinstance(result, dict) or result.get("status") is not True:
             return JsonResponse({"ok": False, "erro": "Histórico não confirmado."}, status=409)
         return JsonResponse({"ok": True, "estado": "solicitado"})
@@ -2165,11 +2165,12 @@ def whatsapp_chat_api(request):
     if not jid or len(jid) > 120:
         return JsonResponse({"ok": False, "erro": "Conversa inválida."}, status=400)
 
-    paginado = request.GET.get("storage") == "1"
+    paginado = request.GET.get("storage") == "1" and bool(re.fullmatch(r"[0-9:-]{5,85}@(lid|s\.whatsapp\.net|c\.us|g\.us)", jid))
     sessao_consulta = sessao_atual_id()
     before = before_id = ""
     paginas = []
     remote_more = False
+    recovery = None
     meta = None
     if paginado:
         if limpeza_historico_pendente():
@@ -2187,11 +2188,14 @@ def whatsapp_chat_api(request):
     for alias in aliases:
         try:
             if paginado:
-                payload = obter_pagina_armazenamento(alias, before, before_id)
+                payload = obter_pagina_armazenamento(alias, before, before_id, sessao_id=sessao_consulta)
                 if not isinstance(payload, dict) or payload.get("status") is not True or not isinstance(payload.get("meta"), dict) or payload["meta"].get("protocol") != 1 or not isinstance(payload.get("data"), list):
                     raise WhatsAppGatewayError("Paginação WA-AKG não disponível.", 502)
                 paginas.append(payload["data"])
                 remote_more = remote_more or bool(payload["meta"].get("hasMore"))
+                evidence = payload["meta"].get("recovery")
+                if isinstance(evidence, dict):
+                    recovery = evidence
                 continue
             payload = obter_mensagens_chat(alias)
             mensagens = payload.get("data") if isinstance(payload, dict) else []
@@ -2219,6 +2223,8 @@ def whatsapp_chat_api(request):
             exc = erros[0]
             return JsonResponse({"ok": False, "erro": str(exc)}, status=exc.status_code or 502)
         mensagens, meta = merge_page(paginas, remote_more)
+        if recovery:
+            meta["recovery"] = recovery
     else:
         mensagens = list(mensagens_por_id.values())
         mensagens.sort(key=lambda item: str(item.get("timestamp") or ""))
