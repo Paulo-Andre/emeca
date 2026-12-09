@@ -1,0 +1,55 @@
+// Integração em MySQL descartável. O socket é simulado: NÃO comprova retorno do telefone.
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const {createRequire} = require("node:module");
+const os = require("node:os");
+const upstream=path.resolve(process.argv[2]);
+const fromWA=createRequire(path.join(upstream,"package.json"));
+const route=path.resolve(__dirname,"../overrides/src/app/api/chat/[sessionId]/[jid]/storage-history/route.ts");
+if(process.env.DATABASE_URL!=="mysql://qa:qa-fixture@127.0.0.1:33306/emeca_batch_test") throw Error("Banco não descartável");
+const prisma=new (fromWA("@prisma/client").PrismaClient)();
+let user={id:"qa",role:"SUPERADMIN"}, access=true, socket=null;
+class NextResponse {
+  constructor(body,options={}) {this.body=body;this.status=options.status||200;}
+  static json(body,options) {return new NextResponse(body,options);}
+}
+globalThis.storageFixture={prisma,NextResponse,waManager:{getInstance:()=>socket},getAuthenticatedUser:()=>user,canAccessSession:()=>access};
+(async()=>{
+ const tmp=await fs.mkdtemp(path.join(os.tmpdir(),"wa-storage-"));
+ try{
+  const bundle=path.join(tmp,"route.cjs");
+  await fromWA("esbuild").build({entryPoints:[route],bundle:true,platform:"node",format:"cjs",outfile:bundle,plugins:[{name:"fixtures",setup(b){
+   b.onResolve({filter:/^(next\/server|@\/)/},a=>({path:a.path,namespace:"fixture"}));
+   b.onLoad({filter:/.*/,namespace:"fixture"},()=>({contents:"module.exports=globalThis.storageFixture",loader:"js"}));
+  }}]});
+  const {GET,POST}=require(bundle);
+  const sid="qa-storage",jid="5511999999999@s.whatsapp.net",other="5511888888888@s.whatsapp.net";
+  const ctx={params:Promise.resolve({sessionId:sid,jid})};
+  const get=(p={})=>GET({nextUrl:new URL("https://fixture.invalid/?"+new URLSearchParams(p))},ctx);
+  const post=(anchor)=>POST({json:async()=>({anchor})},ctx);
+  user=null;assert.equal((await get()).status,401);
+  user={id:"qa",role:"SUPERADMIN"};access=false;assert.equal((await get()).status,403);access=true;
+  const account=await prisma.user.create({data:{email:"storage@fixture.invalid",password:"fixture"}});
+  const session=await prisma.session.create({data:{sessionId:sid,userId:account.id,name:"Fixture",status:"CONNECTED"}});
+  const time=new Date("2026-01-01T12:00:00.000Z");
+  const row=(id,remoteJid)=>({id,sessionId:session.id,fromMe:false,keyId:id,remoteJid,timestamp:time,content:"fixture"});
+  await prisma.message.createMany({data:[...Array.from({length:105},(_,i)=>row("storage-"+String(i).padStart(3,"0"),jid)),row("storage-other",other)]});
+  assert.equal((await get({before:"invalid",beforeId:"test"})).status,400);
+  const first=(await get()).body;assert.equal(first.data.length,50);assert.equal(first.meta.hasMore,true);
+  const second=(await get({before:time.toISOString(),beforeId:first.data[0].id})).body;
+  const third=(await get({before:time.toISOString(),beforeId:second.data[0].id})).body;
+  assert.equal(second.data.length,50);assert.equal(third.data.length,5);assert.equal(third.meta.hasMore,false);
+  const ids=[...first.data,...second.data,...third.data].map(x=>x.id);
+  assert.equal(new Set(ids).size,105);assert.ok(!ids.includes("storage-other"));
+  assert.equal((await post("storage-other")).status,404);
+  assert.equal((await post("storage-000")).status,409);
+  let args;socket={status:"CONNECTED",socket:{fetchMessageHistory:async(...a)=>{args=a;return "accepted-only";}}};
+  const requested=await post("storage-000");
+  assert.equal(requested.status,202);assert.equal(requested.body.data.recoveryVerified,false);
+  assert.equal(args[0],50);assert.equal(args[1].remoteJid,jid);assert.equal(args[2],time.getTime());
+  assert.equal((await post("storage-000")).status,429);
+  assert.equal(await prisma.message.count({where:{sessionId:session.id}}),106);
+  console.log("Storage QA: 105 mensagens paginadas com empate; isolamento, autenticação, pedido simulado e preservação confirmados.");
+ }finally{await fs.rm(tmp,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>prisma.$disconnect());

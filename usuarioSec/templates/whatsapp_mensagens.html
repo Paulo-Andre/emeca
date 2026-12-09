@@ -519,7 +519,7 @@
     }
     function historyButton() {
       olderButton.hidden = !historyMeta?.beforeId;
-      olderButton.disabled = olderBusy;
+      olderButton.disabled = olderBusy || olderRows.length >= 500;
       olderButton.textContent = historyMeta?.hasMore ? "Carregar mensagens anteriores" :
         remoteRequested ? "Consultar histórico solicitado" : "Solicitar histórico ao WhatsApp";
     }
@@ -536,7 +536,7 @@
       olderStatus.textContent = "Cache de mensagens antigas expirado.";
     }
     async function loadOlder() {
-      if (olderBusy || !historyMeta?.beforeId || !activeJid) return;
+      if (olderBusy || !historyMeta?.beforeId || !activeJid || olderRows.length >= 500) return;
       expireOlder();
       if (!historyMeta?.beforeId) return;
       const jid = activeJid, epoch = historyEpoch, cursor = historyMeta;
@@ -567,12 +567,12 @@
         }
         const oldHeight = thread.scrollHeight, oldTop = thread.scrollTop;
         // Limite de memória por conversa: não manter milhares de páginas.
-        olderRows = [...(data.mensagens || []), ...olderRows].slice(0,500);
+        olderRows = [...(data.mensagens || []), ...olderRows];
         historyMeta = data.storage; remoteRequested = false;
         historyExpires = Date.now()+900000;
         renderMessages(mergeHistory(), {quiet:true});
         thread.scrollTop = Math.max(0, oldTop+thread.scrollHeight-oldHeight);
-        olderStatus.textContent = "";
+        olderStatus.textContent = olderRows.length >= 500 ? "Limite temporário de histórico atingido. Reabra a conversa para voltar às mensagens recentes." : "";
       } catch(err) { if(valid()) olderStatus.textContent = err.message; }
       finally { if(valid()) { olderBusy = false; historyButton(); } }
     }
@@ -581,7 +581,7 @@
       if (thread.scrollTop <= 8 && historyMeta?.hasMore && !olderBusy && thread.scrollHeight>thread.clientHeight) loadOlder();
     });
     window.setInterval(expireOlder, 10000);
-    window.addEventListener("pagehide", resetHistory);
+    window.addEventListener("pagehide", () => { resetHistory(); currentMessages = []; thread.replaceChildren(); });
 
     let replySending = false;
     let replyToken = null;
@@ -1247,6 +1247,12 @@
           load.textContent = type === "DOCUMENT" ? "Abrir documento" : "Carregar mídia";
           media.appendChild(load);
           load.addEventListener("click", () => {
+          if (type === "DOCUMENT") {
+            const link = document.createElement("a");
+            link.href = proxy; link.target = "_blank"; link.rel = "noopener";
+            media.appendChild(link); link.click(); link.remove();
+            return; // permitir nova abertura; botão substituído abaixo somente para mídia inline
+          }
           if (type === "IMAGE" || type === "STICKER") {
             const img = document.createElement("img");
             img.src = proxy;
@@ -1268,7 +1274,7 @@
             media.appendChild(link);
           }
           load.remove();
-          }, {once:true});
+          }, {once:type !== "DOCUMENT"});
           bubble.appendChild(media);
         }
 
@@ -1495,7 +1501,12 @@
 
       const requestId = ++chatRequestId;
       try {
-        const resp = await waFetch("{% url 'whatsapp_chat_api' %}?storage=1&jid=" + encodeURIComponent(chat.jid), {
+        let resp = await waFetch("{% url 'whatsapp_chat_api' %}?storage=1&jid=" + encodeURIComponent(chat.jid), {
+          headers: {"Accept":"application/json"}
+        });
+        // Compatibilidade durante implantação separada do gateway: sem simular
+        // suporte a histórico remoto se a nova rota ainda não existir.
+        if (resp.status === 404) resp = await waFetch("{% url 'whatsapp_chat_api' %}?jid=" + encodeURIComponent(chat.jid), {
           headers: {"Accept":"application/json"}
         });
         const data = await resp.json();
@@ -1505,7 +1516,8 @@
 
         latestRows = data.mensagens || [];
         latestMeta = data.storage || null;
-        if (!olderRows.length && !remoteRequested && !olderBusy) historyMeta = latestMeta;
+        if (!latestMeta) olderStatus.textContent = "Paginação avançada indisponível nesta versão do gateway.";
+        if (!historyExpires && !remoteRequested && !olderBusy) historyMeta = latestMeta;
         renderMessages(mergeHistory(), {quiet});
         historyButton();
 

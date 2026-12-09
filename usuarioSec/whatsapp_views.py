@@ -18,6 +18,7 @@ from django.db.models import Q, OuterRef, Subquery
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.cache import never_cache
 
 from site_publico.boletim_importacao import normalizar_nome
 from site_publico.models import BoletimAluno, PeriodoBoletim
@@ -2137,7 +2138,7 @@ def whatsapp_historico_remoto_api(request):
         return JsonResponse({"ok": False, "erro": "Limpeza da sessão pendente."}, status=409)
     jid = request.POST.get("jid", "").strip()
     anchor = request.POST.get("anchor", "").strip()
-    if not re.fullmatch(r"[0-9:-]{5,85}@(lid|s\\.whatsapp\\.net|c\\.us|g\\.us)", jid) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,120}", anchor):
+    if not re.fullmatch(r"[0-9:-]{5,85}@(lid|s\.whatsapp\.net|c\.us|g\.us)", jid) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,120}", anchor):
         return JsonResponse({"ok": False, "erro": "Conversa ou mensagem inválida."}, status=400)
     sid = sessao_atual_id()
     # Limite compartilhado por sessão e usuário; sem gravar texto ou mídia.
@@ -2146,7 +2147,7 @@ def whatsapp_historico_remoto_api(request):
         return JsonResponse({"ok": False, "erro": "Solicitação recente. Consulte novamente em um minuto."}, status=429)
     try:
         result = solicitar_historico_remoto(jid, anchor)
-        if sid != sessao_atual_id() or result.get("status") is not True:
+        if sid != sessao_atual_id() or not isinstance(result, dict) or result.get("status") is not True:
             return JsonResponse({"ok": False, "erro": "Histórico não confirmado."}, status=409)
         return JsonResponse({"ok": True, "estado": "solicitado"})
     except WhatsAppGatewayError as exc:
@@ -2155,6 +2156,7 @@ def whatsapp_historico_remoto_api(request):
 
 @login_required
 @require_GET
+@never_cache
 def whatsapp_chat_api(request):
     erro_sessao = _validar_sessao_cliente(request)
     if erro_sessao is not None:
@@ -2186,7 +2188,7 @@ def whatsapp_chat_api(request):
         try:
             if paginado:
                 payload = obter_pagina_armazenamento(alias, before, before_id)
-                if payload.get("status") is not True or payload.get("meta", {}).get("protocol") != 1 or not isinstance(payload.get("data"), list):
+                if not isinstance(payload, dict) or payload.get("status") is not True or not isinstance(payload.get("meta"), dict) or payload["meta"].get("protocol") != 1 or not isinstance(payload.get("data"), list):
                     raise WhatsAppGatewayError("Paginação WA-AKG não disponível.", 502)
                 paginas.append(payload["data"])
                 remote_more = remote_more or bool(payload["meta"].get("hasMore"))
