@@ -107,39 +107,12 @@ assert db("SELECT COUNT(*) FROM ScheduledMessage WHERE status IN ('PENDING','PRO
 assert db("SELECT COUNT(*) FROM BroadcastLog WHERE status='running'")=="0"
 PY
 if [[ "${EMECA_APAGAR_MIDIAS_ANTIGAS:-0}" == 1 ]]; then
-    docker run --rm -i --network none -e EMECA_OLD_SESSION --volumes-from wa-akg-app --mount "type=bind,src=$backup,dst=/safe,readonly" --entrypoint python "$webold" - <<'PY'
-import gzip,os,re,sqlite3,stat
-from pathlib import Path
-root=Path("/app/data/media")
-assert root.is_dir() and not root.is_symlink()
-prefix=os.environ["EMECA_OLD_SESSION"]+"-"
-pattern=re.compile(re.escape(prefix.encode())+rb"[A-Za-z0-9._-]+")
-files={p.name.encode():p for p in root.iterdir() if p.name.startswith(prefix) and re.fullmatch(r"[A-Za-z0-9._-]+",p.name) and stat.S_ISREG(p.lstat().st_mode)}
-keep=set()
-def observe(data):
-    if isinstance(data,str): data=data.encode()
-    if not isinstance(data,bytes): return
-    for m in pattern.finditer(data):
-        word=m.group()
-        for i in range(len(prefix)+1,len(word)+1):
-            if word[:i] in files: keep.add(word[:i])
-with gzip.open("/safe/wa-akg.sql.gz","rb") as f:
-    for line in f: observe(line)
-with sqlite3.connect("file:/safe/emeca.sqlite3?mode=ro",uri=True) as c:
-    for (name,) in c.execute("SELECT name FROM sqlite_master WHERE type='table'"):
-        for row in c.execute('SELECT * FROM "'+name.replace('"','""')+'"'):
-            for value in row: observe(value)
-removed=0
-size=0
-for name,p in files.items():
-    if name in keep: continue
-    st=p.lstat()
-    if not stat.S_ISREG(st.st_mode): raise RuntimeError("Arquivo mudou")
-    size+=st.st_size
-    p.unlink()
-    removed+=1
-print(f"Midias pessoais sem referencias literais excluidas: {removed}; bytes: {size}; preservadas por referencia: {len(keep)}")
-PY
+    git show "$rev:deploy/wa-akg/limpar_midias_antigas.py" > "$tmp/limpar_midias.py"
+    docker run --rm --network none --volumes-from wa-akg-app \
+      --mount "type=bind,src=$backup,dst=/safe,readonly" \
+      --mount "type=bind,src=$tmp/limpar_midias.py,dst=/tmp/limpar_midias.py,readonly" \
+      --entrypoint python "$webold" /tmp/limpar_midias.py \
+      --root /app/data/media --dump /safe/wa-akg.sql.gz --sqlite /safe/emeca.sqlite3 --session "$EMECA_OLD_SESSION"
 fi
 project=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' wa-akg-app)
 wa=(docker compose -p "$project" --env-file deploy/wa-akg/.env -f deploy/wa-akg/compose.secure.yaml)
@@ -166,10 +139,12 @@ for _ in {1..45}; do
     if docker compose exec -T web python manage.py migrate --check >/dev/null 2>&1 &&
        docker compose exec -T web python manage.py shell -c '
 from usuarioSec.sessao_whatsapp import sessao_atual_id
-from usuarioSec.whatsapp_gateway import _request
+from usuarioSec.whatsapp_gateway import _request, obter_pagina_armazenamento
 sid=sessao_atual_id()
 r=_request("GET",f"sessions/{sid}/history-batch")
 assert r.get("status") is True and r.get("data",{}).get("state")=="LOGGED_OUT"
+p=obter_pagina_armazenamento("00000@s.whatsapp.net", sessao_id=sid)
+assert p.get("status") is True and p.get("data")==[] and p.get("meta",{}).get("protocol")==1
 ' >/dev/null 2>&1; then ready=1; break; fi
     sleep 2
 done
