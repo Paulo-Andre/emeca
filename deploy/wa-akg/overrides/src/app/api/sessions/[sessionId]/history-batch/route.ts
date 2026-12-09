@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { unlink } from "node:fs/promises";
-import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { waManager } from "@/modules/whatsapp/manager";
 import { canAccessSession, getAuthenticatedUser } from "@/lib/api-auth";
@@ -10,34 +8,6 @@ const BATCH = 500;
 type Tx = Prisma.TransactionClient;
 class Conflict extends Error {}
 class AwaitLogout extends Error {}
-
-async function cleanFiles(tx: Tx, sessionId: string, id: string, rows: {mediaUrl: string | null}[]) {
-    const prefix = "/api/media/" + sessionId + "-";
-    const urls = [...new Set(rows.map(row => row.mediaUrl).filter((url): url is string =>
-        !!url && url.startsWith(prefix) && /^[a-zA-Z0-9._-]+$/.test(url.slice(11))
-    ))];
-    if (!urls.length) return;
-    const mediaUrl = { in: urls };
-    const select = { mediaUrl: true };
-    const shared = new Set((await Promise.all([
-        tx.message.findMany({ where: { sessionId: { not: id }, mediaUrl }, select, distinct: ["mediaUrl"] }),
-        tx.autoReply.findMany({ where: { mediaUrl }, select }),
-        tx.story.findMany({ where: { mediaUrl }, select }),
-        tx.scheduledMessage.findMany({ where: { mediaUrl }, select }),
-        tx.broadcastLog.findMany({ where: { mediaUrl }, select }),
-        tx.broadcastTemplate.findMany({ where: { mediaUrl }, select }),
-    ])).flat().map(row => row.mediaUrl));
-    const photos = await tx.contact.findMany({where: {sessionId: {not: id}, profilePic: mediaUrl}, select: {profilePic: true}});
-    for (const row of photos) shared.add(row.profilePic);
-    for (const url of urls) {
-        if (shared.has(url)) continue;
-        try {
-            await unlink(path.join(process.cwd(), "data", "media", url.slice(11)));
-        } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-        }
-    }
-}
 
 type RouteContext = { params: Promise<{sessionId: string}> };
 const fail = (status: number, message: string) => NextResponse.json({status: false, message}, {status});
@@ -97,9 +67,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
             // Resposta perdida: devolver o checkpoint confirmado, sem executar outro lote.
             if (body.offset > removed) throw new Conflict();
             if (body.offset === removed) {
-                const rows = await tx.message.findMany({where, orderBy: {id: "asc"}, take: BATCH, select: {id: true, mediaUrl: true}});
+                const rows = await tx.message.findMany({where, orderBy: {id: "asc"}, take: BATCH, select: {id: true}});
                 if (rows.length) {
-                    await cleanFiles(tx, sessionId, id, rows);
+                    // Mídias permanecem intactas: referências externas e o esquema
+                    // variam entre versões. Coleta de arquivos requer auditoria separada.
                     removed += (await tx.message.deleteMany({where: {...where, id: {in: rows.map(r => r.id)}}})).count;
                 } else {
                     const contacts = await tx.contact.findMany({where, orderBy: {id: "asc"}, take: BATCH, select: {id: true}});

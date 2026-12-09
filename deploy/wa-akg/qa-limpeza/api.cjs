@@ -71,13 +71,11 @@ async function main() {
     await prisma.authState.create({data: {sessionId: sid, key: "qa", value: "{}"}});
     assert.equal((await post(0)).status, 425);
     await prisma.authState.deleteMany({where: {sessionId: sid}});
-    // Simular falha de disco antes do commit: a referência precisa sobreviver.
+    // A limpeza de registros não deve tocar no sistema de arquivos: uma
+    // referência externa pode existir em um esquema antigo não enumerado.
     await fs.unlink("data/media/" + media);
     await fs.mkdir("data/media/" + media);
-    assert.equal((await post(0)).status, 503);
-    assert.equal(await prisma.message.count({where: {sessionId: old.id}}), 501);
-    await fs.rmdir("data/media/" + media);
-    await fs.writeFile("data/media/" + media, "fixture");
+    await fs.writeFile("data/media/" + media + "/preservar", "fixture");
     const concurrent = await Promise.all([post(0), post(0)]);
     for (const res of concurrent) assert.equal(res.body.data.removed, 500);
     assert.equal((await post(0)).body.data.removed, 500);
@@ -88,7 +86,7 @@ async function main() {
     assert.equal(await prisma.message.count({where: {sessionId: other.id}}), 1);
     assert.equal(await prisma.contact.count({where: {sessionId: other.id}}), 1);
     assert.equal(await fs.readFile("data/media/" + shared, "utf8"), "fixture");
-    await assert.rejects(fs.access("data/media/" + media), {code: "ENOENT"});
+    assert.equal(await fs.readFile("data/media/" + media + "/preservar", "utf8"), "fixture");
     console.log("MySQL: 501 mensagens, contato, concorrência, replay e isolamento de mídia validados.");
 }
 main().catch(error => {console.error(error); process.exitCode = 1;}).finally(async () => prisma?.$disconnect());
