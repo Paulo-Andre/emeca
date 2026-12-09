@@ -138,6 +138,10 @@
             <button type="button" class="wa-icon-button" id="closeMessageSearch" title="Fechar busca"><i data-lucide="x"></i></button>
           </div>
 
+          <div style="padding:6px 12px; text-align:center">
+            <button type="button" id="olderMessages" hidden>Carregar mensagens anteriores</button>
+            <small id="olderMessagesStatus" role="status"></small>
+          </div>
           <div class="wa-message-thread" id="messageThread" aria-live="polite"></div>
 
           <div class="wa-quoted-banner" id="quotedBanner" hidden>
@@ -503,6 +507,82 @@
     let chatRequestId = 0;
     let quotedMessage = null;
     let currentMessages = [];
+    let olderRows = [], latestRows = [], historyMeta = null, latestMeta = null, olderBusy = false;
+    let historyExpires = 0, historyEpoch = 0, remoteRequested = false;
+    const olderButton = document.getElementById("olderMessages");
+    const olderStatus = document.getElementById("olderMessagesStatus");
+    function resetHistory() {
+      historyEpoch++;
+      olderRows = []; latestRows = []; historyMeta = null; latestMeta = null;
+      olderBusy = false; historyExpires = 0; remoteRequested = false;
+      olderStatus.textContent = ""; olderButton.hidden = true;
+    }
+    function historyButton() {
+      olderButton.hidden = !historyMeta?.beforeId;
+      olderButton.disabled = olderBusy;
+      olderButton.textContent = historyMeta?.hasMore ? "Carregar mensagens anteriores" :
+        remoteRequested ? "Consultar histórico solicitado" : "Solicitar histórico ao WhatsApp";
+    }
+    function mergeHistory() {
+      return Array.from(new Map([...olderRows, ...latestRows].map(m => [String(m.id || m.keyId),m])).values())
+        .sort((a,b) => String(a.timestamp).localeCompare(String(b.timestamp)) ||
+          (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0));
+    }
+    function expireOlder() {
+      if (!historyExpires || Date.now() < historyExpires) return;
+      historyEpoch++; olderRows = []; historyMeta = latestMeta; remoteRequested = false;
+      olderBusy = false; historyExpires = 0;
+      renderMessages(latestRows, {quiet:true}); historyButton();
+      olderStatus.textContent = "Cache de mensagens antigas expirado.";
+    }
+    async function loadOlder() {
+      if (olderBusy || !historyMeta?.beforeId || !activeJid) return;
+      expireOlder();
+      if (!historyMeta?.beforeId) return;
+      const jid = activeJid, epoch = historyEpoch, cursor = historyMeta;
+      const valid = () => jid === activeJid && epoch === historyEpoch;
+      olderBusy = true; historyButton(); olderStatus.textContent = "Carregando…";
+      try {
+        if (!cursor.hasMore && !remoteRequested) {
+          const body = new FormData();
+          body.append("jid",jid); body.append("anchor",cursor.beforeId);
+          body.append("csrfmiddlewaretoken",csrfToken());
+          const response = await waFetch("{% url 'whatsapp_historico_remoto_api' %}", {method:"POST",body,headers:{"X-CSRFToken":csrfToken()}});
+          const data = await response.json();
+          if (!valid()) return;
+          if (!response.ok || !data.ok) throw new Error(data.erro || "Histórico indisponível");
+          remoteRequested = true;
+          olderStatus.textContent = "Pedido enviado; o WhatsApp pode não retornar mensagens. Consulte novamente.";
+          return;
+        }
+        const params = new URLSearchParams({jid,storage:"1",before:cursor.before,beforeId:cursor.beforeId});
+        const response = await waFetch("{% url 'whatsapp_chat_api' %}?"+params, {headers:{"Accept":"application/json"}});
+        const data = await response.json();
+        if (!valid()) return;
+        if (!response.ok || !data.ok) throw new Error(data.erro || "Histórico indisponível");
+        if (!data.storage?.beforeId) {
+          olderStatus.textContent = "Nenhuma mensagem adicional disponível.";
+          if (remoteRequested) remoteRequested = false;
+          return;
+        }
+        const oldHeight = thread.scrollHeight, oldTop = thread.scrollTop;
+        // Limite de memória por conversa: não manter milhares de páginas.
+        olderRows = [...(data.mensagens || []), ...olderRows].slice(0,500);
+        historyMeta = data.storage; remoteRequested = false;
+        historyExpires = Date.now()+900000;
+        renderMessages(mergeHistory(), {quiet:true});
+        thread.scrollTop = Math.max(0, oldTop+thread.scrollHeight-oldHeight);
+        olderStatus.textContent = "";
+      } catch(err) { if(valid()) olderStatus.textContent = err.message; }
+      finally { if(valid()) { olderBusy = false; historyButton(); } }
+    }
+    olderButton.addEventListener("click",loadOlder);
+    thread.addEventListener("scroll",() => {
+      if (thread.scrollTop <= 8 && historyMeta?.hasMore && !olderBusy && thread.scrollHeight>thread.clientHeight) loadOlder();
+    });
+    window.setInterval(expireOlder, 10000);
+    window.addEventListener("pagehide", resetHistory);
+
     let replySending = false;
     let replyToken = null;
 
@@ -1162,6 +1242,11 @@
         if (proxy && ["IMAGE","VIDEO","AUDIO","DOCUMENT","STICKER"].includes(type)) {
           const media = document.createElement("div");
           media.className = "wa-message-media";
+          const load = document.createElement("button");
+          load.type = "button";
+          load.textContent = type === "DOCUMENT" ? "Abrir documento" : "Carregar mídia";
+          media.appendChild(load);
+          load.addEventListener("click", () => {
           if (type === "IMAGE" || type === "STICKER") {
             const img = document.createElement("img");
             img.src = proxy;
@@ -1182,6 +1267,8 @@
             link.textContent = "📄 Abrir/baixar documento";
             media.appendChild(link);
           }
+          load.remove();
+          }, {once:true});
           bubble.appendChild(media);
         }
 
@@ -1390,6 +1477,7 @@
           quotedPreview.textContent = "";
         }
       }
+      if (switched) resetHistory();
       activeJid = chat.jid;
       replyJid.value = chat.jid;
       updateChatActionButtons(chat);
@@ -1407,7 +1495,7 @@
 
       const requestId = ++chatRequestId;
       try {
-        const resp = await waFetch("{% url 'whatsapp_chat_api' %}?jid=" + encodeURIComponent(chat.jid), {
+        const resp = await waFetch("{% url 'whatsapp_chat_api' %}?storage=1&jid=" + encodeURIComponent(chat.jid), {
           headers: {"Accept":"application/json"}
         });
         const data = await resp.json();
@@ -1415,7 +1503,11 @@
         if (requestId !== chatRequestId || activeJid !== chat.jid) return;
         if (!resp.ok || !data.ok) throw new Error(data.erro || "Não foi possível carregar a conversa.");
 
-        renderMessages(data.mensagens || [], {quiet});
+        latestRows = data.mensagens || [];
+        latestMeta = data.storage || null;
+        if (!olderRows.length && !remoteRequested && !olderBusy) historyMeta = latestMeta;
+        renderMessages(mergeHistory(), {quiet});
+        historyButton();
 
         if (data.nome && !contactLabel(chat.name) && !realPhone(chat)) {
           chat.name = data.nome;
@@ -1553,6 +1645,7 @@
         deleteChatDialog.close();
         // Descartar solicitações de mensagens que estavam pendentes.
         ++chatRequestId;
+        resetHistory();
         activeJid = "";
         replyJid.value = "";
         quotedMessage = null;

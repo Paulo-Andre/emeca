@@ -1000,6 +1000,14 @@ def prepare(source: pathlib.Path, patch_dir: pathlib.Path):
             )
         edits[original] = desired
     edits[target_file] = overlay_file.read_text(encoding="utf-8")
+    # Overlay adicional somente quando distribuído com esta versão. Não toca banco.
+    history_rel = pathlib.Path("src/app/api/chat/[sessionId]/[jid]/storage-history/route.ts")
+    history_overlay = patch_dir / "overrides" / history_rel
+    if history_overlay.is_file():
+        history_target = source / history_rel
+        if history_target.exists() and history_target.read_bytes() != history_overlay.read_bytes():
+            raise RuntimeError("Rota storage-history personalizada; revisão manual necessária.")
+        edits[history_target] = history_overlay.read_text(encoding="utf-8")
     return edits
 
 
