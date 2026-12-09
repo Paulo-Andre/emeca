@@ -20,13 +20,15 @@ trap 'rm -rf -- "$tmp"' EXIT
 backup="/srv/backups/emeca/storage-limpo-$stamp"
 mkdir -m 700 "$backup"
 export EMECA_BACKUP="$backup"
+export EMECA_OLD_SESSION="${EMECA_OLD_SESSION:?Informe a sessão antiga}"
+export EMECA_OLD_DBID="${EMECA_OLD_DBID:?Informe o ID interno antigo}"
 python3 - <<'PY'
 import os,sys,sqlite3
 from pathlib import Path
 sys.path.insert(0,"deploy")
 from recuperar_limpeza_wa_em_lotes import preflight, db, django, run, literal
 sid,dbid,_=preflight(include_count=False)
-assert sid=="emeca-fe0d99afa3932b5dbcf6f25d6fa8d10e" and dbid=="cmvltw9l7763cdsvz8bcckn8k"
+assert sid==os.environ["EMECA_OLD_SESSION"] and dbid==os.environ["EMECA_OLD_DBID"]
 assert db("SELECT COUNT(*) FROM Message")=="0"
 assert db("SELECT COUNT(*) FROM Session")=="1"
 assert db("SELECT COUNT(*) FROM ScheduledMessage WHERE status IN ('PENDING','PROCESSING')")=="0"
@@ -94,14 +96,23 @@ ec=(docker compose -f docker-compose.yml -f "$tmp/emeca.yml")
 # com o prefixo da conta pessoal antiga e sem referência literal nos snapshots.
 test "$(docker inspect -f '{{.State.Running}}' wa-akg-app)" = false
 test "$(docker inspect -f '{{.State.Running}}' emeca-whatsapp-worker-1)" = false
-docker exec wa-akg-db sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -B "$MYSQL_DATABASE" -e "SELECT COUNT(*) FROM Message"' | grep -qx 0
+python3 - <<'PY'
+import os,sys
+sys.path.insert(0,"deploy")
+from recuperar_limpeza_wa_em_lotes import preflight,db
+sid,dbid,_=preflight(include_count=False)
+assert sid==os.environ["EMECA_OLD_SESSION"] and dbid==os.environ["EMECA_OLD_DBID"]
+assert db("SELECT COUNT(*) FROM Message")=="0"
+assert db("SELECT COUNT(*) FROM ScheduledMessage WHERE status IN ('PENDING','PROCESSING')")=="0"
+assert db("SELECT COUNT(*) FROM BroadcastLog WHERE status='running'")=="0"
+PY
 if [[ "${EMECA_APAGAR_MIDIAS_ANTIGAS:-0}" == 1 ]]; then
-    docker run --rm -i --network none --volumes-from wa-akg-app --mount "type=bind,src=$backup,dst=/safe,readonly" --entrypoint python "$webold" - <<'PY'
-import gzip,re,sqlite3,stat
+    docker run --rm -i --network none -e EMECA_OLD_SESSION --volumes-from wa-akg-app --mount "type=bind,src=$backup,dst=/safe,readonly" --entrypoint python "$webold" - <<'PY'
+import gzip,os,re,sqlite3,stat
 from pathlib import Path
 root=Path("/app/data/media")
 assert root.is_dir() and not root.is_symlink()
-prefix="emeca-fe0d99afa3932b5dbcf6f25d6fa8d10e-"
+prefix=os.environ["EMECA_OLD_SESSION"]+"-"
 pattern=re.compile(re.escape(prefix.encode())+rb"[A-Za-z0-9._-]+")
 files={p.name.encode():p for p in root.iterdir() if p.name.startswith(prefix) and re.fullmatch(r"[A-Za-z0-9._-]+",p.name) and stat.S_ISREG(p.lstat().st_mode)}
 keep=set()
@@ -165,12 +176,13 @@ done
 test "$ready" = 1
 install -Dm644 "$tmp/wa/$route" "$WA/$route"
 # Criar um identificador novo sem a rotina destrutiva de limpeza local.
-docker compose exec -T web python manage.py shell -c '
+docker compose exec -T -e EMECA_OLD_SESSION web python manage.py shell -c '
+import os
 from django.db import transaction
 from usuarioSec.sessao_whatsapp import sessao_atual_id, limpeza_historico_pendente, criar_sessao_isolada
 from usuarioSec.models import LimpezaWhatsApp, EnvioBoletimWhatsApp
 with transaction.atomic():
-    assert sessao_atual_id()=="emeca-fe0d99afa3932b5dbcf6f25d6fa8d10e"
+    assert sessao_atual_id()==os.environ["EMECA_OLD_SESSION"]
     assert limpeza_historico_pendente()
     assert not LimpezaWhatsApp.objects.filter(concluida=False).exists()
     assert not EnvioBoletimWhatsApp.objects.filter(status__in=["PENDENTE","PROCESSANDO"]).exists()
