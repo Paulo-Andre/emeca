@@ -11,7 +11,10 @@ WA=/srv/projetos/wa-akg
 base='src/app/api/sessions/[sessionId]'
 wa_project=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' wa-akg-app)
 wa=(docker compose -p "$wa_project" --env-file "$ROOT/deploy/wa-akg/.env" -f "$ROOT/deploy/wa-akg/compose.secure.yaml")
-[[ $(docker inspect -f '{{.Id}}' wa-akg-app) == $("${wa[@]}" ps -q app) ]]
+[[ $(docker inspect -f '{{.Id}}' wa-akg-app) == $("${wa[@]}" ps -a -q app) ]]
+[[ $(docker inspect -f '{{.State.Running}}' wa-akg-app) == false ]] || {
+  echo "WA-AKG antigo ainda está em execução. Pare somente wa-akg-app antes da implantação."; exit 1;
+}
 docker network inspect emeca_private >/dev/null
 docker inspect -f '{{ index .NetworkSettings.Networks "emeca_private" }}' emeca-web-1 | grep -vq '<no value>'
 git diff --quiet && git diff --cached --quiet || { echo "Alterações locais no EMECA. Implantação interrompida."; exit 1; }
@@ -31,12 +34,12 @@ python3 - <<'PY'
 import os, sys
 sys.path.insert(0, os.environ["EMECA_BACKUP_MODULE"])
 from recuperar_limpeza_wa_em_lotes import preflight
-sid, dbid, total = preflight()
+sid, dbid, total = preflight(include_count=False)
 if not dbid:
     raise SystemExit("Sessão remota ausente: revisar antes da implantação.")
 from pathlib import Path
 Path(os.environ["EMECA_IDENTIDADE"]).write_text(sid + "\n" + dbid)
-print("Pré-verificação concluída. Mensagens da sessão:", total)
+print("Pré-verificação concluída. Sessão desvinculada confirmada; contagem adiada para o worker.")
 PY
 check_queue() {
   docker exec wa-akg-db sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -B "$MYSQL_DATABASE" -e "SELECT (SELECT COUNT(*) FROM ScheduledMessage WHERE status IN (0x50454E44494E47,0x50524F43455353494E47)) + (SELECT COUNT(*) FROM BroadcastLog WHERE status=0x72756E6E696E67)"' | grep -qx 0
@@ -63,7 +66,9 @@ print(path)
 PY
 )
 docker exec emeca-web-1 tar -czf - -C /data media > "$backup/emeca-media.tar.gz"
-docker exec wa-akg-app tar -czf - -C /app data uploads > "$backup/wa-volumes.tar.gz"
+# docker cp também funciona com o contêiner antigo parado.
+docker cp wa-akg-app:/app/data - | gzip -1 > "$backup/wa-data.tar.gz"
+docker cp wa-akg-app:/app/uploads - | gzip -1 > "$backup/wa-uploads.tar.gz"
 for file in "$backup"/*.tar.gz; do tar -tzf "$file" >/dev/null; done
 python3 - "$backup" <<'PY'
 import gzip, pathlib, sqlite3, sys
@@ -136,15 +141,16 @@ import os, sys
 from pathlib import Path
 sys.path.insert(0, os.environ["EMECA_BACKUP_MODULE"])
 from recuperar_limpeza_wa_em_lotes import preflight
-sid, dbid, _ = preflight()
+sid, dbid, _ = preflight(include_count=False)
 if [sid, dbid] != Path(os.environ["EMECA_IDENTIDADE"]).read_text().splitlines():
     raise SystemExit("Identidade da sessão mudou após o backup.")
 PY
 sid=$(head -n 1 "$EMECA_IDENTIDADE")
 rollback() {
   trap - ERR
-  echo "Falha antes da liberação. Restaurando imagens anteriores; backups em $backup." >&2
-  "${wa[@]}" -f "$backup/wa-rollback.yml" up -d --no-build --no-deps app
+  echo "Falha antes da liberação. Restaurando EMECA anterior e mantendo WA-AKG desligado; backups em $backup." >&2
+  # Nunca religar a API antiga de exclusão automática após uma falha.
+  docker stop -t 10 wa-akg-app >/dev/null 2>&1 || true
   docker compose -f docker-compose.yml -f "$backup/emeca-rollback.yml" up -d --no-build --no-deps web whatsapp-worker
   exit 1
 }
