@@ -18,6 +18,7 @@ from django.db.models import Q, OuterRef, Subquery
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.cache import never_cache
 
 from site_publico.boletim_importacao import normalizar_nome
 from site_publico.models import BoletimAluno, PeriodoBoletim
@@ -49,7 +50,10 @@ from .models import (
     TelefoneDeclaracao,
     declaracao,
 )
+from .whatsapp_storage import merge_page, parse_cursor
 from .whatsapp_gateway import (
+    obter_pagina_armazenamento,
+    solicitar_historico_remoto,
     WhatsAppGatewayError,
     apagar_agendamento,
     apagar_etiqueta,
@@ -2125,7 +2129,34 @@ def whatsapp_chats_api(request):
 
 
 @login_required
+@require_POST
+def whatsapp_historico_remoto_api(request):
+    erro = _validar_sessao_cliente(request)
+    if erro is not None:
+        return erro
+    if limpeza_historico_pendente():
+        return JsonResponse({"ok": False, "erro": "Limpeza da sessão pendente."}, status=409)
+    jid = request.POST.get("jid", "").strip()
+    anchor = request.POST.get("anchor", "").strip()
+    if not re.fullmatch(r"[0-9:-]{5,85}@(lid|s\.whatsapp\.net|c\.us|g\.us)", jid) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,120}", anchor):
+        return JsonResponse({"ok": False, "erro": "Conversa ou mensagem inválida."}, status=400)
+    sid = sessao_atual_id()
+    # Limite compartilhado por sessão e usuário; sem gravar texto ou mídia.
+    key = "wa-history:" + sha256(f"{sid}:{request.user.pk}:{jid}".encode()).hexdigest()
+    if not cache.add(key, True, 60):
+        return JsonResponse({"ok": False, "erro": "Solicitação recente. Consulte novamente em um minuto."}, status=429)
+    try:
+        result = solicitar_historico_remoto(jid, anchor, sessao_id=sid)
+        if sid != sessao_atual_id() or not isinstance(result, dict) or result.get("status") is not True:
+            return JsonResponse({"ok": False, "erro": "Histórico não confirmado."}, status=409)
+        return JsonResponse({"ok": True, "estado": "solicitado"})
+    except WhatsAppGatewayError as exc:
+        return JsonResponse({"ok": False, "erro": str(exc)}, status=exc.status_code or 502)
+
+
+@login_required
 @require_GET
+@never_cache
 def whatsapp_chat_api(request):
     erro_sessao = _validar_sessao_cliente(request)
     if erro_sessao is not None:
@@ -2134,6 +2165,21 @@ def whatsapp_chat_api(request):
     if not jid or len(jid) > 120:
         return JsonResponse({"ok": False, "erro": "Conversa inválida."}, status=400)
 
+    paginado = request.GET.get("storage") == "1" and bool(re.fullmatch(r"[0-9:-]{5,85}@(lid|s\.whatsapp\.net|c\.us|g\.us)", jid))
+    sessao_consulta = sessao_atual_id()
+    before = before_id = ""
+    paginas = []
+    remote_more = False
+    recovery = None
+    meta = None
+    if paginado:
+        if limpeza_historico_pendente():
+            return JsonResponse({"ok": False, "erro": "Limpeza da sessão pendente."}, status=409)
+        try:
+            before, before_id = parse_cursor(request.GET.get("before", ""), request.GET.get("beforeId", ""))
+        except ValueError as exc:
+            return JsonResponse({"ok": False, "erro": str(exc)}, status=400)
+
     contatos = _contatos_wa()
     aliases = _aliases_contato_wa(jid, contatos)
     mensagens_por_id = {}
@@ -2141,6 +2187,16 @@ def whatsapp_chat_api(request):
 
     for alias in aliases:
         try:
+            if paginado:
+                payload = obter_pagina_armazenamento(alias, before, before_id, sessao_id=sessao_consulta)
+                if not isinstance(payload, dict) or payload.get("status") is not True or not isinstance(payload.get("meta"), dict) or payload["meta"].get("protocol") != 1 or not isinstance(payload.get("data"), list):
+                    raise WhatsAppGatewayError("Paginação WA-AKG não disponível.", 502)
+                paginas.append(payload["data"])
+                remote_more = remote_more or bool(payload["meta"].get("hasMore"))
+                evidence = payload["meta"].get("recovery")
+                if isinstance(evidence, dict):
+                    recovery = evidence
+                continue
             payload = obter_mensagens_chat(alias)
             mensagens = payload.get("data") if isinstance(payload, dict) else []
             if isinstance(mensagens, dict):
@@ -2159,8 +2215,19 @@ def whatsapp_chat_api(request):
         except WhatsAppGatewayError as exc:
             erros.append(exc)
 
-    mensagens = list(mensagens_por_id.values())
-    mensagens.sort(key=lambda item: str(item.get("timestamp") or ""))
+    if paginado:
+        if sessao_consulta != sessao_atual_id():
+            return JsonResponse({"ok": False, "erro": "Sessão alterada."}, status=409)
+        if erros:
+            # Não saltar mensagens caso somente parte dos aliases responda.
+            exc = erros[0]
+            return JsonResponse({"ok": False, "erro": str(exc)}, status=exc.status_code or 502)
+        mensagens, meta = merge_page(paginas, remote_more)
+        if recovery:
+            meta["recovery"] = recovery
+    else:
+        mensagens = list(mensagens_por_id.values())
+        mensagens.sort(key=lambda item: str(item.get("timestamp") or ""))
     limite = _limite_exclusao_conversa_wa(request.user, aliases)
     if limite is not None:
         mensagens = [
@@ -2190,12 +2257,13 @@ def whatsapp_chat_api(request):
             status=exc.status_code or 502,
         )
 
-    for alias in aliases:
-        try:
-            marcar_chat_como_lido(alias)
-            break
-        except WhatsAppGatewayError:
-            continue
+    if not before:
+        for alias in aliases:
+            try:
+                marcar_chat_como_lido(alias)
+                break
+            except WhatsAppGatewayError:
+                continue
 
     # Alguns contatos antigos não possuem name na tabela Contact, mas o
     # pushName vem nas mensagens recebidas.
@@ -2208,13 +2276,15 @@ def whatsapp_chat_api(request):
         "",
     )
 
-    _marcar_como_vista_no_emeca(request.user, jid, mensagens)
+    if not before:
+        _marcar_como_vista_no_emeca(request.user, jid, mensagens)
     return JsonResponse(
         {
             "ok": True,
             "mensagens": mensagens,
             "aliases": aliases,
             "nome": nome,
+            **({"storage": meta} if paginado else {}),
         }
     )
 

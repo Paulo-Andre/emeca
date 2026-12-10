@@ -35,5 +35,9 @@ jobs:
           route='src/app/api/sessions/[sessionId]/history-batch'
           mkdir -p "$route"
           cp "../deploy/wa-akg/overrides/$route/route.ts" "$route/"
+          route='src/app/api/chat/[sessionId]/[jid]/storage-history'
+          mkdir -p "$route"
+          cp "../deploy/wa-akg/overrides/$route/route.ts" "$route/"
           node_modules/.bin/tsc --noEmit
       - run: node deploy/wa-akg/qa-limpeza/api.cjs wa-source --mysql
+      - run: node deploy/wa-akg/qa-limpeza/storage.cjs wa-source

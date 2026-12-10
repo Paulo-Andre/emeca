@@ -1,7 +1,7 @@
 import json
 import uuid
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from django.conf import settings
@@ -369,6 +369,19 @@ def obter_mensagens_chat(jid):
     session_id = quote(sessao_atual_id(), safe="")
     jid_codificado = quote(jid, safe="")
     return _request("GET", f"chat/{session_id}/{jid_codificado}")
+
+
+def obter_pagina_armazenamento(jid, before="", before_id="", *, sessao_id=None):
+    session = quote(sessao_id or sessao_atual_id(), safe="")
+    chat = quote(jid, safe="")
+    params = urlencode({"before": before, "beforeId": before_id})
+    return _request("GET", f"chat/{session}/{chat}/storage-history?{params}")
+
+
+def solicitar_historico_remoto(jid, anchor, *, sessao_id=None):
+    session = quote(sessao_id or sessao_atual_id(), safe="")
+    chat = quote(jid, safe="")
+    return _request("POST", f"chat/{session}/{chat}/storage-history", {"anchor": anchor})
 
 
 def enviar_mensagem_chat(jid, texto, *, sessao_id=None):

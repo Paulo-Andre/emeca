@@ -49,6 +49,7 @@ urlpatterns = [
     path('whatsapp/gerenciamento/', whatsapp_views.whatsapp_gerenciamento, name='whatsapp_gerenciamento'),
     path('whatsapp/importar-contatos/', whatsapp_views.whatsapp_importar_agenda, name='whatsapp_importar_agenda'),
     path('whatsapp/chats-api/', whatsapp_views.whatsapp_chats_api, name='whatsapp_chats_api'),
+    path('whatsapp/historico-remoto/', whatsapp_views.whatsapp_historico_remoto_api, name='whatsapp_historico_remoto_api'),
     path('whatsapp/chat-api/', whatsapp_views.whatsapp_chat_api, name='whatsapp_chat_api'),
     path('whatsapp/identificar-contato/', whatsapp_views.whatsapp_identificar_contato_api, name='whatsapp_identificar_contato_api'),
     path('whatsapp/contatos-wa/', whatsapp_views.whatsapp_buscar_contatos_wa, name='whatsapp_buscar_contatos_wa'),
