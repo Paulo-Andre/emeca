@@ -777,6 +777,22 @@ class WhatsAppAtendimentoCompletoTests(TestCase):
             "5538999991111@s.whatsapp.net",
         )
 
+    @patch("usuarioSec.whatsapp_views._contatos_wa", return_value=[])
+    @patch("usuarioSec.whatsapp_views.verificar_numeros")
+    @patch("usuarioSec.whatsapp_views.enviar_mensagem_chat", return_value={"status": True})
+    def test_nova_conversa_persiste_variante_brasileira_confirmada(self, enviar, verificar, _contatos):
+        moderno = "5538999990000@s.whatsapp.net"
+        legado = "553899990000@s.whatsapp.net"
+        verificar.return_value = {"status": True, "data": {"results": [
+            {"number": moderno.split("@")[0], "jid": legado, "exists": True},
+        ]}}
+        resposta = self.client.post(reverse("whatsapp_nova_conversa_api"), {
+            "numero": moderno.split("@")[0], "mensagem": "Teste fictício",
+        })
+        self.assertEqual(resposta.status_code, 200)
+        self.assertIn(legado, _aliases_contato_wa(moderno, []))
+        enviar.assert_called_once()
+
     @patch("usuarioSec.whatsapp_views.enviar_mensagem_chat")
     @patch("usuarioSec.whatsapp_views.verificar_numeros")
     def test_nova_conversa_valida_numero_e_envia_direto(
