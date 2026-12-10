@@ -46,6 +46,7 @@ from .models import (
     GrupoOcultoWhatsApp,
     ItemEnvioBoletimWhatsApp,
     IdentidadeContatoWhatsApp,
+    InventarioRetencaoWhatsApp,
     LeituraChatWhatsApp,
     MensagemOcultaWhatsApp,
     SecurityRateLimit,
@@ -3466,6 +3467,9 @@ def whatsapp_gerenciamento(request):
             pass
 
     if dados["pode_desconectar"] and dados["gateway_configurado"] and not dados["limpeza_pendente"]:
+        dados["inventario_retencao"] = InventarioRetencaoWhatsApp.objects.filter(
+            sessao=dados["wa_sessao_id"]
+        ).first()
         try:
             payload = armazenamento_whatsapp(sessao_id=dados["wa_sessao_id"])
             if payload.get("status") is True:

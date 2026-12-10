@@ -6,10 +6,14 @@ GRUPO_HISTORICO = "EMECA - Histórico"
 GRUPO_BOLETINS = "EMECA - Boletins"
 GRUPO_SITE = "EMECA - Site"
 GRUPO_WHATSAPP = "EMECA - WhatsApp"
+GRUPO_GRANULAR = "EMECA - Módulos configurados"
 
 GRUPOS_EMECA = {
     "administracao": GRUPO_ADMIN,
     "secretaria": GRUPO_SECRETARIA,
+    "matriculas": "EMECA - Matrículas",
+    "declaracoes": "EMECA - Declarações",
+    "usuarios": "EMECA - Gerenciamento de usuários",
     "historico": GRUPO_HISTORICO,
     "boletins": GRUPO_BOLETINS,
     "site": GRUPO_SITE,
@@ -17,11 +21,14 @@ GRUPOS_EMECA = {
 }
 
 ROTULOS_PERFIS = [
-    ("secretaria", "Secretaria / Matrículas / Declarações"),
+    ("secretaria", "Secretaria"),
+    ("matriculas", "Matrículas"),
+    ("declaracoes", "Declarações"),
     ("historico", "Histórico Escolar"),
     ("boletins", "Boletins"),
     ("site", "Gestão do Site"),
     ("whatsapp", "WhatsApp"),
+    ("usuarios", "Gerenciamento de usuários"),
     ("administracao", "Administração completa"),
 ]
 
@@ -31,11 +38,11 @@ def nomes_grupos_usuario(user):
         return set()
     if user.is_superuser:
         return {GRUPO_ADMIN}
-    return set(user.groups.filter(name__in=GRUPOS_EMECA.values()).values_list("name", flat=True))
+    return set(user.groups.filter(name__in=[*GRUPOS_EMECA.values(), GRUPO_GRANULAR]).values_list("name", flat=True))
 
 
 def usuario_tem_modulo(user, modulo, *, strict=True):
-    if not getattr(user, "is_authenticated", False):
+    if not getattr(user, "is_authenticated", False) or not user.is_active:
         return False
     if user.is_superuser:
         return True
@@ -46,6 +53,8 @@ def usuario_tem_modulo(user, modulo, *, strict=True):
 
     grupo_esperado = GRUPOS_EMECA.get(modulo)
     if grupo_esperado and grupo_esperado in grupos:
+        return True
+    if modulo in {"matriculas", "declaracoes"} and GRUPO_SECRETARIA in grupos and GRUPO_GRANULAR not in grupos:
         return True
 
     # Compatibilidade de transição. Em produção o padrão é strict=True;
@@ -60,15 +69,8 @@ def atribuir_perfis(user, perfis):
     grupos = Group.objects.filter(name__in=GRUPOS_EMECA.values())
     user.groups.remove(*grupos)
 
+    nomes = [GRUPOS_EMECA[chave] for chave in selecionados if chave in GRUPOS_EMECA]
     if "administracao" in selecionados:
-        grupo = Group.objects.get(name=GRUPO_ADMIN)
-        user.groups.add(grupo)
-        return
-
-    nomes = [
-        GRUPOS_EMECA[chave]
-        for chave in selecionados
-        if chave in GRUPOS_EMECA and chave != "administracao"
-    ]
-    if nomes:
-        user.groups.add(*Group.objects.filter(name__in=nomes))
+        nomes = [GRUPO_ADMIN]
+    novos = [Group.objects.get_or_create(name=nome)[0] for nome in [*nomes, GRUPO_GRANULAR]]
+    user.groups.add(*novos)

@@ -102,6 +102,33 @@ class QANavegadorWhatsAppTests(StaticLiveServerTestCase):
         diretorio.mkdir(exist_ok=True)
         pagina.screenshot(path=str(diretorio / nome), full_page=False)
 
+    def test_usuarios_mobile_preserva_email_e_modais_de_senha(self):
+        email = "conta-sintetica-com-email-longo-para-teste@example.invalid"
+        get_user_model().objects.create_user(username="conta-sintetica", email=email)
+        motor, navegador, contexto, pagina, erros = self.abrir(390, 844)
+        try:
+            do_post = pagina.goto(self.live_server_url + "/usuarios/acessos/", wait_until="domcontentloaded")
+            self.assertEqual(do_post.status, 200)
+            self.assertTrue(pagina.get_by_text(email, exact=True).is_visible())
+            self.assertLessEqual(pagina.evaluate("document.documentElement.scrollWidth"), 390)
+            pagina.get_by_role("button", name="Novo usuário").click()
+            modal = pagina.get_by_role("dialog", name="Novo usuário")
+            modal.get_by_role("button", name="Gerar senha temporária").click()
+            self.assertTrue(modal.get_by_role("button", name="Copiar senha temporária").is_enabled())
+            campo = modal.get_by_label("Nova senha", exact=True)
+            self.assertGreater(len(campo.input_value()), 24)
+            modal.get_by_role("button", name="Mostrar nova senha", exact=True).click()
+            self.assertEqual(campo.get_attribute("type"), "text")
+            modal.get_by_role("button", name="Ocultar senha", exact=True).click()
+            self.assertEqual(campo.get_attribute("type"), "password")
+            modal.get_by_role("button", name="Cancelar").click()
+            self.assertTrue(pagina.get_by_text(email, exact=True).is_visible())
+            self.assertEqual(erros, [])
+        finally:
+            contexto.close()
+            navegador.close()
+            motor.stop()
+
     def test_desktop_conversas_filtros_e_anexos_sem_erro_js(self):
         motor, navegador, contexto, pagina, erros = self.abrir(1440, 900)
         try:

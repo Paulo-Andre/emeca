@@ -71,11 +71,12 @@ function download(descriptor: Descriptor) {
 type Entry = { session: string; data: Buffer; until: number; timer: ReturnType<typeof setTimeout> };
 type Memory = {
     cache: Map<string, Entry>; pending: Map<string, Promise<Buffer | null>>;
-    renewals: Map<string, number>; bytes: number;
+    renewals: Map<string, number>; renewalStats: Map<string, { successes: number; failures: number }>;
+    bytes: number;
 };
 // The Next.js media and storage endpoints can be compiled into different bundles.
 const processStorage = globalThis as typeof globalThis & { emecaMediaMemory?: Memory };
-const memory = processStorage.emecaMediaMemory ??= { cache: new Map(), pending: new Map(), renewals: new Map(), bytes: 0 };
+const memory = processStorage.emecaMediaMemory ??= { cache: new Map(), pending: new Map(), renewals: new Map(), renewalStats: new Map(), bytes: 0 };
 const { cache, pending } = memory;
 
 function evict(filename: string) {
@@ -127,6 +128,20 @@ function expiredLink(error: unknown) {
     return [403, 404, 410].includes(value?.output?.statusCode ?? value?.response?.status ?? value?.statusCode ?? 0);
 }
 
+export function mediaRenewalStats(session: string) {
+    return memory.renewalStats.get(session) ?? { successes: 0, failures: 0 };
+}
+
+function recordRenewal(session: string, success: boolean) {
+    if (!memory.renewalStats.has(session) && memory.renewalStats.size >= 128) {
+        const oldest = memory.renewalStats.keys().next();
+        if (!oldest.done) memory.renewalStats.delete(oldest.value);
+    }
+    const stats = mediaRenewalStats(session);
+    stats[success ? 'successes' : 'failures']++;
+    memory.renewalStats.set(session, stats);
+}
+
 function claimRenewal(filename: string) {
     const now = Date.now();
     for (const [name, expires] of memory.renewals) if (expires <= now) memory.renewals.delete(name);
@@ -151,11 +166,17 @@ async function fetchDeferredMedia(session: string, filename: string, open: typeo
         data = await readBytes(descriptor, open);
     } catch (error) {
         if (!renew || !expiredLink(error) || !claimRenewal(filename)) throw error;
-        const directPath = await renew(descriptor);
-        if (!directPath || directPath === descriptor.directPath || !validPath(directPath)) throw error;
-        const refreshed = { ...descriptor, directPath };
-        data = await readBytes(refreshed, open);
-        await saveDescriptor(session, filename, refreshed);
+        try {
+            const directPath = await renew(descriptor);
+            if (!directPath || directPath === descriptor.directPath || !validPath(directPath)) throw error;
+            const refreshed = { ...descriptor, directPath };
+            data = await readBytes(refreshed, open);
+            await saveDescriptor(session, filename, refreshed);
+            recordRenewal(session, true);
+        } catch (renewalError) {
+            recordRenewal(session, false);
+            throw renewalError;
+        }
     }
     const size = data.length;
     while (memory.bytes + size > CACHE_LIMIT || cache.size >= 128) {

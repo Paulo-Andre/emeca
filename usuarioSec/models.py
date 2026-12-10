@@ -408,3 +408,39 @@ class LimpezaWhatsApp(models.Model):
     locais = models.PositiveBigIntegerField(default=0)
     concluida = models.BooleanField(default=False)
     aviso = models.CharField(max_length=160, blank=True)
+
+
+class ControleContaEMECA(models.Model):
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="controle_conta_emeca"
+    )
+    exigir_troca_senha = models.BooleanField(default=False)
+    perfil = models.CharField(max_length=80, blank=True)
+
+
+class PerfilAcessoEMECA(models.Model):
+    nome = models.CharField(max_length=60, unique=True)
+    modulos = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ("nome",)
+
+
+class InventarioRetencaoWhatsApp(models.Model):
+    class Estado(models.TextChoices):
+        PRONTO = "pronto", "Aguardando lote"
+        EXECUTANDO = "executando", "Consultando lote"
+        PAUSADO = "pausado", "Pausado"
+        FALHA = "falha", "Falha no lote"
+        CONCLUIDO = "concluido", "Concluído"
+
+    sessao = models.CharField(max_length=120, unique=True)
+    corte = models.DateTimeField()
+    cursor_data = models.CharField(max_length=40, blank=True)
+    cursor_id = models.CharField(max_length=120, blank=True)
+    estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.PRONTO)
+    mensagens = models.PositiveBigIntegerField(default=0)
+    lotes = models.PositiveIntegerField(default=0)
+    falhas = models.PositiveIntegerField(default=0)
+    token = models.CharField(max_length=32, blank=True)
+    atualizado_em = models.DateTimeField(auto_now=True)

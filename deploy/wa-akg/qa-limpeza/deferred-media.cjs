@@ -66,6 +66,8 @@ const { pathToFileURL } = require('node:url');
         assert.equal((await storage.readDeferredMedia(sid, filename, expired, renew)).toString(), '%PDF');
         assert.equal(attempts, 3);
         assert.equal(renewals, 1);
+        assert.deepEqual(storage.mediaRenewalStats(sid), { successes: 1, failures: 0 });
+        assert.deepEqual(storage.mediaRenewalStats('foreign'), { successes: 0, failures: 0 });
         console.log('Mídia sob demanda: metadados, limites de sessão, concorrência, cache e expiração aprovados.');
     } finally {
         process.chdir(original);

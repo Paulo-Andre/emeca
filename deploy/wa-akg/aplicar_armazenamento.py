@@ -81,7 +81,11 @@ def changes(source, overrides, edits=None):
         updated = (overrides / relative).read_text()
         if target.exists() and target.read_text() != updated:
             anterior = sha256(target.read_bytes()).hexdigest()
-            if relative != OVERLAYS[0] or anterior != "d2cfad0c133909e8d76425509d649962c79d2f6b354620857581cb823179abd8":
+            homologados = {
+                OVERLAYS[0]: {"d2cfad0c133909e8d76425509d649962c79d2f6b354620857581cb823179abd8", "0943f10d8120a00603e019fadb8c6d9b0d77153f36d86c824fd479849a98d5b7"},
+                OVERLAYS[2]: {"0564e1b307f5e9712d483e83535c2ac307307a630f863eecd1f7df8b8497417d"},
+            }
+            if anterior not in homologados.get(relative, set()):
                 raise RuntimeError(f'Arquivo personalizado: {relative}')
         edits[target] = updated
     return edits

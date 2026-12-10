@@ -3,88 +3,171 @@
 <html lang="pt-br">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gerenciar acessos · Secretaria</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gerenciar acessos · EMECA</title>
   <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
   {% include 'includes/school_styles.html' %}
-  <style>
-    body.access-page{background:var(--school-bg);color:var(--school-text)}
-    .access-main{flex:1;min-width:0;width:100%;max-width:1180px;margin:0 auto;padding:32px clamp(16px,3vw,38px) 50px}
-    .access-head{display:flex;justify-content:space-between;gap:18px;align-items:center;margin-bottom:20px}
-    .access-head h1{margin:0 0 6px;font-size:1.8rem}
-    .access-head p{margin:0;color:var(--school-muted)}
-    .access-back{padding:10px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;text-decoration:none;color:var(--school-primary);font-weight:700}
-    .access-card{background:#fff;border:1px solid var(--school-border);border-radius:16px;overflow:hidden;box-shadow:none}
-    .access-user{display:grid;grid-template-columns:minmax(180px,260px) 1fr auto;gap:18px;align-items:center;padding:18px;border-bottom:1px solid #e5edf0}
-    .access-user:last-child{border-bottom:0}
-    .access-user h2{margin:0 0 4px;font-size:1rem}
-    .access-user small{color:var(--school-muted)}
-    .access-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-    .access-options label{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--school-border);border-radius:9px;background:#f8fafc;font-size:.84rem;font-weight:650}
-    .access-options input{width:16px;height:16px}
-    .save-access{border:0;border-radius:10px;padding:11px 15px;background:var(--school-primary);color:#fff;font-weight:800;cursor:pointer}
-    .superuser{display:inline-block;padding:7px 10px;border-radius:999px;background:#ecfdf5;color:#166534;font-size:.78rem;font-weight:800}
-    .messages{margin-bottom:16px}
-    .messages div{padding:11px 13px;border-radius:10px;background:#eef6f8;border:1px solid #c9dfe6}
-    @media(max-width:1100px){.access-user{grid-template-columns:1fr}.access-options{grid-template-columns:1fr 1fr}.save-access{width:100%}}
-    @media(max-width:560px){.access-options{grid-template-columns:1fr}.access-head{align-items:flex-start;flex-direction:column}}
-  </style>
+  <link rel="stylesheet" href="{% static 'css/gestao-usuarios.css' %}">
 </head>
-<body class="secretaria-dashboard access-page">
+<body class="secretaria-dashboard users-page">
   {% include 'includes/sidebar.html' %}
-  <main class="access-main">
-    <div class="access-head">
-      <div>
-        <h1>Gerenciar acessos</h1>
-        <p>Defina quais módulos cada servidor pode utilizar. Conceda somente o necessário.</p>
-      </div>
-      <a class="access-back" href="{% url 'entrada' %}">Voltar</a>
-    </div>
+  <main class="users-main" data-open-new="{{ abrir_novo|yesno:'1,0' }}">
+    <header class="users-header">
+      <div><h1>Gerenciar acessos</h1><p>Contas, senhas e permissões dos módulos do EMECA.</p></div>
+      <button class="users-button primary" type="button" id="novo-usuario">Novo usuário</button>
+    </header>
+
+    <dl class="users-stats">
+      <div><dt>Usuários cadastrados</dt><dd>{{ total }}</dd></div>
+      <div><dt>Ativos</dt><dd>{{ ativos }}</dd></div>
+      <div><dt>Desativados</dt><dd>{{ inativos }}</dd></div>
+      <div><dt>Administradores</dt><dd>{{ administradores }}</dd></div>
+    </dl>
 
     {% if messages %}
-      <div class="messages">
-        {% for message in messages %}<div>{{ message }}</div>{% endfor %}
-      </div>
+      <section class="users-messages" aria-label="Resultado da operação">
+        {% for message in messages %}<p role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}" class="{{ message.tags }}">{{ message }}</p>{% endfor %}
+      </section>
     {% endif %}
 
-    <section class="access-card">
-      {% for item in usuarios_acesso %}
-        <form class="access-user" method="post">
-          {% csrf_token %}
-          <input type="hidden" name="usuario_id" value="{{ item.usuario.pk }}">
-          <div>
-            <h2>{{ item.usuario.username }}</h2>
-            <small>{{ item.usuario.email|default:"Sem e-mail cadastrado" }}</small>
-          </div>
-
-          {% if item.usuario.is_superuser %}
-            <div><span class="superuser">Superusuário · acesso total</span></div>
-            <div></div>
-          {% else %}
-            <div class="access-options">
-              {% for chave, rotulo in perfis_disponiveis %}
-                <label>
-                  <input
-                    type="checkbox"
-                    name="perfis"
-                    value="{{ chave }}"
-                    {% if chave in item.perfis %}checked{% endif %}
-                  >
-                  <span>{{ rotulo }}</span>
-                </label>
-              {% endfor %}
-            </div>
-            <button class="save-access" type="submit">Salvar acessos</button>
-          {% endif %}
-        </form>
-      {% empty %}
-        <div style="padding:22px">Nenhum usuário cadastrado.</div>
-      {% endfor %}
+    <section class="users-panel" aria-label="Contas de usuário">
+      <form method="get" class="users-filters">
+        <label>Pesquisar usuário<input name="q" type="search" value="{{ filtros.q }}" placeholder="Nome, usuário ou e-mail"></label>
+        <label>Perfil<select name="perfil">
+          <option value="">Todos</option>
+          {% for k, p in opcoes_perfil.items %}<option value="{{ k }}"{% if filtros.perfil == k %} selected{% endif %}>{{ p.nome }}</option>{% endfor %}
+          <option value="personalizado"{% if filtros.perfil == "personalizado" %} selected{% endif %}>Personalizado</option>
+        </select></label>
+        <label>Módulo<select name="modulo">
+          <option value="">Todos</option>
+          {% for k, rotulo in modulos %}<option value="{{ k }}"{% if filtros.modulo == k %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+        </select></label>
+        <label>Situação<select name="situacao">
+          <option value="">Todas</option>
+          <option value="ativos"{% if filtros.situacao == "ativos" %} selected{% endif %}>Ativos</option>
+          <option value="inativos"{% if filtros.situacao == "inativos" %} selected{% endif %}>Desativados</option>
+        </select></label>
+        <button class="users-button" type="submit">Filtrar</button>
+      </form>
+      <div class="users-table">
+        <table>
+          <thead><tr><th scope="col">Conta</th><th scope="col">Perfil</th><th scope="col">Situação</th><th scope="col">Último acesso</th><th scope="col">Criação</th><th scope="col">Ações</th></tr></thead>
+          <tbody>
+          {% for item in usuarios_acesso %}
+            <tr>
+              <td data-label="Conta" class="users-identity">
+                <strong>{{ item.usuario.get_full_name|default:item.usuario.username }}</strong>
+                <span>@{{ item.usuario.username }}</span>
+                <span>{{ item.usuario.email|default:"Sem e-mail cadastrado" }}</span>
+              </td>
+              <td data-label="Perfil"><span class="users-chip">{{ item.perfil }}</span></td>
+              <td data-label="Situação"><span class="users-chip {% if item.usuario.is_active %}active{% else %}inactive{% endif %}">{% if item.usuario.is_active %}Ativo{% else %}Desativado{% endif %}</span></td>
+              <td data-label="Último acesso">{{ item.usuario.last_login|date:"d/m/Y H:i"|default:"Sem acesso" }}</td>
+              <td data-label="Criação">{{ item.usuario.date_joined|date:"d/m/Y" }}</td>
+              <td data-label="Ações">
+                {% if item.edita %}
+                <details class="users-actions">
+                  <summary>Ações<span class="users-sr"> de {{ item.usuario.username }}</span></summary>
+                  <div>
+                    <button type="button" data-action="editar" data-user="{{ item.usuario.pk }}">Editar conta e acessos</button>
+                    <button type="button" data-action="senha" data-user="{{ item.usuario.pk }}">Redefinir senha</button>
+                    {% if not item.protege %}
+                    <button type="button" data-action="estado" data-user="{{ item.usuario.pk }}" data-ativo="{{ item.usuario.is_active|yesno:'0,1' }}">{% if item.usuario.is_active %}Desativar{% else %}Ativar{% endif %}</button>
+                    {% if not item.usuario.is_active %}
+                    <button type="button" data-action="excluir" data-user="{{ item.usuario.pk }}">Excluir</button>
+                    {% endif %}
+                    {% endif %}
+                  </div>
+                </details>
+                {% with id=item.usuario.pk|stringformat:"s" %}{% with bloco="conta-"|add:id %}{{ item.dados|json_script:bloco }}{% endwith %}{% endwith %}
+                {% else %}—{% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="users-empty">Nenhuma conta corresponde aos filtros.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <footer class="users-footer">
+        <span>{{ usuarios_acesso.paginator.count }} conta(s) encontrada(s)</span>
+        <div>
+          {% if usuarios_acesso.has_previous %}<a href="?{{ query }}&amp;pagina={{ usuarios_acesso.previous_page_number }}">Anterior</a>{% endif %}
+          {% if usuarios_acesso.has_next %}<a href="?{{ query }}&amp;pagina={{ usuarios_acesso.next_page_number }}">Próxima</a>{% endif %}
+          <button class="users-button" type="button" id="novo-perfil">Criar perfil</button>
+        </div>
+      </footer>
     </section>
   </main>
-  <script>if (window.lucide) window.lucide.createIcons();</script>
+  <dialog class="users-dialog" id="conta-dialog" aria-labelledby="conta-titulo">
+    <form method="post" class="users-form" id="conta-form">
+      {% csrf_token %}
+      <header><h2 id="conta-titulo">Conta</h2><button type="button" class="users-icon" data-close aria-label="Fechar">×</button></header>
+      <input type="hidden" name="acao"><input type="hidden" name="usuario_id"><input type="hidden" name="ativo">
+      <p id="conta-contexto"></p>
+      <fieldset data-fields="identidade">
+        <legend>Identificação</legend>
+        <div class="users-fields">
+          <label>Nome<input name="first_name" maxlength="150" autocomplete="off"></label>
+          <label>Sobrenome<input name="last_name" maxlength="150" autocomplete="off"></label>
+          <label>Nome de usuário<input name="username" maxlength="150" autocomplete="off" required></label>
+          <label>E-mail<input name="email" type="email" maxlength="254" autocomplete="off"></label>
+        </div>
+      </fieldset>
+      <fieldset data-fields="perfil-personalizado">
+        <legend>Perfil reutilizável</legend>
+        <label>Nome do perfil<input name="nome_perfil" maxlength="60" required></label>
+      </fieldset>
+      <fieldset data-fields="acessos">
+        <legend>Permissões por módulo</legend>
+        <label id="selecionar-perfil">Perfil de acesso<select name="perfil">
+          <option value="">Personalizado</option>
+          {% for k, p in opcoes_perfil.items %}<option value="{{ k }}">{{ p.nome }}</option>{% endfor %}
+        </select></label>
+        <div class="users-select-all">
+          <button type="button" data-modulos="1">Selecionar todas</button>
+          <button type="button" data-modulos="0">Remover todas</button>
+        </div>
+        <div class="users-permissions">
+          {% for k, rotulo in modulos_editaveis %}
+          <label><input type="checkbox" name="perfis" value="{{ k }}"> {{ rotulo }}</label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <fieldset data-fields="senha">
+        <legend>Senha da conta</legend>
+        <div class="users-fields">
+          <div><label for="conta-password1">Nova senha</label><div class="users-secret">
+            <input id="conta-password1" name="password1" type="password" maxlength="128" autocomplete="new-password" required>
+            <button type="button" class="users-icon eye" data-eye="conta-password1" aria-label="Mostrar nova senha" aria-pressed="false"></button>
+          </div></div>
+          <div><label for="conta-password2">Confirmar nova senha</label><div class="users-secret">
+            <input id="conta-password2" name="password2" type="password" maxlength="128" autocomplete="new-password" required>
+            <button type="button" class="users-icon eye" data-eye="conta-password2" aria-label="Mostrar confirmação de senha" aria-pressed="false"></button>
+          </div></div>
+        </div>
+        <div class="users-select-all">
+          <button type="button" id="senha-temporaria">Gerar senha temporária</button>
+          <button type="button" id="copiar-senha" disabled>Copiar senha temporária</button>
+        </div>
+        <label class="users-check"><input type="checkbox" name="exigir_troca" value="1"> Exigir troca no próximo acesso</label>
+        <p id="senha-status" role="status"></p>
+      </fieldset>
+      <fieldset data-fields="excluir">
+        <legend>Confirmação de exclusão</legend>
+        <label>Digite o nome de usuário<input name="confirmar" autocomplete="off" required></label>
+      </fieldset>
+      <div class="users-confirm">
+        <label for="senha-admin">Sua senha atual de administrador</label>
+        <div class="users-secret">
+          <input id="senha-admin" name="senha_admin" type="password" maxlength="128" autocomplete="current-password" required>
+          <button type="button" class="users-icon eye" data-eye="senha-admin" aria-label="Mostrar senha do administrador" aria-pressed="false"></button>
+        </div>
+      </div>
+      <footer><button class="users-button" type="button" data-close>Cancelar</button><button class="users-button primary" type="submit" id="salvar-conta">Salvar</button></footer>
+    </form>
+  </dialog>
+  {{ opcoes_perfil|json_script:"perfis-usuarios" }}
+  <script src="{% static 'js/gestao-usuarios.js' %}"></script>
 </body>
 </html>
