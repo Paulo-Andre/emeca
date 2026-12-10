@@ -272,6 +272,7 @@ class QANavegadorLayoutTests(StaticLiveServerTestCase):
         from django.urls import reverse
         from .models import LimpezaWhatsApp, SessaoWhatsAppAtiva
         sid = "qa-progresso"
+        self.enterContext(self.settings(WA_AKG_LIMPEZA_PESSOAL_SESSAO=sid))
         SessaoWhatsAppAtiva.objects.create(sessao_id=sid, limpeza_pendente=True)
         LimpezaWhatsApp.objects.create(sessao=sid, total=750, removidos=500)
         pagina = self.abrir(390, 844)
