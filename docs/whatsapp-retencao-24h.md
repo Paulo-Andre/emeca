@@ -14,3 +14,5 @@ Objetivo: janela local de 24 horas, páginas de 50, cache de 15 minutos, anexos 
 ## Mídias sincronizadas e métricas
 
 O WA-AKG guarda descritores privados de mídia em `data/emeca-media/` durante a sincronização. O download de mídia criptografada ocorre na primeira abertura autenticada, tem limite de 25 MiB e mantém o binário em RAM por até 15 minutos. Anexos legados em `data/media/` continuam disponíveis. O recebimento em tempo real mantém o comportamento de entrega de webhooks. Mídias sem descritor recuperável precisam de novo retorno do aparelho. O painel administrativo permite descartar o cache em RAM e informa volume local, cache e mensagens anteriores ao limite de 24 horas. Esse total mede a idade das mensagens e não autoriza excluir registros. Os descritores e as mensagens em disco ficam preservados enquanto a recuperação estiver em validação.
+
+O WA-AKG tenta renovar o caminho de um anexo quando o CDN retorna HTTP 403, 404 ou 410. A tentativa é limitada à mídia e sessão verificadas. Um novo caminho só é persistido depois da leitura com a chave original e da verificação da integridade quando o hash está disponível. O aparelho pode recusar a renovação.

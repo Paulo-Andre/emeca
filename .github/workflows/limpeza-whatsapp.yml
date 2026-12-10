@@ -39,6 +39,7 @@ jobs:
           mkdir -p "$route"
           cp "../deploy/wa-akg/overrides/$route/route.ts" "$route/"
           cp '../deploy/wa-akg/overrides/src/lib/emeca-storage.ts' src/lib/
+          cp '../deploy/wa-akg/overrides/src/lib/emeca-media-renewal.ts' src/lib/
           route='src/app/api/sessions/[sessionId]/storage'
           mkdir -p "$route"
           cp "../deploy/wa-akg/overrides/$route/route.ts" "$route/"
