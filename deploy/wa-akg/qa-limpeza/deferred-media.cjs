@@ -45,6 +45,27 @@ const { pathToFileURL } = require('node:url');
             assert.equal((await storage.readDeferredMedia(sid, filename, download)).toString(), '%PDF');
             assert.equal(downloads, 3);
         } finally { Date.now = initialNow; }
+        storage.clearMediaCache(sid);
+        let attempts = 0, renewals = 0;
+        const expired = async function* (descriptor) {
+            attempts++;
+            if (descriptor.directPath.endsWith('fixture=1')) {
+                throw Object.assign(new Error('expired'), { output: { statusCode: 403 } });
+            }
+            assert.equal(descriptor.directPath, '/v/t62/fresh.enc?fixture=2');
+            yield Buffer.from('%PDF');
+        };
+        const renew = async () => {
+            renewals++;
+            return '/v/t62/fresh.enc?fixture=2';
+        };
+        assert.equal((await storage.readDeferredMedia(sid, filename, expired, renew)).toString(), '%PDF');
+        assert.equal(attempts, 2);
+        assert.equal(renewals, 1);
+        storage.clearMediaCache(sid);
+        assert.equal((await storage.readDeferredMedia(sid, filename, expired, renew)).toString(), '%PDF');
+        assert.equal(attempts, 3);
+        assert.equal(renewals, 1);
         console.log('Mídia sob demanda: metadados, limites de sessão, concorrência, cache e expiração aprovados.');
     } finally {
         process.chdir(original);

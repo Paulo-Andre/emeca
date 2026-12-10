@@ -9,7 +9,10 @@ const MEDIA_LIMIT = 25 * 1024 ** 2;
 const CACHE_LIMIT = 64 * 1024 ** 2;
 const kinds = ['image', 'video', 'audio', 'document', 'sticker'] as const;
 type Kind = typeof kinds[number];
-type Descriptor = { kind: Kind; directPath: string; mediaKey: string; sha256?: string };
+export type Descriptor = {
+    kind: Kind; directPath: string; mediaKey: string; sha256?: string; key?: WAMessage['key'];
+};
+type Renew = (descriptor: Readonly<Descriptor>) => Promise<string | null>;
 const validSession = (id: string) => /^[A-Za-z0-9_-]{1,120}$/.test(id);
 const validPath = (value: string) => /^\/v\/[\w./?%=&+~-]{1,2048}$/.test(value);
 const missing = (error: unknown) => (error as NodeJS.ErrnoException)?.code === 'ENOENT';
@@ -37,13 +40,19 @@ export async function storeDeferredMedia(message: WAMessage, session: string) {
     const mime = 'mimetype' in media ? media.mimetype?.split(';')[0].toLowerCase() : undefined;
     const fallback = { image: 'jpg', video: 'mp4', audio: 'ogg', document: 'bin', sticker: 'webp' };
     const filename = session + '-' + digest(message.key.id) + '.' + ((mime && extensions[mime]) || fallback[kind]);
+    const descriptor: Descriptor = {
+        kind, directPath: media.directPath, mediaKey: Buffer.from(media.mediaKey).toString('base64'),
+        key: message.key,
+        sha256: media.fileSha256?.length === 32 ? Buffer.from(media.fileSha256).toString('hex') : undefined,
+    };
+    await saveDescriptor(session, filename, descriptor);
+    return '/api/media/' + filename;
+}
+
+async function saveDescriptor(session: string, filename: string, descriptor: Descriptor) {
     const folder = directory(session);
     const target = path.join(folder, filename + '.json');
     const temporary = target + '.' + randomUUID() + '.tmp';
-    const descriptor: Descriptor = {
-        kind, directPath: media.directPath, mediaKey: Buffer.from(media.mediaKey).toString('base64'),
-        sha256: media.fileSha256?.length === 32 ? Buffer.from(media.fileSha256).toString('hex') : undefined,
-    };
     await mkdir(folder, { recursive: true, mode: 0o700 });
     try {
         await writeFile(temporary, JSON.stringify(descriptor), { mode: 0o600, flag: 'wx' });
@@ -51,7 +60,6 @@ export async function storeDeferredMedia(message: WAMessage, session: string) {
     } finally {
         await unlink(temporary).catch(error => { if (!missing(error)) throw error; });
     }
-    return '/api/media/' + filename;
 }
 
 function download(descriptor: Descriptor) {
@@ -61,10 +69,13 @@ function download(descriptor: Descriptor) {
 }
 
 type Entry = { session: string; data: Buffer; until: number; timer: ReturnType<typeof setTimeout> };
-type Memory = { cache: Map<string, Entry>; pending: Map<string, Promise<Buffer | null>>; bytes: number };
+type Memory = {
+    cache: Map<string, Entry>; pending: Map<string, Promise<Buffer | null>>;
+    renewals: Map<string, number>; bytes: number;
+};
 // The Next.js media and storage endpoints can be compiled into different bundles.
 const processStorage = globalThis as typeof globalThis & { emecaMediaMemory?: Memory };
-const memory = processStorage.emecaMediaMemory ??= { cache: new Map(), pending: new Map(), bytes: 0 };
+const memory = processStorage.emecaMediaMemory ??= { cache: new Map(), pending: new Map(), renewals: new Map(), bytes: 0 };
 const { cache, pending } = memory;
 
 function evict(filename: string) {
@@ -96,17 +107,7 @@ export function clearMediaCache(session: string) {
     return result;
 }
 
-async function fetchDeferredMedia(session: string, filename: string, open: typeof download) {
-    let raw;
-    try {
-        raw = await readFile(path.join(directory(session), filename + '.json'), 'utf8');
-    } catch (error) {
-        if (missing(error)) return null;
-        throw error;
-    }
-    const descriptor: Descriptor = JSON.parse(raw);
-    if (!kinds.includes(descriptor.kind) || !validPath(descriptor.directPath) ||
-        Buffer.from(descriptor.mediaKey, 'base64').length !== 32) throw new Error('Mídia inválida');
+async function readBytes(descriptor: Descriptor, open: typeof download) {
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of await open(descriptor)) {
@@ -118,6 +119,45 @@ async function fetchDeferredMedia(session: string, filename: string, open: typeo
     if (!size || (descriptor.sha256 && digest(data) !== descriptor.sha256)) {
         throw new Error('Integridade da mídia não confirmada');
     }
+    return data;
+}
+
+function expiredLink(error: unknown) {
+    const value = error as { output?: { statusCode?: number }; response?: { status?: number }; statusCode?: number };
+    return [403, 404, 410].includes(value?.output?.statusCode ?? value?.response?.status ?? value?.statusCode ?? 0);
+}
+
+function claimRenewal(filename: string) {
+    const now = Date.now();
+    for (const [name, expires] of memory.renewals) if (expires <= now) memory.renewals.delete(name);
+    if (memory.renewals.has(filename) || memory.renewals.size >= 128) return false;
+    memory.renewals.set(filename, now + 60_000);
+    return true;
+}
+
+async function fetchDeferredMedia(session: string, filename: string, open: typeof download, renew?: Renew) {
+    let raw;
+    try {
+        raw = await readFile(path.join(directory(session), filename + '.json'), 'utf8');
+    } catch (error) {
+        if (missing(error)) return null;
+        throw error;
+    }
+    const descriptor: Descriptor = JSON.parse(raw);
+    if (!kinds.includes(descriptor.kind) || !validPath(descriptor.directPath) ||
+        Buffer.from(descriptor.mediaKey, 'base64').length !== 32) throw new Error('Mídia inválida');
+    let data;
+    try {
+        data = await readBytes(descriptor, open);
+    } catch (error) {
+        if (!renew || !expiredLink(error) || !claimRenewal(filename)) throw error;
+        const directPath = await renew(descriptor);
+        if (!directPath || directPath === descriptor.directPath || !validPath(directPath)) throw error;
+        const refreshed = { ...descriptor, directPath };
+        data = await readBytes(refreshed, open);
+        await saveDescriptor(session, filename, refreshed);
+    }
+    const size = data.length;
     while (memory.bytes + size > CACHE_LIMIT || cache.size >= 128) {
         const oldest = cache.keys().next();
         if (oldest.done) break;
@@ -131,7 +171,9 @@ async function fetchDeferredMedia(session: string, filename: string, open: typeo
     return data;
 }
 
-export async function readDeferredMedia(session: string, filename: string, open: typeof download = download) {
+export async function readDeferredMedia(
+    session: string, filename: string, open: typeof download = download, renew?: Renew,
+) {
     if (!deferredFilename(session, filename)) return null;
     pruneCache();
     const entry = cache.get(filename);
@@ -139,7 +181,7 @@ export async function readDeferredMedia(session: string, filename: string, open:
     const inProgress = pending.get(filename);
     if (inProgress) return inProgress;
     if (pending.size >= 2) throw new Error('Muitos downloads simultâneos');
-    const task = fetchDeferredMedia(session, filename, open);
+    const task = fetchDeferredMedia(session, filename, open, renew);
     pending.set(filename, task);
     try { return await task; } finally { pending.delete(filename); }
 }

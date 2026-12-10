@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Aplica mídia sob demanda e indicadores a uma cópia de build do WA-AKG."""
 import argparse
+from hashlib import sha256
 from pathlib import Path
 
 from aplicar_correcoes import substitute
@@ -10,6 +11,7 @@ STORE = Path('src/modules/whatsapp/store/index.ts')
 MEDIA = Path('src/app/api/media/[filename]/route.ts')
 OVERLAYS = (
     Path('src/lib/emeca-storage.ts'),
+    Path('src/lib/emeca-media-renewal.ts'),
     Path('src/app/api/sessions/[sessionId]/storage/route.ts'),
 )
 
@@ -42,7 +44,8 @@ def changes(source, overrides, edits=None):
     value = substitute(value, 'import { readFile } from "fs/promises";',
         'import { readFile } from "fs/promises";\n'
         'import { CACHE_SECONDS, deferredFilename, readDeferredMedia } from "@/lib/emeca-storage";', 'importar leitor de mídia')
-    value = substitute(value, '''        if (!existsSync(filePath)) {
+    if 'fileBuffer = await readDeferredMedia(sessionId!, filename' not in value:
+        value = substitute(value, '''        if (!existsSync(filePath)) {
             return NextResponse.json({ status: false, message: "File not found", error: "File not found" }, { status: 404 });
         }
 
@@ -65,13 +68,21 @@ def changes(source, overrides, edits=None):
         "'Cache-Control': `private, max-age=${CACHE_SECONDS}`,", 'TTL da mídia')
     value = substitute(value, 'return new NextResponse(fileBuffer, {',
         'return new NextResponse(new Uint8Array(fileBuffer), {', 'enviar bytes da mídia')
+    base_import = 'import { CACHE_SECONDS, deferredFilename, readDeferredMedia } from "@/lib/emeca-storage";'
+    value = substitute(value, base_import, base_import + '\n'
+        'import { renewMediaPath } from "@/lib/emeca-media-renewal";', 'importar renovação da mídia')
+    value = substitute(value, 'fileBuffer = await readDeferredMedia(sessionId!, filename);',
+        'fileBuffer = await readDeferredMedia(sessionId!, filename, undefined,\n'
+        '                    descriptor => renewMediaPath(sessionId!, filename, descriptor));', 'renovar mídia expirada')
     edits[route] = value
 
     for relative in OVERLAYS:
         target = source / relative
         updated = (overrides / relative).read_text()
         if target.exists() and target.read_text() != updated:
-            raise RuntimeError(f'Arquivo personalizado: {relative}')
+            anterior = sha256(target.read_bytes()).hexdigest()
+            if relative != OVERLAYS[0] or anterior != "d2cfad0c133909e8d76425509d649962c79d2f6b354620857581cb823179abd8":
+                raise RuntimeError(f'Arquivo personalizado: {relative}')
         edits[target] = updated
     return edits
 
