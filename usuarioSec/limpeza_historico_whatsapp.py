@@ -8,7 +8,7 @@ from django.db import transaction
 from .models import (
     ContatoAgendaWhatsApp, ConversaExcluidaWhatsApp, EnvioBoletimWhatsApp,
     EstadoConversaWhatsApp, EtiquetaConversaWhatsApp, GrupoOcultoWhatsApp,
-    IdentidadeContatoWhatsApp, ItemEnvioBoletimWhatsApp, LeituraChatWhatsApp,
+    IdentidadeContatoWhatsApp, LeituraChatWhatsApp,
     LimpezaWhatsApp, MensagemOcultaWhatsApp, SessaoWhatsAppAtiva,
 )
 from .sessao_whatsapp import criar_sessao_isolada
@@ -17,7 +17,15 @@ from .whatsapp_gateway import executar_lote_historico, WhatsAppGatewayError
 logger = logging.getLogger(__name__)
 
 
+def verificar_limpeza_pessoal(sessao):
+    if not sessao or sessao != settings.WA_AKG_LIMPEZA_PESSOAL_SESSAO:
+        raise ValueError("A limpeza depende de autorização expressa para esta sessão pessoal.")
+    if EnvioBoletimWhatsApp.objects.filter(sessao__in=[sessao, ""]).exists():
+        raise ValueError("Há registros institucionais nesta sessão ou sem identificação de origem.")
+
+
 def enfileirar(sessao):
+    verificar_limpeza_pessoal(sessao)
     if not SessaoWhatsAppAtiva.objects.filter(sessao_id=sessao, limpeza_pendente=True).exists():
         raise ValueError("A sessão não está em limpeza.")
     return LimpezaWhatsApp.objects.get_or_create(sessao=sessao)[0]
@@ -28,11 +36,12 @@ def lote_local(job):
     ativa = SessaoWhatsAppAtiva.objects.select_for_update().get(chave="secretaria")
     if ativa.sessao_id != job.sessao or not ativa.limpeza_pendente:
         raise ValueError("Sessão alterada durante a limpeza.")
-    filhos = ItemEnvioBoletimWhatsApp.objects.filter(envio__sessao=job.sessao)
-    modelos = (EnvioBoletimWhatsApp, LeituraChatWhatsApp, IdentidadeContatoWhatsApp,
+    verificar_limpeza_pessoal(job.sessao)
+    modelos = (LeituraChatWhatsApp, IdentidadeContatoWhatsApp,
                ContatoAgendaWhatsApp, EstadoConversaWhatsApp, EtiquetaConversaWhatsApp,
                MensagemOcultaWhatsApp, ConversaExcluidaWhatsApp, GrupoOcultoWhatsApp)
-    for qs in [filhos, *(m.objects.filter(sessao=job.sessao) for m in modelos)]:
+    for modelo in modelos:
+        qs = modelo.objects.filter(sessao=job.sessao)
         ids = list(qs.order_by("pk").values_list("pk", flat=True)[:500])
         if ids:
             n, _ = qs.filter(pk__in=ids).delete()
@@ -61,6 +70,7 @@ def processar_lote():
         if not job:
             return False
         try:
+            verificar_limpeza_pessoal(sid)
             if EnvioBoletimWhatsApp.objects.filter(status__in=["PENDENTE", "PROCESSANDO"]).exists():
                 raise ValueError("Há envios pendentes. Revise a fila antes de retomar.")
             if job.remota_concluida:
@@ -78,6 +88,8 @@ def processar_lote():
             # Repetir o mesmo offset é idempotente.
             permanente = isinstance(exc, ValueError) or getattr(exc, "status_code", None) in (400, 401, 403, 404, 409, 410)
             campos = {"aviso": "Lote não confirmado. Verifique o gateway e a fila de envios."}
+            if isinstance(exc, ValueError):
+                campos["aviso"] = str(exc)[:160]
             if permanente:
                 campos["pausada"] = True
             LimpezaWhatsApp.objects.filter(pk=sid).update(**campos)

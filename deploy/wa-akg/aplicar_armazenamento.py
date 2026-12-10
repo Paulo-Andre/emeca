@@ -82,7 +82,11 @@ def changes(source, overrides, edits=None):
         if target.exists() and target.read_text() != updated:
             anterior = sha256(target.read_bytes()).hexdigest()
             homologados = {
-                OVERLAYS[0]: {"d2cfad0c133909e8d76425509d649962c79d2f6b354620857581cb823179abd8", "0943f10d8120a00603e019fadb8c6d9b0d77153f36d86c824fd479849a98d5b7"},
+                OVERLAYS[0]: {
+                    "d2cfad0c133909e8d76425509d649962c79d2f6b354620857581cb823179abd8",
+                    "0943f10d8120a00603e019fadb8c6d9b0d77153f36d86c824fd479849a98d5b7",
+                    "82b58a77e43fb5329ad25560332be3877c9d4ed9859eeec28ba26b538ea5d952",
+                },
                 OVERLAYS[2]: {"0564e1b307f5e9712d483e83535c2ac307307a630f863eecd1f7df8b8497417d"},
             }
             if anterior not in homologados.get(relative, set()):

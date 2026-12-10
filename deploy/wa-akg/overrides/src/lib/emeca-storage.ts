@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
 import path from 'node:path';
 import { downloadContentFromMessage, normalizeMessageContent, type WAMessage } from '@whiskeysockets/baileys';
 
@@ -16,6 +17,7 @@ type Renew = (descriptor: Readonly<Descriptor>) => Promise<string | null>;
 const validSession = (id: string) => /^[A-Za-z0-9_-]{1,120}$/.test(id);
 const validPath = (value: string) => /^\/v\/[\w./?%=&+~-]{1,2048}$/.test(value);
 const missing = (error: unknown) => (error as NodeJS.ErrnoException)?.code === 'ENOENT';
+const mediaDirectory = () => path.resolve('data', 'media');
 const directory = (session: string) => path.resolve('data', 'emeca-media', session);
 const digest = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 const extensions: Record<string, string> = {
@@ -52,10 +54,14 @@ export async function storeDeferredMedia(message: WAMessage, session: string) {
 async function saveDescriptor(session: string, filename: string, descriptor: Descriptor) {
     const folder = directory(session);
     const target = path.join(folder, filename + '.json');
+    await savePrivateFile(folder, target, JSON.stringify(descriptor));
+}
+
+async function savePrivateFile(folder: string, target: string, data: string | Buffer) {
     const temporary = target + '.' + randomUUID() + '.tmp';
     await mkdir(folder, { recursive: true, mode: 0o700 });
     try {
-        await writeFile(temporary, JSON.stringify(descriptor), { mode: 0o600, flag: 'wx' });
+        await writeFile(temporary, data, { mode: 0o600, flag: 'wx' });
         await rename(temporary, target);
     } finally {
         await unlink(temporary).catch(error => { if (!missing(error)) throw error; });
@@ -150,6 +156,37 @@ function claimRenewal(filename: string) {
     return true;
 }
 
+async function readVerifiedCopy(filename: string, sha256?: string) {
+    if (!sha256 || !/^[a-f0-9]{64}$/.test(sha256)) return null;
+    const file = await open(path.join(mediaDirectory(), filename),
+        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK).catch(error => {
+        if (missing(error) || (error as NodeJS.ErrnoException)?.code === 'ELOOP') return null;
+        throw error;
+    });
+    if (!file) return null;
+    try {
+        const info = await file.stat();
+        if (!info.isFile() || !info.size || info.size > MEDIA_LIMIT) return null;
+        const data = Buffer.allocUnsafe(info.size);
+        const { bytesRead } = await file.read(data, 0, data.length, 0);
+        return bytesRead === info.size && digest(data) === sha256 ? data : null;
+    } finally {
+        await file.close();
+    }
+}
+
+export async function restoreDeferredMedia(session: string, filename: string, data: Buffer) {
+    if (!deferredFilename(session, filename)) throw new Error('Mídia fora da sessão');
+    const descriptor: Descriptor = JSON.parse(
+        await readFile(path.join(directory(session), filename + '.json'), 'utf8'),
+    );
+    if (!data.length || data.length > MEDIA_LIMIT || digest(data) !== descriptor.sha256) {
+        throw new Error('Cópia sem o hash esperado da mensagem original');
+    }
+    await savePrivateFile(mediaDirectory(), path.join(mediaDirectory(), filename), data);
+    evict(filename);
+}
+
 async function fetchDeferredMedia(session: string, filename: string, open: typeof download, renew?: Renew) {
     let raw;
     try {
@@ -161,9 +198,9 @@ async function fetchDeferredMedia(session: string, filename: string, open: typeo
     const descriptor: Descriptor = JSON.parse(raw);
     if (!kinds.includes(descriptor.kind) || !validPath(descriptor.directPath) ||
         Buffer.from(descriptor.mediaKey, 'base64').length !== 32) throw new Error('Mídia inválida');
-    let data;
+    let data = await readVerifiedCopy(filename, descriptor.sha256);
     try {
-        data = await readBytes(descriptor, open);
+        data ??= await readBytes(descriptor, open);
     } catch (error) {
         if (!renew || !expiredLink(error) || !claimRenewal(filename)) throw error;
         try {
@@ -226,7 +263,7 @@ async function diskUsage(folder: string, include: (filename: string) => boolean)
 export async function mediaDiskStats(session: string) {
     if (!validSession(session)) throw new Error('Sessão inválida');
     const [media, descriptors] = await Promise.all([
-        diskUsage(path.resolve('data', 'media'), filename => filename.startsWith(session + '-') &&
+        diskUsage(mediaDirectory(), filename => filename.startsWith(session + '-') &&
             /^[a-zA-Z0-9]+\.[a-zA-Z0-9]+$/.test(filename.slice(session.length + 1))),
         diskUsage(directory(session), filename => filename.endsWith('.json')),
     ]);

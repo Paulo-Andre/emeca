@@ -2,6 +2,7 @@
 
 O teste NUNCA usa WhatsApp real. A exclusão remota é substituída por mocks.
 """
+from secrets import token_urlsafe
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -20,11 +21,11 @@ from .limpeza_historico_whatsapp import enfileirar, processar_lote
 from .whatsapp_gateway import WhatsAppGatewayError
 
 
-@override_settings(WA_AKG_SESSION_ID="conta-antiga-teste")
+@override_settings(WA_AKG_SESSION_ID="conta-antiga-teste", WA_AKG_LIMPEZA_PESSOAL_SESSAO="conta-antiga-teste")
 class LimpezaHistoricoWhatsAppTests(TestCase):
     def setUp(self):
         self.admin = get_user_model().objects.create_user(
-            username="admin-limpeza-123", password="senha-local", is_superuser=True
+            username="admin-limpeza-123", password=token_urlsafe(30), is_superuser=True
         )
         self.client.force_login(self.admin)
         self.url = reverse("whatsapp_desconectar")
@@ -68,6 +69,15 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
         self.assertTrue(ContatoAgendaWhatsApp.objects.filter(sessao=self.old).exists())
         from .models import LimpezaWhatsApp
         self.assertTrue(LimpezaWhatsApp.objects.filter(sessao=self.old).exists())
+
+    @override_settings(WA_AKG_LIMPEZA_PESSOAL_SESSAO="")
+    @patch("usuarioSec.whatsapp_views.desvincular_sessao")
+    @patch("usuarioSec.whatsapp_views.obter_sessao", return_value={"data": {"status": "CONNECTED"}})
+    @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
+    def test_confirmacao_sem_autorizacao_da_sessao_nao_revoga_a_conta(self, _config, _status, logout):
+        self.assertEqual(self._post().status_code, 302)
+        logout.assert_not_called()
+        self.assertFalse(limpeza_historico_pendente())
 
     @patch("usuarioSec.whatsapp_views.iniciar_sessao")
     def test_nao_reconecta_enquanto_a_limpeza_estiver_pendente(self, iniciar):
@@ -184,12 +194,14 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
                                                     tipo_periodo="TRIMESTRE", status="CONCLUIDO")
         ItemEnvioBoletimWhatsApp.objects.create(envio=envio, boletim=boletim, jid="qa")
         SessaoWhatsAppAtiva.objects.create(sessao_id=self.old, limpeza_pendente=True)
-        job = enfileirar(self.old)
-        job.remota_concluida = True
-        job.save()
-        for _ in range(3):
-            self.assertTrue(processar_lote())
-        self.assertFalse(EnvioBoletimWhatsApp.objects.filter(pk=envio.pk).exists())
+        from .models import LimpezaWhatsApp
+        LimpezaWhatsApp.objects.create(sessao=self.old)
+        with patch("usuarioSec.limpeza_historico_whatsapp.executar_lote_historico",
+                   return_value={"total": 1, "removed": 1, "done": True}) as remoto:
+            self.assertFalse(processar_lote())
+        remoto.assert_not_called()
+        self.assertTrue(EnvioBoletimWhatsApp.objects.filter(pk=envio.pk).exists())
+        self.assertTrue(ItemEnvioBoletimWhatsApp.objects.filter(envio=envio).exists())
         boletim.refresh_from_db()
         self.assertEqual(boletim.faltas_totais, 7)
         self.assertTrue(boletim.periodo.publicado)

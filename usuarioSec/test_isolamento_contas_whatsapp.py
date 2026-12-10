@@ -19,7 +19,7 @@ from .whatsapp_gateway import listar_chats, obter_sessao
 from .whatsapp_views import _enriquecer_chats, _sincronizar_nao_lidas
 
 
-@override_settings(WA_AKG_SESSION_ID="emeca-legado")
+@override_settings(WA_AKG_SESSION_ID="emeca-legado", WA_AKG_LIMPEZA_PESSOAL_SESSAO="emeca-legado")
 class IsolamentoContasWhatsAppTests(TestCase):
     def setUp(self):
         self.admin = get_user_model().objects.create_user(

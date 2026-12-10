@@ -43,6 +43,11 @@ async function main() {
     access = false;
     assert.equal((await post(0)).status, 403);
     access = true;
+    delete process.env.WA_AKG_LIMPEZA_PESSOAL_SESSAO;
+    assert.equal((await post(0)).status, 403);
+    process.env.WA_AKG_LIMPEZA_PESSOAL_SESSAO = "qa-other";
+    assert.equal((await post(0)).status, 403);
+    process.env.WA_AKG_LIMPEZA_PESSOAL_SESSAO = sid;
     assert.equal((await post(-1)).status, 400);
     assert.equal((await post(0, {protocol: 2})).status, 400);
     assert.equal((await GET({}, {params: Promise.resolve({sessionId: "../qa"})})).status, 400);

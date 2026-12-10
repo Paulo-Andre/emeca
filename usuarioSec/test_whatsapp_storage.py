@@ -91,3 +91,21 @@ class RetencaoInventarioTests(TestCase):
         self.assertEqual((resultado.estado, resultado.mensagens), ("concluido", 205))
         self.assertEqual(consultar.call_args.kwargs["before_id"], "fixture")
         self.assertEqual(consultar.call_count, 2)
+
+
+    @patch("usuarioSec.retencao_whatsapp.inventariar_mensagens_antigas")
+    def test_inventario_recusa_cursor_que_volta_ao_lote_anterior(self, consultar):
+        from .models import InventarioRetencaoWhatsApp
+        from .sessao_whatsapp import sessao_atual_id
+
+        url = reverse("whatsapp_inventario_retencao")
+        sid = sessao_atual_id()
+        consultar.side_effect = [
+            {"status": True, "data": {"count": 200, "before": "2026-01-01T00:00:00Z", "beforeId": "first"}},
+            {"status": True, "data": {"count": 200, "before": "2026-01-01T00:00:01Z", "beforeId": "errado"}},
+        ]
+        for acao in ("iniciar", "lote", "lote"):
+            self.client.post(url, {"acao": acao, "wa_session_id": sid})
+        resultado = InventarioRetencaoWhatsApp.objects.get(sessao=sid)
+        self.assertEqual((resultado.estado, resultado.mensagens, resultado.falhas), ("falha", 200, 1))
+        self.assertEqual(resultado.cursor_id, "first")

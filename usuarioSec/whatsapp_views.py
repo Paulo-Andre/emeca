@@ -34,7 +34,7 @@ from .sessao_whatsapp import (
     limpeza_historico_pendente, marcar_limpeza_historico_pendente,
 )
 from .agenda_android import AgendaImportError, MAX_VCF_BYTES, processar_agenda_vcf
-from .limpeza_historico_whatsapp import enfileirar
+from .limpeza_historico_whatsapp import enfileirar, verificar_limpeza_pessoal
 from .models import LimpezaWhatsApp
 from .anexos_boletim_whatsapp import salvar_anexo, mensagem_com_anexo, apagar_anexo
 from .models import (
@@ -744,6 +744,12 @@ def whatsapp_desconectar(request):
     try:
         sessao_id = (request.headers.get("X-EMECA-WA-SESSION")
                      or request.POST.get("wa_session_id") or sessao_atual_id()).strip()
+        if acao != "pausar":
+            try:
+                verificar_limpeza_pessoal(sessao_id)
+            except ValueError as exc:
+                messages.error(request, str(exc))
+                return redirect(destino)
         if limpeza_historico_pendente() and acao == "pausar":
             messages.info(request, "A limpeza está pendente. Use os controles em Gerenciamento.")
             return redirect(destino)
@@ -3558,6 +3564,11 @@ def whatsapp_limpeza(request):
         acao = request.POST.get("acao")
         if sid != sessao_atual_id() or job.concluida or acao not in ("pausar", "retomar"):
             return JsonResponse({"erro": "Operação inválida."}, status=409)
+        if acao == "retomar":
+            try:
+                verificar_limpeza_pessoal(sid)
+            except ValueError as exc:
+                return JsonResponse({"erro": str(exc)}, status=409)
         LimpezaWhatsApp.objects.filter(pk=sid, concluida=False).update(pausada=acao == "pausar", aviso="")
         return redirect("whatsapp_gerenciamento")
     estado = ("concluída" if job.concluida else "pausada" if job.pausada else

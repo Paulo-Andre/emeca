@@ -38,7 +38,8 @@ def _processar_lote(job):
         total = dados.get("count")
         data, chave = parse_cursor(dados.get("before") or "", dados.get("beforeId") or "")
         if (retorno.get("status") is not True or type(total) is not int or not 0 <= total <= 200
-                or (chave and (total != 200 or (data, chave) == (atual.cursor_data, atual.cursor_id)))
+                or (chave and (total != 200 or (atual.cursor_data and
+                    (data, chave) >= (atual.cursor_data, atual.cursor_id))))
                 or atual.sessao != sessao_atual_id()):
             raise ValueError("Resposta ou cursor inválido")
     except (WhatsAppGatewayError, TypeError, ValueError, AttributeError):
