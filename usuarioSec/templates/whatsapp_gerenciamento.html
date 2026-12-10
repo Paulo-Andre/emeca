@@ -111,20 +111,34 @@
       <a class="btn-secondary" href="{% url 'whatsapp_mensagens' %}"><i data-lucide="messages-square"></i> Ver conversas sincronizadas</a>
     </section>
 
+    {% if pode_desconectar %}
     <section class="wa-manager-card" aria-labelledby="wa-storage-title">
       <div class="wa-manager-card-head"><i data-lucide="database"></i><div>
-        <h3 id="wa-storage-title">Armazenamento inteligente</h3>
-        <p>Homologação da política de retenção: nenhuma exclusão automática.</p>
+        <h3 id="wa-storage-title">Armazenamento do WhatsApp</h3>
+        <p>Exclusão automática desativada. Retenção de 24 horas em avaliação.</p>
       </div></div>
       <dl>
-        <dt>Janela local planejada</dt><dd>24 horas — bloqueada para exclusão física</dd>
-        <dt>Cache de histórico na conversa</dt><dd>15 minutos</dd>
-        <dt>Paginação</dt><dd>50 mensagens por página</dd>
-        <dt>Mídia</dt><dd>Abertura sob demanda na interface; armazenamento no servidor preservado</dd>
-        <dt>Histórico remoto</dt><dd>Solicitação ao celular, dependente de retorno efetivo do WhatsApp</dd>
+        {% if armazenamento %}
+        <dt>Mensagens locais</dt><dd>{{ armazenamento.messages }}</dd>
+        <dt>Mensagens com mais de 24 horas</dt><dd>{{ armazenamento.olderMessages }}</dd>
+        <dt>Mídias em disco</dt><dd>{{ armazenamento.media.files }} arquivo(s) · {{ armazenamento.media.bytes|filesizeformat }}</dd>
+        <dt>Metadados de mídias sob demanda</dt><dd>{{ armazenamento.descriptors.files }} registro(s) · {{ armazenamento.descriptors.bytes|filesizeformat }}</dd>
+        <dt>Cache de mídia</dt><dd>{{ armazenamento.cache.files }} arquivo(s) · {{ armazenamento.cache.bytes|filesizeformat }}</dd>
+        {% endif %}
+        <dt>Expiração do cache</dt><dd>15 minutos</dd>
       </dl>
-      <p class="wa-manager-warning">O retorno de um pedido não garante a recuperação do histórico. A exclusão automática permanece bloqueada até homologação com conta de testes e aprovação institucional dos registros que podem ser eliminados.</p>
+      {% if armazenamento %}
+      <form method="post" class="wa-manager-form">
+        {% csrf_token %}
+        <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
+        <button class="btn-secondary" type="submit" name="acao" value="limpar_cache_midia">Limpar cache de mídia</button>
+      </form>
+      {% else %}
+      <p class="wa-manager-warning">Indicadores indisponíveis. Verifique a conexão com o WA-AKG.</p>
+      {% endif %}
+      <p><a href="{% url 'whatsapp_mensagens' %}">Abrir conversas para solicitar histórico ao aparelho</a></p>
     </section>
+    {% endif %}
 
     <section class="wa-manager-grid">
       <article class="wa-manager-card">

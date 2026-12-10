@@ -378,6 +378,13 @@ def obter_pagina_armazenamento(jid, before="", before_id="", *, sessao_id=None):
     return _request("GET", f"chat/{session}/{chat}/storage-history?{params}")
 
 
+def armazenamento_whatsapp(*, sessao_id, limpar_cache=False):
+    caminho = f"sessions/{quote(sessao_id, safe='')}/storage"
+    if limpar_cache:
+        return _request("POST", caminho, {"action": "clear-media-cache"})
+    return _request("GET", caminho)
+
+
 def solicitar_historico_remoto(jid, anchor, *, sessao_id=None):
     session = quote(sessao_id or sessao_atual_id(), safe="")
     chat = quote(jid, safe="")

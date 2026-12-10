@@ -1008,7 +1008,9 @@ def prepare(source: pathlib.Path, patch_dir: pathlib.Path):
         if history_target.exists() and history_target.read_bytes() != history_overlay.read_bytes():
             raise RuntimeError("Rota storage-history personalizada; revisão manual necessária.")
         edits[history_target] = history_overlay.read_text(encoding="utf-8")
-    return edits
+    from aplicar_armazenamento import changes as storage_changes
+
+    return storage_changes(source, patch_dir / "overrides", edits)
 
 
 ENRICH_METHOD = """    /**

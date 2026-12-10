@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Aplica mídia sob demanda e indicadores a uma cópia de build do WA-AKG."""
+import argparse
+from pathlib import Path
+
+from aplicar_correcoes import substitute
+
+
+STORE = Path('src/modules/whatsapp/store/index.ts')
+MEDIA = Path('src/app/api/media/[filename]/route.ts')
+OVERLAYS = (
+    Path('src/lib/emeca-storage.ts'),
+    Path('src/app/api/sessions/[sessionId]/storage/route.ts'),
+)
+
+
+def changes(source, overrides, edits=None):
+    edits = {} if edits is None else edits
+    store = source / STORE
+    value = edits.get(store) or store.read_text()
+    value = substitute(value, 'import { onMessageReceived,',
+        'import { storeDeferredMedia } from "@/lib/emeca-storage";\nimport { onMessageReceived,', 'importar armazenamento')
+    value = substitute(value,
+        'fileUrl = await downloadAndSaveMedia(msg, sessionId);',
+        'fileUrl = triggerWebhook ? await downloadAndSaveMedia(msg, sessionId)\n'
+        '            : await storeDeferredMedia(msg, sessionId);', 'armazenar mídia durante sincronização')
+    value = substitute(value, 'select: { id: true, status: true }\n    });\n\n    if (existingMessage) {',
+        'select: { id: true, status: true, mediaUrl: true }\n    });\n\n    if (existingMessage) {\n'
+        '        // Atualizar o descritor se o telefone reenviar o histórico.\n'
+        '        if (!triggerWebhook && (!existingMessage.mediaUrl || /-[a-f0-9]{64}\\.[a-z0-9]{2,5}$/.test(existingMessage.mediaUrl))) {\n'
+        '            const mediaUrl = await storeDeferredMedia(msg, sessionId);\n'
+        '            if (mediaUrl && existingMessage.mediaUrl !== mediaUrl) {\n'
+        '                await prisma.message.updateMany({\n'
+        '                    where: { id: existingMessage.id, mediaUrl: existingMessage.mediaUrl }, data: { mediaUrl },\n'
+        '                });\n'
+        '            }\n'
+        '        }', 'recuperar descritor em histórico repetido')
+    edits[store] = value
+
+    route = source / MEDIA
+    value = edits.get(route) or route.read_text()
+    value = substitute(value, 'import { readFile } from "fs/promises";',
+        'import { readFile } from "fs/promises";\n'
+        'import { CACHE_SECONDS, deferredFilename, readDeferredMedia } from "@/lib/emeca-storage";', 'importar leitor de mídia')
+    value = substitute(value, '''        if (!existsSync(filePath)) {
+            return NextResponse.json({ status: false, message: "File not found", error: "File not found" }, { status: 404 });
+        }
+
+        const fileBuffer = await readFile(filePath);''', '''        const deferred = Boolean(sessionId && deferredFilename(sessionId, filename));
+        let fileBuffer: Buffer | null;
+        if (deferred) {
+            try {
+                fileBuffer = await readDeferredMedia(sessionId!, filename);
+            } catch {
+                return NextResponse.json({ status: false,
+                    error: "Mídia indisponível. Solicite novamente o histórico ao aparelho." }, { status: 502 });
+            }
+        } else {
+            fileBuffer = existsSync(filePath) ? await readFile(filePath) : null;
+        }
+        if (!fileBuffer) {
+            return NextResponse.json({ status: false, error: "Mídia não encontrada" }, { status: 404 });
+        }''', 'carregar mídia mediante abertura')
+    value = substitute(value, "'Cache-Control': 'private, max-age=3600',",
+        "'Cache-Control': `private, max-age=${CACHE_SECONDS}`,", 'TTL da mídia')
+    value = substitute(value, 'return new NextResponse(fileBuffer, {',
+        'return new NextResponse(new Uint8Array(fileBuffer), {', 'enviar bytes da mídia')
+    edits[route] = value
+
+    for relative in OVERLAYS:
+        target = source / relative
+        updated = (overrides / relative).read_text()
+        if target.exists() and target.read_text() != updated:
+            raise RuntimeError(f'Arquivo personalizado: {relative}')
+        edits[target] = updated
+    return edits
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path)
+    args = parser.parse_args()
+    for target, content in changes(args.source, Path(__file__).parent / 'overrides').items():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
