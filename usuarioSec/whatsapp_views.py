@@ -50,6 +50,7 @@ from .models import (
     TelefoneDeclaracao,
     declaracao,
 )
+from .whatsapp_gateway import armazenamento_whatsapp
 from .whatsapp_storage import merge_page, parse_cursor
 from .whatsapp_gateway import (
     obter_pagina_armazenamento,
@@ -3153,10 +3154,17 @@ def whatsapp_gerenciamento(request):
             messages.error(request, "A conta WhatsApp foi trocada. Atualize a página.")
             return redirect("whatsapp_gerenciamento")
         acao = (request.POST.get("acao") or "").strip()
-        if acao in {"apagar_etiqueta", "sair_grupo", "remover_grupo"} and not _pode_desconectar_whatsapp(request.user):
-            return HttpResponseForbidden("Somente administradores podem excluir etiquetas ou gerenciar a participação em grupos.")
+        if acao in {"apagar_etiqueta", "sair_grupo", "remover_grupo", "limpar_cache_midia"} and not _pode_desconectar_whatsapp(request.user):
+            return HttpResponseForbidden("A ação exige acesso à Administração.")
         try:
-            if acao == "criar_etiqueta":
+            if acao == "limpar_cache_midia":
+                if request.POST.get("wa_session_id") != sessao_atual_id():
+                    raise ValueError("A conta WhatsApp foi trocada. Atualize a página.")
+                payload = armazenamento_whatsapp(sessao_id=request.POST["wa_session_id"], limpar_cache=True)
+                if payload.get("status") is not True:
+                    raise WhatsAppGatewayError("O WA-AKG não confirmou a limpeza do cache.")
+                messages.success(request, "Cache temporário de mídia limpo.")
+            elif acao == "criar_etiqueta":
                 nome = (request.POST.get("nome") or "").strip()
                 cor = int(request.POST.get("cor") or 0)
                 if not 1 <= len(nome) <= 80 or not 0 <= cor < len(CORES_ETIQUETAS_WA):
@@ -3333,6 +3341,14 @@ def whatsapp_gerenciamento(request):
         try:
             payload = obter_config_sistema()
             dados["config_sistema"] = payload.get("data", {}) if isinstance(payload, dict) else {}
+        except WhatsAppGatewayError:
+            pass
+
+    if dados["pode_desconectar"] and dados["gateway_configurado"] and not dados["limpeza_pendente"]:
+        try:
+            payload = armazenamento_whatsapp(sessao_id=dados["wa_sessao_id"])
+            if payload.get("status") is True:
+                dados["armazenamento"] = payload.get("data")
         except WhatsAppGatewayError:
             pass
 

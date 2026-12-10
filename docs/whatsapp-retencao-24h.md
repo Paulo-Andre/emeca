@@ -10,3 +10,7 @@ Objetivo: janela local de 24 horas, páginas de 50, cache de 15 minutos, anexos 
 3. Preservar credenciais, contatos, grupos, mensagens pendentes, agendamentos, auditoria e comprovantes de boletins. Não tocar banco EMECA nem anexos escolares. Definir âncoras persistentes e proteção de referências.
 4. Implementar retenção por lotes limitados, desligada por padrão, com índice por sessão/data, checkpoint, pausa, orçamento de disco, proteção contra concorrência e teste em MySQL real sintético. Eliminar somente registros classificados e liberados, e mídia sem referências. Não utilizar cascade da sessão. Backups testados antes de ativar. Não executar OPTIMIZE durante recuperação.
 5. Implantar com autorização separada, sem exclusão automática até todos os gates comprovados.
+
+## Mídias sincronizadas e métricas
+
+O WA-AKG guarda descritores privados de mídia em `data/emeca-media/` durante a sincronização. O download de mídia criptografada ocorre na primeira abertura autenticada, tem limite de 25 MiB e mantém o binário em RAM por até 15 minutos. Anexos legados em `data/media/` continuam disponíveis. O recebimento em tempo real mantém o comportamento de entrega de webhooks. Mídias sem descritor recuperável precisam de novo retorno do aparelho. O painel administrativo permite descartar o cache em RAM e informa volume local, cache e mensagens anteriores ao limite de 24 horas. Esse total mede a idade das mensagens e não autoriza excluir registros. Os descritores e as mensagens em disco ficam preservados enquanto a recuperação estiver em validação.

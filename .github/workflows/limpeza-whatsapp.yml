@@ -38,6 +38,11 @@ jobs:
           route='src/app/api/chat/[sessionId]/[jid]/storage-history'
           mkdir -p "$route"
           cp "../deploy/wa-akg/overrides/$route/route.ts" "$route/"
+          cp '../deploy/wa-akg/overrides/src/lib/emeca-storage.ts' src/lib/
+          route='src/app/api/sessions/[sessionId]/storage'
+          mkdir -p "$route"
+          cp "../deploy/wa-akg/overrides/$route/route.ts" "$route/"
           node_modules/.bin/tsc --noEmit
       - run: node deploy/wa-akg/qa-limpeza/api.cjs wa-source --mysql
       - run: node deploy/wa-akg/qa-limpeza/storage.cjs wa-source
+      - run: node --experimental-strip-types deploy/wa-akg/qa-limpeza/deferred-media.cjs wa-source/src/lib/emeca-storage.ts
