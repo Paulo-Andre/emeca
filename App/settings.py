@@ -170,6 +170,7 @@ DATA_UPLOAD_MAX_NUMBER_FIELDS = 5000
 WA_AKG_BASE_URL = os.getenv("WA_AKG_BASE_URL", "").strip().rstrip("/")
 WA_AKG_API_KEY = os.getenv("WA_AKG_API_KEY", "").strip()
 WA_AKG_SESSION_ID = os.getenv("WA_AKG_SESSION_ID", "emeca-secretaria").strip()
+WA_AKG_LIMPEZA_PESSOAL_SESSAO = os.getenv("WA_AKG_LIMPEZA_PESSOAL_SESSAO", "").strip()
 WA_AKG_TIMEOUT_SECONDS = max(2, int(os.getenv("WA_AKG_TIMEOUT_SECONDS", "8")))
 WA_AKG_BROADCAST_DELAY_MS = max(500, min(60000, int(os.getenv("WA_AKG_BROADCAST_DELAY_MS", "10000"))))
 

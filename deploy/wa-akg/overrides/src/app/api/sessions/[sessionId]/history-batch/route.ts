@@ -34,6 +34,8 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     const { sessionId } = await params;
     const denied = await authorize(request, sessionId);
     if (denied) return denied;
+    if (process.env.WA_AKG_LIMPEZA_PESSOAL_SESSAO !== sessionId)
+        return fail(403, "Limpeza pessoal sem autorização para esta sessão.");
     const body = await request.json().catch(() => null);
     if (body?.protocol !== 1 || !Number.isSafeInteger(body.offset) || body.offset < 0)
         return fail(400, "Protocolo ou posição inválidos");

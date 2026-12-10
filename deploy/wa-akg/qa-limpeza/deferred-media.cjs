@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
+const { createHash } = require('node:crypto');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -68,6 +69,22 @@ const { pathToFileURL } = require('node:url');
         assert.equal(renewals, 1);
         assert.deepEqual(storage.mediaRenewalStats(sid), { successes: 1, failures: 0 });
         assert.deepEqual(storage.mediaRenewalStats('foreign'), { successes: 0, failures: 0 });
+        const originalBytes = Buffer.from('%PDF-restored');
+        const protectedMessage = { key: { id: 'verified-copy' }, message: { documentMessage: {
+            ...msg.message.documentMessage,
+            fileSha256: createHash('sha256').update(originalBytes).digest(),
+        } } };
+        const restoredName = path.basename(await storage.storeDeferredMedia(protectedMessage, sid));
+        await assert.rejects(storage.restoreDeferredMedia('foreign', restoredName, originalBytes), /sessão/);
+        await assert.rejects(storage.restoreDeferredMedia(sid, filename, originalBytes), /hash/);
+        await assert.rejects(storage.restoreDeferredMedia(sid, restoredName, Buffer.from('wrong')), /hash/);
+        await storage.restoreDeferredMedia(sid, restoredName, originalBytes);
+        storage.clearMediaCache(sid);
+        const offline = async () => { throw new Error('CDN offline'); };
+        assert.deepEqual(await storage.readDeferredMedia(sid, restoredName, offline), originalBytes);
+        storage.clearMediaCache(sid);
+        await fs.writeFile(path.join(root, 'data/media', restoredName), 'tampered');
+        await assert.rejects(storage.readDeferredMedia(sid, restoredName, offline), /CDN offline/);
         console.log('Mídia sob demanda: metadados, limites de sessão, concorrência, cache e expiração aprovados.');
     } finally {
         process.chdir(original);

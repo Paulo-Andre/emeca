@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 
 from .access_control import GRUPO_WHATSAPP
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.cache import cache
 from django.conf import settings
@@ -1475,6 +1475,7 @@ class WhatsAppVisualizacaoPerfilTests(TestCase):
         self.assertContains(response, reverse("whatsapp_perfil_api"))
 
 
+@override_settings(WA_AKG_SESSION_ID="desconexao-fixture", WA_AKG_LIMPEZA_PESSOAL_SESSAO="desconexao-fixture")
 class WhatsAppDesconexaoTests(TestCase):
     def setUp(self):
         self.usuario = get_user_model().objects.create_user(

@@ -965,7 +965,9 @@ def prepare(source: pathlib.Path, patch_dir: pathlib.Path):
     edits[purge_route_target] = purge_route_overlay.read_text(encoding="utf-8")
     batch_target = purge_route_target.parent.parent / "history-batch/route.ts"
     batch_overlay = purge_route_overlay.parent.parent / "history-batch/route.ts"
-    if batch_target.exists() and batch_target.read_bytes() != batch_overlay.read_bytes():
+    if (batch_target.exists() and batch_target.read_bytes() != batch_overlay.read_bytes()
+            and hashlib.sha256(batch_target.read_bytes()).hexdigest() !=
+            "cc03c55dc97dc82f2ca78c75fc84cab776930987d2fc505dc006fd0dc775ddcc"):
         raise RuntimeError("Endpoint history-batch personalizado. Revise antes de atualizar.")
     edits[batch_target] = batch_overlay.read_text(encoding="utf-8")
     for original, patch in [
