@@ -461,10 +461,9 @@ def media_publica(request, arquivo):
         raise Http404
 
     raiz = Path(settings.MEDIA_ROOT).resolve()
+    raiz_publica = raiz / "site_publico"
     destino = (raiz / arquivo).resolve()
-    if raiz != destino and raiz not in destino.parents:
-        raise Http404
-    if not destino.is_file():
+    if raiz_publica not in destino.parents or not destino.is_file():
         raise Http404
 
     permitidas = {
@@ -475,8 +474,13 @@ def media_publica(request, arquivo):
         raise Http404
 
     content_type = mimetypes.guess_type(destino.name)[0] or "application/octet-stream"
-    resposta = FileResponse(destino.open("rb"), content_type=content_type)
-    if destino.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
-        resposta["Content-Disposition"] = f'attachment; filename="{destino.name}"'
+    try:
+        arquivo_aberto = destino.open("rb")
+    except (FileNotFoundError, IsADirectoryError):
+        raise Http404 from None
+    resposta = FileResponse(
+        arquivo_aberto, content_type=content_type, filename=destino.name,
+        as_attachment=destino.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"},
+    )
     resposta["X-Content-Type-Options"] = "nosniff"
     return resposta

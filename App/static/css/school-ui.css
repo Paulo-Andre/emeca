@@ -1043,36 +1043,38 @@ body:not(.document-app) table thead th {
 }
 
 
-/* EMECA 2026 — Caderno aberto / Secretaria Digital.
-   Screen only: do not modify printable documents. */
+/* Identidade da interface. Os documentos têm estilos de impressão próprios. */
 @media screen {
   :root {
-    --school-primary:#245b83;
-    --school-primary-strong:#214632;
-    --school-primary-hover:#194866;
-    --school-accent:#347257;
-    --school-accent-soft:#eaf3e9;
-    --school-bg:#f7f6f0;
-    --school-text:#233c32;
-    --school-muted:#526257;
-    --school-border:#dce2d8;
-    --school-surface-soft:#fafaf5;
-    --school-radius-sm:8px;
-    --school-radius:12px;
-    --school-radius-lg:16px;
-    --school-shadow:0 3px 12px rgba(33,70,50,.06);
-    --school-shadow-soft:0 1px 5px rgba(33,70,50,.05);
+    --school-primary: #245b83;
+    --school-primary-strong: #173858;
+    --school-primary-hover: #194866;
+    --school-accent: #347257;
+    --school-accent-soft: #e9f4ee;
+    --school-bg: #f3f6fb;
+    --school-text: #17283c;
+    --school-muted: #485c74;
+    --school-border: #d7e1ed;
+    --school-surface-soft: #f8faff;
+    --school-nav-text: #e9f1fa;
+    --school-nav-muted: #c2d4e8;
+    --school-selection: #dbe9f9;
+    --school-radius-sm: 8px;
+    --school-radius: 12px;
+    --school-radius-lg: 16px;
+    --school-shadow: 0 3px 12px rgba(23, 56, 88, .06);
+    --school-shadow-soft: 0 1px 5px rgba(23, 56, 88, .05);
   }
   :is(a,button,input,select,textarea,summary):focus-visible {
     outline:3px solid #245b83;outline-offset:3px;
   }
-  .sidebar {background:#214632;box-shadow:none;}
-  .sidebar .nav-item {color:#e7efe7;}
-  .sidebar .nav-item.active {background:#f2e2a5;color:#214632;box-shadow:none;}
+  .sidebar {background:var(--school-primary-strong);box-shadow:none;}
+  .sidebar .nav-item {color:var(--school-nav-text);}
+  .sidebar .nav-item.active {background:var(--school-selection);color:var(--school-primary-strong);box-shadow:none;}
   .sidebar .nav-item > svg {background:transparent;border:0;color:currentColor;box-shadow:none;}
-  .sidebar .nav-item.active > svg {background:transparent;border:0;color:#214632;box-shadow:none;}
-  .sidebar .nav-section-label {color:#c3d3c4;}
-  .sidebar .sidebar-subitem {color:#e0ebe1;}
+  .sidebar .nav-item.active > svg {background:transparent;border:0;color:var(--school-primary-strong);box-shadow:none;}
+  .sidebar .nav-section-label {color:var(--school-nav-muted);}
+  .sidebar .sidebar-subitem {color:var(--school-nav-text);}
   .sidebar .sidebar-subitem.active {background:#ffffff20;}
   .sidebar :is(a,button):focus-visible {outline-color:#f0c65a;outline-offset:-3px;}
   .sidebar-toggle {
@@ -1085,11 +1087,11 @@ body:not(.document-app) table thead th {
   body:has(> .sidebar) {background:var(--school-bg);color:var(--school-text);}
   body:has(> .sidebar) > :is(main,.document-app-shell) {min-width:0;}
   body:has(> .sidebar) :is(.main,.historico-main) {min-width:0;}
-  .sidebar .logo__copy span {color:#c3d3c4;}
+  .sidebar .logo__copy span {color:var(--school-nav-muted);}
   .sidebar .nav-item > i {width:28px;height:28px;flex:0 0 28px;}
   .sidebar .sidebar-subitem {min-height:36px;}
   .sidebar .nav-item > span {min-width:0;}
-  .sidebar .nav-item.active:hover {background:#f2e2a5;color:#214632;}
+  .sidebar .nav-item.active:hover {background:var(--school-selection);color:var(--school-primary-strong);}
   .sidebar .sidebar-logout-form {padding-top:8px;border-top:1px solid #ffffff35;}
   .sidebar-toggle:focus-visible {outline-color:#f0c65a;}
   body:has(> .sidebar) .site-manager-header__icon {background:var(--school-accent-soft);color:var(--school-primary-strong);box-shadow:none;}
@@ -1102,17 +1104,17 @@ body:not(.document-app) table thead th {
   body.matricula-edit-page .actions {border:1px solid var(--school-border);border-radius:var(--school-radius);}
   body:has(> .sidebar) .header {gap:14px;margin-bottom:22px;}
   body:has(> .sidebar) .header h2 {font-size:clamp(1.35rem,2.3vw,1.9rem);line-height:1.2;}
-  body:has(> .sidebar) :is(.header-icon,.historico-page-header__icon) {background:#e5eee1;color:#214632;box-shadow:none;}
-  body:has(> .sidebar) :is(.card,.results-container) {border-radius:12px;box-shadow:none;border:1px solid #dce2d8;}
+  body:has(> .sidebar) :is(.header-icon,.historico-page-header__icon) {background:var(--school-selection);color:var(--school-primary-strong);box-shadow:none;}
+  body:has(> .sidebar) :is(.card,.results-container) {border-radius:12px;box-shadow:none;border:1px solid var(--school-border);}
   body:has(> .sidebar) .card h3 {font-size:1.06rem;}
   body:has(> .sidebar) :is(.card input:not([type=checkbox]):not([type=radio]),.card select,.card textarea) {min-height:42px;font-size:14px;}
   body:has(> .sidebar) :is(.results-container,.table-wrap,.table-responsive) {max-width:100%;overflow-x:auto;}
   body:has(> .sidebar) .results-container :is(td,th) {font-size:13px;}
-  body:has(> .sidebar) .results-container th {background:#edf2e9;color:#214632;}
+  body:has(> .sidebar) .results-container th {background:var(--school-surface-soft);color:var(--school-primary-strong);}
   body:has(> .sidebar) button.btn-primary {background:#245b83;box-shadow:none;}
-  .login-page {background:#f7f6f0;}
-  .login-shell {border:1px solid #dce2d8;box-shadow:0 6px 28px rgba(33,70,50,.09);}
-  .login-brand-panel {background:#214632;}
+  .login-page {background:var(--school-bg);}
+  .login-shell {border:1px solid var(--school-border);box-shadow:0 6px 28px rgba(23,56,88,.09);}
+  .login-brand-panel {background:var(--school-primary-strong);}
   .login-brand-panel::after {opacity:.15;}
   .login-card .login-submit {background:#245b83;box-shadow:none;}
   .login-return {display:inline-flex;margin-top:22px;color:#245b83;font-weight:600;text-decoration:underline;text-underline-offset:3px;}
@@ -1151,7 +1153,7 @@ body:not(.document-app) table thead th {
   .sidebar.emeca-menu-ready .logo__copy strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;}
   .sidebar.emeca-menu-ready .logo__copy span {display:none;}
   .sidebar.emeca-menu-ready .sidebar-toggle {margin:0;padding:0 12px;flex-shrink:0;}
-  .sidebar.emeca-menu-ready .sidebar-nav {display:flex;flex-direction:column;position:absolute;top:60px;left:0;right:0;max-height:calc(100dvh - 115px);overflow:auto;padding:12px 16px;background:#214632;box-shadow:0 8px 15px #0002;}
+  .sidebar.emeca-menu-ready .sidebar-nav {display:flex;flex-direction:column;position:absolute;top:60px;left:0;right:0;max-height:calc(100dvh - 115px);overflow:auto;padding:12px 16px;background:var(--school-primary-strong);box-shadow:0 8px 15px #0002;}
   .sidebar.emeca-menu-ready .sidebar-nav .nav-item {width:100%;margin:0;min-height:44px;}
   .sidebar.emeca-menu-ready .sidebar-subnav {display:grid;}
   .sidebar.emeca-menu-ready .nav-section-label {display:block;}
@@ -1162,4 +1164,43 @@ body:not(.document-app) table thead th {
 @media print {
   body:has(> .sidebar) {padding-left:0 !important;}
   body > .sidebar {display:none !important;}
+}
+
+
+@media screen {
+  .school-feedback {
+    padding: 12px 16px;
+    border: 1px solid var(--school-border);
+    border-radius: var(--school-radius-sm);
+    margin: 12px 0;
+  }
+  .school-feedback--error {
+    color: var(--school-danger);
+    background: var(--school-danger-soft);
+    border-color: currentColor;
+  }
+  .school-pagination {
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .school-pagination button {
+    min-height: 44px;
+    padding: 6px 14px;
+    border: 1px solid var(--school-border);
+    border-radius: var(--school-radius-sm);
+    background: var(--school-surface);
+    color: var(--school-primary-strong);
+    font: inherit;
+    cursor: pointer;
+  }
+  .school-pagination button:hover {
+    background: var(--school-selection);
+  }
+  form[data-emeca-envio-unico][aria-busy="true"] button[type="submit"] {
+    cursor: progress;
+  }
 }

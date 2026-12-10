@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.contrib.auth.views import redirect_to_login
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -148,7 +149,7 @@ class LoginRequiredMiddleware:
         if request.path in allowed_urls or request.path.startswith(self.PUBLIC_PREFIXES):
             return self.get_response(request)
 
-        return redirect(f"{reverse('login')}?next={request.get_full_path()}")
+        return redirect_to_login(request.get_full_path(), login_url=reverse("login"))
 
 
 class ModuleAccessMiddleware:
