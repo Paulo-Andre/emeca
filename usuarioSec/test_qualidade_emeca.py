@@ -33,6 +33,9 @@ class MatriculaQualidadeTests(TestCase):
         self.assertContains(resposta, "Aluno sintético")
         self.assertNotContains(resposta, "Aluno sem CPF")
 
+    def test_atalho_legado_de_declaracoes_abre_o_modulo_atual(self):
+        self.assertRedirects(self.client.get(reverse("declaracoes")), reverse("telaDeclaracao"))
+
     def test_busca_por_nome_pagina_sem_por_dados_no_endereco(self):
         matricula.objects.bulk_create(matricula(nomeDoAluno=f"Lote sintético {i:02}") for i in range(31))
         dados = {"tipo": "nome", "busca": "Lote sintético"}

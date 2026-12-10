@@ -216,7 +216,7 @@ def sair(request):
     return render(request, "registration/logout_confirm.html")
 
 def declaracoes(request):
-    return render(request, "declaracoes.html")
+    return redirect("telaDeclaracao")
 
 
 def historico(request):

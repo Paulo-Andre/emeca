@@ -9,6 +9,7 @@ A revisão partiu da PR #57. A auditoria inicial cruzou rotas Django, verificaç
 | Alta | O caminho público aceitava um destino real fora do diretório de mídias do site | O destino resolvido deve permanecer no diretório público. O download usa os cabeçalhos do Django e mantém os formatos permitidos. |
 | Alta | CPF malformado podia retornar matrículas sem relação com a busca, e um CPF válido sem máscara não encontrava o cadastro mascarado | Validação dos dígitos e pesquisa exata das duas representações. |
 | Alta | Edição de matrícula lançava erro com certos campos omitidos e podia apagar outros valores ausentes | Validação antes da gravação, preservação dos campos omitidos e atualização apenas das colunas efetivamente alteradas. |
+| Alta | A rota legada de Declarações referenciava um template ausente e devolvia HTTP 500 | Redirecionamento para a tela atual de Declarações, preservando a URL antiga. |
 | Média | Parâmetros do destino de login se separavam da URL original | Redirecionamento com codificação de parâmetros do Django. |
 | Média | A pesquisa enviava todos os registros e carregava campos além dos usados na tela | Paginação de 30 registros, projeção de três colunas e navegação por POST para manter o termo fora da URL. |
 | Média | A Central fazia consultas repetidas às permissões de cada linha para gestores delegados | Permissões de grupo calculadas em SQL, delegação calculada uma vez e preparação da interface limitada à página atual. |
@@ -26,6 +27,6 @@ A paginação acrescenta uma consulta de contagem. O HTML da primeira resposta d
 
 ## Verificação e continuidade
 
-As regressões novas cobrem CPF inválido e mascarado, paginação, edição com campos ausentes ou data inválida, login com múltiplos parâmetros, isolamento de mídia pública e quantidade de consultas da Central. O workflow Chromium inclui a navegação compartilhada, a preservação da impressão e a nova pesquisa móvel.
+As regressões novas cobrem CPF inválido e mascarado, paginação, edição com campos ausentes ou data inválida, rota legada de Declarações, login com múltiplos parâmetros, isolamento de mídia pública e quantidade de consultas da Central. O workflow Chromium inclui a navegação compartilhada, a preservação da impressão e a nova pesquisa móvel.
 
 As próximas etapas abrangem testes de cada operação interna de importação, exportação e edição, idempotência persistente da matrícula pública, auditoria completa das integrações e adequação visual da aplicação React pública. A exclusão automática de mensagens permanece desativada, a conta pessoal continua protegida e o SSH exclusivo segue adiado.
