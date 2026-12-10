@@ -88,10 +88,16 @@ docker build -t "emeca-storage-wa-build:$stamp" "$tmp/wa"
 docker cp wa-akg-app:/app/node_modules/@whiskeysockets/baileys "$tmp/runtime/baileys"
 printf 'FROM emeca-storage-wa-build:%s\nCOPY --chown=node:node baileys /app/node_modules/@whiskeysockets/baileys\n' "$stamp" > "$tmp/runtime/Dockerfile"
 docker build -t "emeca-storage-wa:$stamp" "$tmp/runtime"
-printf 'services:\n  web:\n    image: emeca-storage-web:%s\n  whatsapp-worker:\n    image: emeca-storage-web:%s\n' "$stamp" "$stamp" > "$tmp/emeca.yml"
-ec=(docker compose -f docker-compose.yml -f "$tmp/emeca.yml")
-"${ec[@]}" run --rm --no-deps -T -e SKIP_DJANGO_INIT=1 web python manage.py check
-"${ec[@]}" run --rm --no-deps -T -e SKIP_DJANGO_INIT=1 -e DJANGO_DB_ENGINE=sqlite -e DJANGO_DB_PATH=/tmp/qa.sqlite3 -e DJANGO_DATA_DIR=/tmp/qa-data -e DJANGO_DEBUG=1 -e DJANGO_SECURE_SSL_REDIRECT=0 -e DJANGO_RATE_LIMIT_ENABLED=0 -e WA_AKG_BASE_URL= -e WA_AKG_API_KEY= web python manage.py test usuarioSec.test_whatsapp_storage usuarioSec.test_limpeza_sessao_whatsapp --noinput
+# Executar QA sem carregar o .env, volumes ou redes de produção.
+qa=(docker run --rm --network none --entrypoint python
+    -e DJANGO_SECRET_KEY=emeca-storage-qa-local
+    -e DJANGO_DB_ENGINE=sqlite -e DJANGO_DB_PATH=/tmp/qa.sqlite3
+    -e DJANGO_DATA_DIR=/tmp/qa-data -e DJANGO_DEBUG=1
+    -e DJANGO_SECURE_SSL_REDIRECT=0 -e DJANGO_RATE_LIMIT_ENABLED=0
+    "emeca-storage-web:$stamp" manage.py)
+"${qa[@]}" check
+"${qa[@]}" test usuarioSec.test_whatsapp_storage usuarioSec.test_limpeza_sessao_whatsapp \
+    usuarioSec.test_anexos_whatsapp_qa usuarioSec.test_whatsapp --noinput
 # A mídia fica no volume WA-AKG, não no volume escolar. Só arquivos regulares
 # com o prefixo da conta pessoal antiga e sem referência literal nos snapshots.
 test "$(docker inspect -f '{{.State.Running}}' wa-akg-app)" = false
@@ -124,6 +130,7 @@ rollback() {
     docker stop -t 10 wa-akg-app emeca-whatsapp-worker-1 || true
     docker tag "$webold" emeca-web
     docker tag "$workerold" emeca-whatsapp-worker
+    docker tag "$waold" "$waimage"
     docker compose up -d --no-build --no-deps web || true
     echo "Falha na ativação. WhatsApp e worker mantidos parados; snapshots em $backup."
     exit 1
