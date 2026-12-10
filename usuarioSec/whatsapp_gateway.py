@@ -401,13 +401,13 @@ def enviar_mensagem_chat(jid, texto, *, sessao_id=None):
     )
 
 
-def marcar_chat_como_lido(jid):
+def marcar_chat_como_lido(jid, message_ids=None):
     session_id = quote(sessao_atual_id(), safe="")
     jid_codificado = quote(jid, safe="")
     return _request(
         "PUT",
         f"chat/{session_id}/{jid_codificado}/read",
-        {},
+        {"messageIds": message_ids} if message_ids else {},
     )
 
 

@@ -135,6 +135,48 @@ class QANavegadorWhatsAppTests(StaticLiveServerTestCase):
             navegador.close()
             motor.stop()
 
+    def test_alias_novo_substitui_lid_e_leitura_requer_abertura(self):
+        motor, navegador, contexto, pagina, erros = self.abrir(1440, 900)
+        try:
+            canonico = self.fixture_chats()[0]
+            lid = "123456789012345@lid"
+            inicial = {**canonico, "jid": lid, "phoneJid": "", "aliases": [lid]}
+            confirmado = {**canonico, "aliases": [canonico["jid"], lid]}
+            consultas = []
+            acks = []
+
+            def chats(route):
+                lista = [confirmado] if consultas else [inicial]
+                consultas.append(True)
+                route.fulfill(json={"ok": True, "chats": lista})
+
+            def confirmar(route):
+                acks.append(route.request.method)
+                route.fulfill(json={"ok": True, "naoLidas": 0})
+
+            pagina.route("**/whatsapp/chats-api/**", chats)
+            pagina.route("**/whatsapp/chat-api/**", lambda route: route.fulfill(json={
+                "ok": True, "mensagens": [], "reciboLeitura": "recibo-sintetico",
+            }))
+            pagina.route("**/whatsapp/gerenciar-chat/**", confirmar)
+            with self.iniciar_fake_gateway():
+                pagina.goto(self.live_server_url + "/whatsapp/mensagens/", wait_until="domcontentloaded")
+                pagina.locator(f'[data-jid="{lid}"] .wa-unread-badge').wait_for()
+                pagina.locator("#refreshChats").click()
+                item = pagina.locator(f'[data-jid="{canonico["jid"]}"]')
+                item.locator(".wa-unread-badge").wait_for()
+                self.assertEqual(pagina.locator("#chatList .wa-chat-item").count(), 1)
+                self.assertEqual(acks, [])
+                item.click()
+                item.locator(".wa-unread-badge").wait_for(state="detached")
+                self.assertEqual(acks, ["POST"])
+                self.assertEqual(pagina.locator("#unreadChatsCount").inner_text(), "0")
+                self.assertEqual(erros, [])
+        finally:
+            contexto.close()
+            navegador.close()
+            motor.stop()
+
     def test_mobile_abre_conversa_e_retorna_a_lista(self):
         motor, navegador, contexto, pagina, erros = self.abrir(390, 844)
         try:
