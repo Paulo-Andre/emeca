@@ -132,9 +132,15 @@
         <dt>Espaço livre no servidor</dt><dd>{{ armazenamento.espaco_livre|filesizeformat }}</dd>
         {% endif %}
         <dt>Mensagens com mais de 24 horas</dt><dd>{{ armazenamento.olderMessages }}</dd>
+        {% if armazenamento.databaseBytes != None %}
+        <dt>Banco MySQL do WA-AKG</dt><dd>{{ armazenamento.databaseBytes|filesizeformat }}</dd>
+        {% endif %}
         <dt>Mídias em disco</dt><dd>{{ armazenamento.media.files }} arquivo(s) · {{ armazenamento.media.bytes|filesizeformat }}</dd>
         <dt>Metadados de mídias sob demanda</dt><dd>{{ armazenamento.descriptors.files }} registro(s) · {{ armazenamento.descriptors.bytes|filesizeformat }}</dd>
         <dt>Cache de mídia</dt><dd>{{ armazenamento.cache.files }} arquivo(s) · {{ armazenamento.cache.bytes|filesizeformat }}</dd>
+        {% if armazenamento.recovery %}
+        <dt>Renovações de anexos desde a partida do WA-AKG</dt><dd>{{ armazenamento.recovery.successes }} recuperadas · {{ armazenamento.recovery.failures }} falhas</dd>
+        {% endif %}
         {% endif %}
         <dt>Expiração do cache</dt><dd>15 minutos</dd>
       </dl>
@@ -149,6 +155,29 @@
       </form>
       {% else %}
       <p class="wa-manager-warning">Indicadores indisponíveis. Verifique a conexão com o WA-AKG.</p>
+      {% endif %}
+      {% if armazenamento %}
+      <h4>Conferência da retenção em lotes</h4>
+      {% if inventario_retencao %}
+      <p role="status">{{ inventario_retencao.get_estado_display }} · {{ inventario_retencao.mensagens }} mensagens conferidas em {{ inventario_retencao.lotes }} lote(s) · {{ inventario_retencao.falhas }} falha(s)</p>
+      <p>Data de corte: {{ inventario_retencao.corte|date:"d/m/Y H:i" }}</p>
+      {% endif %}
+      <form method="post" action="{% url 'whatsapp_inventario_retencao' %}" class="wa-manager-form">
+        {% csrf_token %}
+        <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
+        {% if not inventario_retencao or inventario_retencao.estado == "concluido" %}
+        <button class="btn-secondary" type="submit" name="acao" value="iniciar">Iniciar conferência</button>
+        {% endif %}
+        {% if inventario_retencao.estado == "pronto" %}
+        <button class="btn-secondary" type="submit" name="acao" value="lote">Conferir próximo lote</button>
+        {% endif %}
+        {% if inventario_retencao.estado == "pronto" or inventario_retencao.estado == "executando" %}
+        <button class="btn-secondary" type="submit" name="acao" value="pausar">Pausar</button>
+        {% endif %}
+        {% if inventario_retencao.estado == "pausado" or inventario_retencao.estado == "falha" or inventario_retencao.estado == "executando" %}
+        <button class="btn-secondary" type="submit" name="acao" value="retomar">Retomar ou recuperar lote interrompido</button>
+        {% endif %}
+      </form>
       {% endif %}
       <p><a href="{% url 'whatsapp_mensagens' %}">Abrir conversas para solicitar histórico ao aparelho</a></p>
     </section>

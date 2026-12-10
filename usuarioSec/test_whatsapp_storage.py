@@ -59,3 +59,35 @@ class StorageManagementTests(TestCase):
         storage.return_value = {"status": True}
         self.assertEqual(self.client.post(self.url, data).status_code, 302)
         storage.assert_called_once_with(sessao_id="storage-fixture", limpar_cache=True)
+
+
+class RetencaoInventarioTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser("operador-inventario")
+        self.client.force_login(self.user)
+
+    @patch("usuarioSec.retencao_whatsapp.inventariar_mensagens_antigas")
+    def test_inventario_usa_lotes_pausa_e_retoma_sem_exclusao(self, consultar):
+        from .models import InventarioRetencaoWhatsApp
+        from .sessao_whatsapp import sessao_atual_id
+        url = reverse("whatsapp_inventario_retencao")
+
+        def acao(nome):
+            return self.client.post(url, {"acao": nome, "wa_session_id": sessao_atual_id()})
+
+        consultar.side_effect = [
+            {"status": True, "data": {"count": 200, "before": "2026-01-01T00:00:00.000Z", "beforeId": "fixture"}},
+            {"status": True, "data": {"count": 5, "before": None, "beforeId": None}},
+        ]
+        self.assertEqual(acao("iniciar").status_code, 302)
+        acao("lote")
+        self.assertEqual(InventarioRetencaoWhatsApp.objects.get().mensagens, 200)
+        acao("pausar")
+        acao("lote")
+        self.assertEqual(consultar.call_count, 1)
+        acao("retomar")
+        acao("lote")
+        resultado = InventarioRetencaoWhatsApp.objects.get()
+        self.assertEqual((resultado.estado, resultado.mensagens), ("concluido", 205))
+        self.assertEqual(consultar.call_args.kwargs["before_id"], "fixture")
+        self.assertEqual(consultar.call_count, 2)

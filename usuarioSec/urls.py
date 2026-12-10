@@ -1,18 +1,22 @@
 from django.contrib import admin
 from django.urls import path, include
-from .views import AccountCreateView
+from .gestao_usuarios import cadastro_conta, gerenciar_acessos, TrocaSenhaObrigatoria
 from .import views
 from .importacao_cpfs_web import importar_cpfs 
 from . import whatsapp_views
+from .retencao_whatsapp import inventario_retencao
 from .declaracao_edicao import editar_aluno_declaracao
 from django.shortcuts import redirect
 
 
 urlpatterns = [
     path("whatsapp/limpeza/", whatsapp_views.whatsapp_limpeza, name="whatsapp_limpeza"),
+    path("whatsapp/armazenamento/inventario/", inventario_retencao, name="whatsapp_inventario_retencao"),
     path('', lambda request: redirect('dashboard/')),  # 👈 AQUI
-    path('cadastro', AccountCreateView.as_view(), name="cadastro"),
-    path('usuarios/acessos/', views.gerenciar_acessos, name="gerenciar_acessos"),
+    path('cadastro', cadastro_conta, name="cadastro"),
+    path('usuarios/acessos/', gerenciar_acessos, name="gerenciar_acessos"),
+    path('conta/alterar-senha/', TrocaSenhaObrigatoria.as_view(), name="troca_senha_obrigatoria"),
+    path('secretaria/', views.secretaria_inicio, name="secretaria_inicio"),
     path('entrada/', views.entrada, name="entrada"),
     path('dashboard/',views.dashboard, name="dashboard"),
     path('buscar/', views.buscar_cadrasto, name="buscar_cadrasto"),

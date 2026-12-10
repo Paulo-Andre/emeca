@@ -1,3 +1,5 @@
+from secrets import token_urlsafe
+
 import json
 from datetime import date
 
@@ -27,8 +29,10 @@ class SecurityValidationTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
             username="usuario_sintetico",
-            password="Senha-Sintetica-2026!",
+            password=token_urlsafe(30),
         )
+
+        self.user.groups.add(Group.objects.get(name=GRUPO_SECRETARIA))
 
     def test_area_interna_bloqueia_anonimo(self):
         response = self.client.get(reverse("dashboard"))
@@ -39,7 +43,7 @@ class SecurityValidationTests(TestCase):
         admin = get_user_model().objects.create_superuser(
             username="admin_sintetico",
             email="admin@example.invalid",
-            password="Senha-Admin-Sintetica-2026!",
+            password=token_urlsafe(30),
         )
         declaracao.objects.create(nomeDoAluno="ESTUDANTE SINTETICO")
         self.client.force_login(admin)
@@ -53,7 +57,7 @@ class SecurityValidationTests(TestCase):
         admin = get_user_model().objects.create_superuser(
             username="admin_csrf",
             email="admin2@example.invalid",
-            password="Senha-Admin-Sintetica-2026!",
+            password=token_urlsafe(30),
         )
         client = Client(enforce_csrf_checks=True)
         client.force_login(admin)
@@ -198,6 +202,7 @@ class SecurityValidationTests(TestCase):
 
     @override_settings(EMECA_RBAC_STRICT=True)
     def test_rbac_bloqueia_modulo_sem_perfil(self):
+        self.user.groups.remove(Group.objects.get(name=GRUPO_SECRETARIA))
         self.client.force_login(self.user)
 
         negado = self.client.get(reverse("dashboard"))
@@ -279,19 +284,24 @@ class SecurityValidationTests(TestCase):
             validar_imagem_upload(arquivo)
 
     def test_cadastro_usuario_aplica_perfis_selecionados(self):
+        senha_admin = token_urlsafe(30)
+        senha_nova = token_urlsafe(30)
         admin = get_user_model().objects.create_superuser(
             username="admin_perfis",
             email="admin-perfis@example.invalid",
-            password="Senha-Admin-Perfis-2026!",
+            password=senha_admin,
         )
         self.client.force_login(admin)
 
         response = self.client.post(
-            reverse("cadastro"),
+            reverse("gerenciar_acessos"),
             {
                 "username": "servidor_limitado",
                 "email": "servidor@example.invalid",
-                "password": "Senha-Forte-Servidor-2026!",
+                "acao": "novo",
+                "senha_admin": senha_admin,
+                "password1": senha_nova,
+                "password2": senha_nova,
                 "perfis": ["secretaria", "historico"],
             },
         )

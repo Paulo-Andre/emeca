@@ -379,6 +379,11 @@ def obter_pagina_armazenamento(jid, before="", before_id="", *, sessao_id=None):
     return _request("GET", f"chat/{session}/{chat}/storage-history?{params}")
 
 
+def inventariar_mensagens_antigas(*, sessao_id, corte, before="", before_id=""):
+    params = urlencode({"inventory": corte, "before": before, "beforeId": before_id})
+    return _request("GET", f"sessions/{quote(sessao_id, safe='')}/storage?{params}")
+
+
 def armazenamento_whatsapp(*, sessao_id, limpar_cache=False):
     caminho = f"sessions/{quote(sessao_id, safe='')}/storage"
     if limpar_cache:

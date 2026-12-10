@@ -1,0 +1,19 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Alterar senha · EMECA</title>
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% include 'includes/school_styles.html' %}
+<link rel="stylesheet" href="{% static 'css/gestao-usuarios.css' %}">
+</head>
+<body class="secretaria-dashboard users-page">
+<main class="users-simple">
+<h1>Defina sua nova senha</h1>
+<p>Use a senha temporária ou a senha atual para confirmar a troca.</p>
+<form method="post" class="users-form">{% csrf_token %}
+  {{ form.as_p }}
+  <button class="users-button primary" type="submit">Alterar senha</button>
+</form>
+<form method="post" action="{% url 'sair' %}">{% csrf_token %}<button class="users-button" type="submit">Sair</button></form>
+</main></body>
+</html>

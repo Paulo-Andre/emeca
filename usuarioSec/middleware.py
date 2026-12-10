@@ -153,35 +153,22 @@ class LoginRequiredMiddleware:
 
 class ModuleAccessMiddleware:
     MODULE_PREFIXES = (
-        ("administracao", ("/cadastro", "/usuarios/acessos/")),
+        ("usuarios", ("/cadastro", "/usuarios/acessos/")),
         ("historico", ("/historico/",)),
         ("boletins", ("/boletins/",)),
         ("site", ("/gestao-site/",)),
         ("whatsapp", ("/whatsapp/",)),
-        (
-            "secretaria",
-            (
-                "/dashboard/",
-                "/buscar/",
-                "/editAluno/",
-                "/excluirAluno/",
-                "/imprimir/",
-                "/declaracoes/",
-                "/transferencia/",
-                "/escolaridade/",
-                "/bolsaFamilia/",
-                "/comparecimento/",
-                "/telaDeclaracao/",
-                "/importar/",
-                "/buscardeclaracao/",
-                "/salvar-declaracao/",
-                "/imprimirDeclaracao/",
-                "/deletar_aluno_declaracao/",
-                "/cadastrar_aluno/",
-                "/apagar_todos_alunos/",
-                "/apagar_todos_alunos_matricula/",
-            ),
-        ),
+        ("secretaria", ("/secretaria/",)),
+        ("matriculas", (
+            "/dashboard/", "/buscar/", "/editAluno/", "/excluirAluno/", "/imprimir/",
+            "/apagar_todos_alunos_matricula/",
+        )),
+        ("declaracoes", (
+            "/declaracoes/", "/transferencia/", "/escolaridade/", "/bolsaFamilia/",
+            "/comparecimento/", "/telaDeclaracao/", "/importar/", "/buscardeclaracao/",
+            "/salvar-declaracao/", "/imprimirDeclaracao/", "/deletar_aluno_declaracao/",
+            "/cadastrar_aluno/", "/apagar_todos_alunos/",
+        )),
     )
 
     PUBLIC_EXCEPTIONS = (
@@ -194,6 +181,12 @@ class ModuleAccessMiddleware:
     def __call__(self, request):
         if not request.user.is_authenticated:
             return self.get_response(request)
+
+        troca = reverse("troca_senha_obrigatoria")
+        if request.path not in {troca, reverse("sair")} and not request.path.startswith("/static/"):
+            controle = getattr(request.user, "controle_conta_emeca", None)
+            if controle and controle.exigir_troca_senha:
+                return redirect(troca)
 
         if request.path.startswith(self.PUBLIC_EXCEPTIONS):
             return self.get_response(request)
