@@ -120,6 +120,17 @@
       <dl>
         {% if armazenamento %}
         <dt>Mensagens locais</dt><dd>{{ armazenamento.messages }}</dd>
+        <dt>Não lidas por este operador</dt><dd>{{ armazenamento.nao_lidas }}</dd>
+        {% if armazenamento.contatos_unicos != None %}
+        <dt>Contatos únicos</dt><dd>{{ armazenamento.contatos_unicos }}</dd>
+        <dt>Registros de contato com alias comprovado</dt><dd>{{ armazenamento.contatos_alias }}</dd>
+        {% endif %}
+        {% if armazenamento.grupos != None %}
+        <dt>Grupos</dt><dd>{{ armazenamento.grupos }}</dd>
+        {% endif %}
+        {% if armazenamento.espaco_livre != None %}
+        <dt>Espaço livre no servidor</dt><dd>{{ armazenamento.espaco_livre|filesizeformat }}</dd>
+        {% endif %}
         <dt>Mensagens com mais de 24 horas</dt><dd>{{ armazenamento.olderMessages }}</dd>
         <dt>Mídias em disco</dt><dd>{{ armazenamento.media.files }} arquivo(s) · {{ armazenamento.media.bytes|filesizeformat }}</dd>
         <dt>Metadados de mídias sob demanda</dt><dd>{{ armazenamento.descriptors.files }} registro(s) · {{ armazenamento.descriptors.bytes|filesizeformat }}</dd>
@@ -128,6 +139,9 @@
         <dt>Expiração do cache</dt><dd>15 minutos</dd>
       </dl>
       {% if armazenamento %}
+      {% if armazenamento.alerta_espaco %}
+      <p class="wa-manager-warning" role="status">O servidor tem menos de 10 GiB livres.</p>
+      {% endif %}
       <form method="post" class="wa-manager-form">
         {% csrf_token %}
         <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">

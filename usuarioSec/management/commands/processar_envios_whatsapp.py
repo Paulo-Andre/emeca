@@ -20,6 +20,7 @@ from usuarioSec.anexos_boletim_whatsapp import (
 from usuarioSec.whatsapp_gateway import (
     WhatsAppGatewayError, enviar_documento, enviar_midia,
     confirmar_operacao_wa, verificar_numeros,
+    jid_brasileiro_correspondente as _jid_eh_mesmo_numero_confirmado,
 )
 from usuarioSec.whatsapp_views import _normalizar_jid
 
@@ -83,29 +84,6 @@ def validar_destinatario_do_boletim(item):
 def confirmar_aceite_documento(resposta):
     """Aceite da API não é comprovante de entrega no aparelho destinatário."""
     return confirmar_operacao_wa(resposta, "envio do PDF do boletim")
-
-
-def _jid_eh_mesmo_numero_confirmado(jid_cadastro, jid_whatsapp):
-    """Somente equivalência explícita de telefone brasileiro e 9º dígito.
-
-    JID @lid ou um outro número não pode ser inferido como o responsável.
-    O WhatsApp pode devolver o número móvel no formato legado sem o 9.
-    """
-    padrao = r"55[1-9][0-9][0-9]{8,9}@s\.whatsapp\.net"
-    if not isinstance(jid_cadastro, str) or not isinstance(jid_whatsapp, str):
-        return False
-    if not re.fullmatch(padrao, jid_cadastro) or not re.fullmatch(padrao, jid_whatsapp):
-        return False
-    if jid_cadastro == jid_whatsapp:
-        return True
-
-    original = jid_cadastro.split("@", 1)[0]
-    confirmado = jid_whatsapp.split("@", 1)[0]
-    maior, menor = sorted((original, confirmado), key=len, reverse=True)
-    # 55 + DDD(2) + 9 + 8 dígitos = 13; legado sem o 9 = 12.
-    return len(maior) == 13 and len(menor) == 12 and (
-        maior[:4] == menor[:4] and maior[4] == "9" and maior[5:] == menor[4:]
-    )
 
 
 def confirmar_jid_whatsapp_do_boletim(item):

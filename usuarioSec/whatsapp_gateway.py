@@ -1,3 +1,4 @@
+import re
 import json
 import uuid
 from urllib.error import HTTPError, URLError
@@ -401,13 +402,13 @@ def enviar_mensagem_chat(jid, texto, *, sessao_id=None):
     )
 
 
-def marcar_chat_como_lido(jid):
+def marcar_chat_como_lido(jid, message_ids=None):
     session_id = quote(sessao_atual_id(), safe="")
     jid_codificado = quote(jid, safe="")
     return _request(
         "PUT",
         f"chat/{session_id}/{jid_codificado}/read",
-        {},
+        {"messageIds": message_ids} if message_ids else {},
     )
 
 
@@ -441,6 +442,29 @@ def obter_perfil_contato(jid):
     session_id = quote(sessao_atual_id(), safe="")
     jid_codificado = quote(jid, safe="")
     return _request("GET", f"chat/{session_id}/{jid_codificado}/contact-profile")
+
+
+def jid_brasileiro_correspondente(jid_cadastro, jid_whatsapp):
+    """Somente equivalência explícita de telefone brasileiro e 9º dígito.
+
+    JID @lid ou um outro número não pode ser inferido como o responsável.
+    O WhatsApp pode devolver o número móvel no formato legado sem o 9.
+    """
+    padrao = r"55[1-9][0-9][0-9]{8,9}@s\.whatsapp\.net"
+    if not isinstance(jid_cadastro, str) or not isinstance(jid_whatsapp, str):
+        return False
+    if not re.fullmatch(padrao, jid_cadastro) or not re.fullmatch(padrao, jid_whatsapp):
+        return False
+    if jid_cadastro == jid_whatsapp:
+        return True
+
+    original = jid_cadastro.split("@", 1)[0]
+    confirmado = jid_whatsapp.split("@", 1)[0]
+    maior, menor = sorted((original, confirmado), key=len, reverse=True)
+    # 55 + DDD(2) + 9 + 8 dígitos = 13; legado sem o 9 = 12.
+    return len(maior) == 13 and len(menor) == 12 and (
+        maior[:4] == menor[:4] and maior[4] == "9" and maior[5:] == menor[4:]
+    )
 
 
 def verificar_numeros(numbers):

@@ -684,7 +684,7 @@ class WhatsAppInboxTests(TestCase):
 
     @patch("usuarioSec.whatsapp_views.marcar_chat_como_lido")
     @patch("usuarioSec.whatsapp_views.obter_mensagens_chat")
-    def test_api_carrega_mensagens_e_marca_como_lidas(
+    def test_api_carrega_mensagens_sem_marcar_como_lidas(
         self,
         obter_mensagens_mock,
         marcar_lido_mock,
@@ -711,7 +711,7 @@ class WhatsAppInboxTests(TestCase):
             response.json()["mensagens"][0]["content"],
             "Preciso de uma informação.",
         )
-        marcar_lido_mock.assert_called_once_with(jid)
+        marcar_lido_mock.assert_not_called()
 
     @patch("usuarioSec.whatsapp_views.enviar_mensagem_chat")
     def test_api_responde_conversa(self, enviar_mock):
@@ -776,6 +776,22 @@ class WhatsAppAtendimentoCompletoTests(TestCase):
             response.json()["results"][0]["jid"],
             "5538999991111@s.whatsapp.net",
         )
+
+    @patch("usuarioSec.whatsapp_views._contatos_wa", return_value=[])
+    @patch("usuarioSec.whatsapp_views.verificar_numeros")
+    @patch("usuarioSec.whatsapp_views.enviar_mensagem_chat", return_value={"status": True})
+    def test_nova_conversa_persiste_variante_brasileira_confirmada(self, enviar, verificar, _contatos):
+        moderno = "5538999990000@s.whatsapp.net"
+        legado = "553899990000@s.whatsapp.net"
+        verificar.return_value = {"status": True, "data": {"results": [
+            {"number": moderno.split("@")[0], "jid": legado, "exists": True},
+        ]}}
+        resposta = self.client.post(reverse("whatsapp_nova_conversa_api"), {
+            "numero": moderno.split("@")[0], "mensagem": "Teste fictício",
+        })
+        self.assertEqual(resposta.status_code, 200)
+        self.assertIn(legado, _aliases_contato_wa(moderno, []))
+        enviar.assert_called_once()
 
     @patch("usuarioSec.whatsapp_views.enviar_mensagem_chat")
     @patch("usuarioSec.whatsapp_views.verificar_numeros")
@@ -1170,9 +1186,32 @@ class WhatsAppIdentidadeNotificacoesTests(TestCase):
         response = self.client.get(reverse("whatsapp_chat_api"), {"jid": self.telefone})
         self.assertEqual(response.status_code, 200)
         estado.refresh_from_db()
+        self.assertEqual(estado.nao_lidas, 3)
+        marcar.assert_not_called()
+        ack = self.client.post(reverse("whatsapp_gerenciar_chat_api"), {
+            "jid": self.telefone, "acao": "seen", "recibo": response.json()["reciboLeitura"],
+        })
+        self.assertEqual(ack.status_code, 200)
+        estado.refresh_from_db()
         self.assertEqual(estado.nao_lidas, 0)
         self.assertIsNotNone(estado.ultima_verificacao_em)
-        marcar.assert_called_once_with(self.telefone)
+        marcar.assert_called_once_with(self.telefone, ["msg-1"])
+
+    def test_equivalencia_de_sufixo_independe_da_ordem(self):
+        jid_c_us = self.telefone.replace("@s.whatsapp.net", "@c.us")
+        self.assertIn(self.telefone, _aliases_contato_wa(jid_c_us, [{"jid": self.telefone}]))
+
+    @patch("usuarioSec.whatsapp_views._contatos_wa", return_value=[])
+    def test_ligacao_explicita_fica_disponivel_para_o_historico(self, _contatos):
+        alternativo = "553888880000@s.whatsapp.net"
+        chats = _enriquecer_chats([
+            {"jid": alternativo},
+            {"jid": self.telefone, "lastMessage": {
+                "remoteJid": self.telefone, "remoteJidAlt": alternativo, "fromMe": False,
+            }},
+        ])
+        self.assertEqual(len(chats), 1)
+        self.assertIn(alternativo, _aliases_contato_wa(self.telefone, []))
 
 
 class WhatsAppIdentificacaoManualTests(TestCase):

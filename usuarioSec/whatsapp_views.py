@@ -1,5 +1,6 @@
 import logging
 import re
+from shutil import disk_usage
 from collections import defaultdict
 from hashlib import sha256
 from datetime import timezone as datetime_timezone
@@ -12,9 +13,10 @@ from urllib.request import Request, urlopen
 from django.conf import settings
 from django.contrib import messages
 from django.core.cache import cache
+from django.core import signing
 from django.contrib.auth.decorators import login_required
 from django.db import DatabaseError, transaction
-from django.db.models import Q, OuterRef, Subquery
+from django.db.models import F, Q, OuterRef, Subquery, Sum
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
@@ -67,6 +69,7 @@ from .whatsapp_gateway import (
     buscar_mensagens,
     configurado as gateway_configurado,
     confirmar_operacao_wa,
+    jid_brasileiro_correspondente,
     criar_agendamento,
     criar_etiqueta,
     criar_grupo,
@@ -1314,6 +1317,13 @@ def _jids_do_registro(registro):
             valor = fonte.get(campo)
             if isinstance(valor, str):
                 valores.add(valor.strip())
+        numero = fonte.get("phoneNumber")
+        if isinstance(numero, str):
+            numero = numero.strip()
+            if _jid_eh_telefone(numero):
+                valores.add(numero)
+            elif re.fullmatch(r"[+]?[1-9][0-9]{9,14}", numero):
+                valores.add(numero.lstrip("+") + "@s.whatsapp.net")
     extras = registro.get("aliases")
     if isinstance(extras, list):
         valores.update(str(item or "").strip() for item in extras)
@@ -1330,10 +1340,11 @@ def _mapa_aliases_wa(contatos, chats=()):
         ids = _jids_do_registro(registro)
         for jid in ids:
             vizinhos[jid].update(ids - {jid})
-            if jid.endswith("@c.us"):
-                normalizado = jid.replace("@c.us", "@s.whatsapp.net")
-                vizinhos[jid].add(normalizado)
-                vizinhos[normalizado].add(jid)
+            if _jid_eh_telefone(jid):
+                numero = jid.split("@", 1)[0]
+                alternativo = numero + ("@s.whatsapp.net" if jid.endswith("@c.us") else "@c.us")
+                vizinhos[jid].add(alternativo)
+                vizinhos[alternativo].add(jid)
 
     grupos = {}
     for jid in sorted(vizinhos):
@@ -1361,7 +1372,11 @@ def _aliases_contato_wa(jid, contatos=None):
     registros = list(contatos if contatos is not None else _contatos_wa())
     registros.extend(_contatos_persistidos_wa())
     grupos = _mapa_aliases_wa(registros)
-    return [jid] + [item for item in grupos.get(jid, ()) if item != jid]
+    declarados = set().union(*map(_jids_do_registro, registros))
+    return [jid] + [
+        item for item in grupos.get(jid, ())
+        if item != jid and (not item.endswith("@c.us") or item in declarados)
+    ]
 
 
 def _mapa_nomes_telefones_escola_wa():
@@ -1404,12 +1419,43 @@ def _nome_local_por_telefone(phone_jid, *, mapa=None):
     ) or ""
 
 
+def _registrar_aliases_das_mensagens(chats, sessao):
+    """Grava apenas pares diretos, declarados em mensagens da própria conversa."""
+    candidatos = defaultdict(set)
+    for chat in chats:
+        mensagem = chat.get("lastMessage")
+        if not isinstance(mensagem, dict):
+            continue
+        origem = str(mensagem.get("remoteJid") or "")
+        outro = str(mensagem.get("remoteJidAlt") or "")
+        if origem not in _jids_do_registro(chat):
+            continue
+        if not all(re.fullmatch(r"[0-9]{5,25}@(lid|c\.us|s\.whatsapp\.net)", item)
+                   for item in (origem, outro)):
+            continue
+        origem = origem.replace("@c.us", "@s.whatsapp.net")
+        outro = outro.replace("@c.us", "@s.whatsapp.net")
+        if origem == outro or not (_jid_eh_telefone(origem) or _jid_eh_telefone(outro)):
+            continue
+        alias, telefone = ((origem, outro) if origem.endswith("@lid")
+                           else (outro, origem) if outro.endswith("@lid")
+                           else tuple(sorted((origem, outro), reverse=True)))
+        candidatos[alias].add(telefone)
+    for alias, telefones in candidatos.items():
+        if len(telefones) == 1:
+            IdentidadeContatoWhatsApp.objects.get_or_create(
+                sessao=sessao, jid=alias,
+                defaults={"telefone_jid": next(iter(telefones)), "origem": "METADATA"},
+            )
+
+
 def _enriquecer_chats(chats):
     """Consolida LID/telefone com ligações explícitas e preserva o histórico."""
     chats = [dict(item) for item in (chats or []) if isinstance(item, dict) and item.get("jid")]
     if not chats:
         return []
 
+    _registrar_aliases_das_mensagens(chats, sessao_atual_id())
     identidades = _identidades_wa()
     nomes_agenda = dict(
         ContatoAgendaWhatsApp.objects.filter(
@@ -1530,7 +1576,7 @@ def _enriquecer_chats(chats):
             item.replace("@c.us", "@s.whatsapp.net")
             for item in aliases if _jid_eh_telefone(item)
         )
-        chave = telefones[0] if telefones else aliases[0]
+        chave = min(telefones, key=lambda item: (-len(item), item)) if telefones else aliases[0]
         unidos[chave].append(chat)
 
     resultado = []
@@ -1545,7 +1591,7 @@ def _enriquecer_chats(chats):
             jid.replace("@c.us", "@s.whatsapp.net")
             for jid in aliases if _jid_eh_telefone(jid)
         })
-        phone_jid = telefones[0] if telefones else ""
+        phone_jid = chave if telefones else ""
 
         # Não descartar mensagens de uma das metades: ambos os JIDs
         # permanecem nos aliases usados pelo endpoint de histórico.
@@ -1664,7 +1710,7 @@ def _enriquecer_chats(chats):
 
     # Uma consulta para todas as etiquetas, sem executar 1.500 requisições
     # remotas por atualização. O WA-AKG permanece a fonte das atribuições.
-    jids = [item["jid"] for item in resultado]
+    jids = {jid for item in resultado for jid in item["aliases"]}
     etiquetas_por_jid = defaultdict(list)
     for etiqueta in EtiquetaConversaWhatsApp.objects.filter(
         sessao=sessao_atual_id(), jid__in=jids
@@ -1675,7 +1721,11 @@ def _enriquecer_chats(chats):
             "colorHex": etiqueta["cor"],
         })
     for item in resultado:
-        item["etiquetas"] = etiquetas_por_jid.get(item["jid"], [])
+        etiquetas = {}
+        for alias in item["aliases"]:
+            for etiqueta in etiquetas_por_jid.get(alias, []):
+                etiquetas.setdefault(etiqueta["id"], etiqueta)
+        item["etiquetas"] = list(etiquetas.values())
     # Fixadas aparecem no topo, mesmo quando recebem mensagens outras contas.
     resultado.sort(
         key=lambda item: (
@@ -1778,30 +1828,36 @@ def _sincronizar_nao_lidas(usuario, chats):
     if not chats:
         return chats
 
-    jids = [str(chat["jid"]) for chat in chats]
-    estados = {
-        estado.jid: estado
-        for estado in LeituraChatWhatsApp.objects.filter(
-            usuario=usuario, sessao=sessao_atual_id(), jid__in=jids
-        )
-    }
+    jids = {jid for chat in chats for jid in (chat.get("aliases") or [chat["jid"]])}
+    registro = LeituraChatWhatsApp.objects.filter(usuario=usuario, sessao=sessao_atual_id())
+    referencia = registro.exclude(ultima_verificacao_em__isnull=True).order_by(
+        "-ultima_verificacao_em"
+    ).values_list("ultima_verificacao_em", flat=True).first()
+    estados = {estado.jid: estado for estado in registro.filter(jid__in=jids)}
     for chat in chats:
         jid = str(chat["jid"])
         ultima = _instante_mensagem_whatsapp(
             (chat.get("lastMessage") or {}).get("timestamp")
         )
+        aliases = chat.get("aliases") or [jid]
         estado = estados.get(jid)
         if estado is None:
+            alternativos = [estados[alias] for alias in aliases if alias in estados]
+            anterior = max(
+                (item.ultima_verificacao_em for item in alternativos if item.ultima_verificacao_em),
+                default=referencia if ultima and referencia and ultima > referencia else ultima,
+            )
             estado, _ = LeituraChatWhatsApp.objects.get_or_create(
-                usuario=usuario,
-                sessao=sessao_atual_id(),
-                jid=jid,
-                defaults={"ultima_verificacao_em": ultima},
+                usuario=usuario, sessao=sessao_atual_id(), jid=jid,
+                defaults={
+                    "ultima_verificacao_em": anterior,
+                    "nao_lidas": max((item.nao_lidas for item in alternativos), default=0),
+                },
             )
             estados[jid] = estado
-        elif ultima and (not estado.ultima_verificacao_em or ultima > estado.ultima_verificacao_em):
+        if ultima and (not estado.ultima_verificacao_em or ultima > estado.ultima_verificacao_em):
             anterior = estado.ultima_verificacao_em
-            mensagens, disponivel = _mensagens_para_contar(chat.get("aliases") or [jid])
+            mensagens, disponivel = _mensagens_para_contar(aliases)
             if disponivel:
                 recebidas = 0
                 for msg in mensagens:
@@ -1814,31 +1870,54 @@ def _sincronizar_nao_lidas(usuario, chats):
                     if str(msg.get("type") or "").upper() == "TEXT" and not str(msg.get("content") or "").strip():
                         continue
                     recebidas += 1
-                estado.nao_lidas += recebidas
-                estado.ultima_verificacao_em = ultima
-                estado.save(update_fields=["nao_lidas", "ultima_verificacao_em"])
+                LeituraChatWhatsApp.objects.filter(
+                    pk=estado.pk, ultima_verificacao_em=anterior,
+                    nao_lidas=estado.nao_lidas,
+                ).update(
+                    nao_lidas=F("nao_lidas") + recebidas, ultima_verificacao_em=ultima,
+                )
+                estado.refresh_from_db(fields=["nao_lidas", "ultima_verificacao_em"])
         chat["naoLidas"] = estado.nao_lidas
     return chats
 
 
-def _marcar_como_vista_no_emeca(usuario, jid, mensagens=None):
-    """Limpa notificações do operador após abrir uma conversa com sucesso."""
-    instantes = [
-        _instante_mensagem_whatsapp(msg.get("timestamp"))
-        for msg in (mensagens or [])
-        if isinstance(msg, dict)
-    ]
-    vistos = [item for item in instantes if item is not None]
-    ultimo = max(vistos) if vistos else timezone.now()
+_SALT_LEITURA_WA = "emeca.whatsapp.leitura"
+
+
+def _recibo_leitura_wa(usuario, sessao, jid, mensagens):
+    instantes = [_instante_mensagem_whatsapp(msg.get("timestamp")) for msg in mensagens]
+    instantes = [instante for instante in instantes if instante]
+    if not instantes:
+        return None
+    recebidas = defaultdict(list)
+    for msg in mensagens[-50:]:
+        chave = msg.get("keyId")
+        alias = msg.get("remoteJid") or jid
+        if msg.get("fromMe") is False and isinstance(chave, str) and 0 < len(chave) <= 120:
+            recebidas[alias].append(chave)
+    return signing.dumps(
+        [usuario.pk, sessao, jid, max(instantes).isoformat(), dict(recebidas)],
+        salt=_SALT_LEITURA_WA, compress=True,
+    )
+
+
+def _marcar_como_vista_no_emeca(usuario, jid, *, aliases=(), ate=None):
+    """Confirma apenas o lote exibido, preservando alertas mais recentes."""
     estado, _ = LeituraChatWhatsApp.objects.get_or_create(
         usuario=usuario, sessao=sessao_atual_id(), jid=jid,
-        defaults={"ultima_verificacao_em": ultimo},
     )
-    if estado.ultima_verificacao_em and estado.ultima_verificacao_em > ultimo:
-        ultimo = estado.ultima_verificacao_em
-    estado.ultima_verificacao_em = ultimo
-    estado.nao_lidas = 0
-    estado.save(update_fields=["ultima_verificacao_em", "nao_lidas"])
+    estados = LeituraChatWhatsApp.objects.filter(
+        usuario=usuario, sessao=estado.sessao, jid__in={jid, *aliases},
+    )
+    if ate is not None:
+        estados = estados.filter(
+            Q(ultima_verificacao_em__isnull=True) | Q(ultima_verificacao_em__lte=ate)
+        )
+        estados.update(nao_lidas=0, ultima_verificacao_em=ate)
+    else:
+        estados.update(nao_lidas=0)
+    estado.refresh_from_db(fields=["nao_lidas"])
+    return estado.nao_lidas
 
 
 @login_required
@@ -2258,14 +2337,6 @@ def whatsapp_chat_api(request):
             status=exc.status_code or 502,
         )
 
-    if not before:
-        for alias in aliases:
-            try:
-                marcar_chat_como_lido(alias)
-                break
-            except WhatsAppGatewayError:
-                continue
-
     # Alguns contatos antigos não possuem name na tabela Contact, mas o
     # pushName vem nas mensagens recebidas.
     nome = next(
@@ -2277,12 +2348,12 @@ def whatsapp_chat_api(request):
         "",
     )
 
-    if not before:
-        _marcar_como_vista_no_emeca(request.user, jid, mensagens)
+    recibo = None if before else _recibo_leitura_wa(request.user, sessao_consulta, jid, mensagens)
     return JsonResponse(
         {
             "ok": True,
             "mensagens": mensagens,
+            "reciboLeitura": recibo,
             "aliases": aliases,
             "nome": nome,
             **({"storage": meta} if paginado else {}),
@@ -2472,17 +2543,30 @@ def whatsapp_nova_conversa_api(request):
     if not jid and numero:
         if numero.startswith("00"):
             numero = numero[2:]
-        if not numero.startswith("55") and len(numero) in (10, 11):
+        if len(numero) in (10, 11):
             numero = "55" + numero
+        if not re.fullmatch(r"[1-9][0-9]{9,14}", numero):
+            return JsonResponse({"ok": False, "erro": "Informe um número válido."}, status=400)
         try:
             check = verificar_numeros([numero])
         except WhatsAppGatewayError as exc:
             return JsonResponse({"ok": False, "erro": str(exc)}, status=exc.status_code or 502)
         resultados = check.get("data", {}).get("results", []) if isinstance(check, dict) else []
-        valido = next((item for item in resultados if item.get("exists")), None)
-        if not valido:
-            return JsonResponse({"ok": False, "erro": "Esse número não foi localizado no WhatsApp."}, status=400)
-        jid = valido.get("jid") or ""
+        if len(resultados) != 1 or not isinstance(resultados[0], dict):
+            return JsonResponse({"ok": False, "erro": "Verificação do número inconclusiva."}, status=400)
+        valido = resultados[0]
+        consultado = numero + "@s.whatsapp.net"
+        confirmado = str(valido.get("jid") or "").replace("@c.us", "@s.whatsapp.net")
+        if (valido.get("exists") is not True or str(valido.get("number") or numero) != numero or
+                (consultado != confirmado and not jid_brasileiro_correspondente(consultado, confirmado))):
+            return JsonResponse({"ok": False, "erro": "O WhatsApp não confirmou o número informado."}, status=400)
+        jid = confirmado
+        if confirmado != consultado:
+            legado, moderno = sorted((consultado, confirmado), key=len)
+            IdentidadeContatoWhatsApp.objects.get_or_create(
+                sessao=sessao_envio, jid=legado,
+                defaults={"telefone_jid": moderno, "origem": "METADATA"},
+            )
 
     if not jid:
         return JsonResponse({"ok": False, "erro": "Selecione um contato ou informe um número."}, status=400)
@@ -2595,15 +2679,51 @@ def whatsapp_gerenciar_chat_api(request):
     acao = (request.POST.get("acao") or "").strip()
     ativo = str(request.POST.get("ativo") or "1").lower() not in {"0", "false", "nao", "não"}
 
+    if acao == "read_all":
+        LeituraChatWhatsApp.objects.filter(
+            usuario=request.user, sessao=sessao_atual_id(), nao_lidas__gt=0,
+        ).update(nao_lidas=0)
+        return JsonResponse({"ok": True, "acao": acao})
+    if acao == "seen":
+        try:
+            usuario_id, sessao, destino, instante, recebidas = signing.loads(
+                request.POST.get("recibo", ""), salt=_SALT_LEITURA_WA, max_age=120,
+            )
+            ate = _instante_mensagem_whatsapp(instante)
+            if (usuario_id, sessao, destino) != (request.user.pk, sessao_atual_id(), jid) or not ate:
+                raise signing.BadSignature()
+        except (signing.BadSignature, ValueError, TypeError):
+            return JsonResponse({"ok": False, "erro": "Recibo de leitura inválido."}, status=400)
+        aliases = _aliases_contato_wa(jid)
+        nao_lidas = _marcar_como_vista_no_emeca(request.user, jid, aliases=aliases, ate=ate)
+        sincronizada = True
+        for alias, ids in recebidas.items():
+            if alias not in aliases:
+                continue
+            try:
+                confirmar_operacao_wa(marcar_chat_como_lido(alias, ids), "leitura")
+            except WhatsAppGatewayError:
+                sincronizada = False
+        return JsonResponse({"ok": True, "naoLidas": nao_lidas, "sincronizada": sincronizada})
     if not jid or len(jid) > 120:
         return JsonResponse({"ok": False, "erro": "Conversa inválida."}, status=400)
+    if acao == "unread":
+        aliases = _aliases_contato_wa(jid)
+        canonico = min((alias.replace("@c.us", "@s.whatsapp.net") for alias in aliases
+                        if _jid_eh_telefone(alias)), default=min(aliases), key=lambda item: (-len(item), item))
+        estado, _ = LeituraChatWhatsApp.objects.get_or_create(
+            usuario=request.user, sessao=sessao_atual_id(), jid=canonico,
+        )
+        LeituraChatWhatsApp.objects.filter(pk=estado.pk, nao_lidas=0).update(nao_lidas=1)
+        estado.refresh_from_db(fields=["nao_lidas"])
+        return JsonResponse({"ok": True, "acao": acao, "naoLidas": estado.nao_lidas})
     campos = {"pin": "fixado", "archive": "arquivado", "mute": "silenciado"}
     if acao not in {*campos, "read"}:
         return JsonResponse({"ok": False, "erro": "Ação inválida."}, status=400)
     try:
         resposta = gerenciar_chat(jid, acao, ativo)
         if acao == "read":
-            _marcar_como_vista_no_emeca(request.user, jid)
+            _marcar_como_vista_no_emeca(request.user, jid, aliases=_aliases_contato_wa(jid))
             return JsonResponse({"ok": True, "resposta": resposta, "acao": acao})
         estado, _ = EstadoConversaWhatsApp.objects.get_or_create(
             sessao=sessao_atual_id(), jid=jid
@@ -3302,6 +3422,7 @@ def whatsapp_gerenciamento(request):
     if gateway_configurado() and not dados["limpeza_pendente"]:
         try:
             sessao = obter_sessao()
+            dados["contagens_wa"] = (sessao.get("data") or {}).get("_count") or {}
             dados["gateway_status"] = str(
                 (sessao.get("data") or {}).get("status") or sessao.get("status") or ""
             ).upper()
@@ -3348,7 +3469,30 @@ def whatsapp_gerenciamento(request):
         try:
             payload = armazenamento_whatsapp(sessao_id=dados["wa_sessao_id"])
             if payload.get("status") is True:
-                dados["armazenamento"] = payload.get("data")
+                armazenamento = payload.get("data") or {}
+                armazenamento["nao_lidas"] = (
+                    LeituraChatWhatsApp.objects.filter(
+                        usuario=request.user, sessao=dados["wa_sessao_id"]
+                    ).aggregate(total=Sum("nao_lidas"))["total"] or 0
+                )
+                armazenamento["grupos"] = dados.get("contagens_wa", {}).get("groups")
+                try:
+                    contatos = listar_contatos().get("data")
+                    if isinstance(contatos, list):
+                        identidades = _mapa_aliases_wa(contatos, _contatos_persistidos_wa())
+                        jids = {item["jid"] for item in contatos
+                                if isinstance(item, dict) and isinstance(item.get("jid"), str)}
+                        unicos = {identidades.get(jid, (jid,)) for jid in jids}
+                        armazenamento["contatos_unicos"] = len(unicos)
+                        armazenamento["contatos_alias"] = len(jids) - len(unicos)
+                except WhatsAppGatewayError:
+                    pass
+                try:
+                    armazenamento["espaco_livre"] = disk_usage("/data").free
+                    armazenamento["alerta_espaco"] = armazenamento["espaco_livre"] < 10 * 1024**3
+                except OSError:
+                    pass
+                dados["armazenamento"] = armazenamento
         except WhatsAppGatewayError:
             pass
 
