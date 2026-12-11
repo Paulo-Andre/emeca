@@ -1,4 +1,5 @@
 from decimal import Decimal, InvalidOperation
+import logging
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -694,13 +695,28 @@ def gestao_pagina_documentos_adicionar(request, chave):
     return redirect("site_publico:gestao_pagina_editar", chave=pagina.chave)
 
 
+def _remover_arquivo_de_pagina_sem_referencia(storage, nome):
+    if ArquivoPaginaPublica.objects.filter(arquivo=nome).exists():
+        return
+    try:
+        storage.delete(nome)
+    except OSError as erro:
+        logging.getLogger(__name__).warning(
+            "Falha ao remover arquivo de página após excluir sua referência (%s).",
+            type(erro).__name__,
+        )
+
+
 @require_POST
 @login_required
 def gestao_pagina_documento_excluir(request, chave, pk):
     pagina = get_object_or_404(PaginaPublica, chave=chave)
     documento = get_object_or_404(ArquivoPaginaPublica, pk=pk, pagina=pagina)
-    documento.arquivo.delete(save=False)
-    documento.delete()
+    arquivo = documento.arquivo
+    with transaction.atomic():
+        documento.delete()
+        if arquivo.name:
+            transaction.on_commit(lambda: _remover_arquivo_de_pagina_sem_referencia(arquivo.storage, arquivo.name))
     messages.success(request, "Documento removido da página.")
     return redirect("site_publico:gestao_pagina_editar", chave=pagina.chave)
 

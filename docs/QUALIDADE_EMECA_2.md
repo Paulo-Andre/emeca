@@ -36,3 +36,11 @@ As próximas etapas abrangem testes de cada operação interna de importação, 
 A tela final registrava a ficha no console, mantinha o botão disponível durante o envio e deixava falhas sem aviso. A aplicação mostra o estado do envio, bloqueia cliques simultâneos e reaproveita um protocolo aleatório quando a mesma solicitação é reenviada. A API grava o protocolo e a ficha numa transação, rejeita a reutilização do protocolo com dados diferentes e valida CPFs informados. Nenhum campo pessoal é gravado na tabela de protocolos, que armazena apenas um identificador aleatório e um resumo autenticado. Clientes legados sem protocolo conservam o comportamento de matrícula anterior.
 
 O portal público e a matrícula React compartilham uma navegação azul com superfícies claras. O logotipo, as páginas e os serviços continuam os mesmos. A migração acrescenta uma tabela com chave única e preserva as tabelas escolares existentes.
+
+## Etapa 3 — operações de integridade
+
+O carregador legado de históricos removia os registros antes de conferir se o pacote tinha as seções esperadas. Um pacote vazio podia concluir sem sinalizar o apagamento. Agora o comando recusa pacotes incompletos e exige a opção explícita `--substituir-existentes` quando já há dados na base. A carga inicial permanece disponível e a substituição autorizada continua transacional.
+
+A exclusão de documento de uma página pública removia o arquivo antes de excluir a referência no banco. A limpeza física passou a ocorrer depois do commit e apenas quando nenhuma outra página usa o mesmo arquivo. A falha de armazenamento é registrada sem identificar o documento.
+
+Os testes usam apenas registros e arquivos fictícios. Eles cobrem a carga inicial, a substituição explícita, a rejeição de pacotes incompletos, a permanência de arquivos compartilhados e a preservação do arquivo quando a exclusão do registro falha.
