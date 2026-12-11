@@ -6,13 +6,14 @@ function getCookie(name: string): string {
   return item ? decodeURIComponent(item.slice(prefix.length)) : "";
 }
 
-export async function enviarMatricula(dados: import('../useState_SalvandoDados/salvandoDadosUseState').SetDados) {
+export async function enviarMatricula(dados: import('../useState_SalvandoDados/salvandoDadosUseState').SetDados, protocolo: string) {
   const csrfToken = getCookie("csrftoken");
   const response = await fetch("/matricula/", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "X-CSRFToken": csrfToken,
+      "Idempotency-Key": protocolo,
     },
     credentials: "same-origin",
     body: JSON.stringify(dados),

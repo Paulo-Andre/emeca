@@ -10,6 +10,8 @@ on:
       - "usuarioSec/static/css/**"
       - "App/static/**"
       - "App/settings.py"
+      - "frontend_publico/**"
+      - "cadastro/**"
       - "historico/templates/**"
       - "historico/static/**"
       - "site_publico/templates/**"
@@ -23,6 +25,8 @@ on:
       - "usuarioSec/static/css/**"
       - "App/static/**"
       - "App/settings.py"
+      - "frontend_publico/**"
+      - "cadastro/**"
       - "historico/templates/**"
       - "historico/static/**"
       - "site_publico/templates/**"
@@ -55,6 +59,16 @@ jobs:
           pip install -r requirements.txt
           pip install playwright
           python -m playwright install --with-deps chromium
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend_publico/package-lock.json
+      - name: Compilar formulário público para o navegador
+        working-directory: frontend_publico
+        run: |
+          npm ci
+          npm run build
       - name: Testar navegação real em desktop e celular
         run: |
           python manage.py check

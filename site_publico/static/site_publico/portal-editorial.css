@@ -2,7 +2,7 @@
    Isolada das telas internas e da impressão de documentos oficiais. */
 body.public-site {
   --editorial-paper: #fbf8ef;
-  --editorial-forest: #214632;
+  --editorial-forest: #173858;
   --editorial-ink: #233c32;
   --editorial-muted: #526257;
   --editorial-red: #a03732;
@@ -18,7 +18,7 @@ body.public-site {
   outline: 3px solid #245b83;
   outline-offset: 4px;
 }
-.public-site .site-header {padding: 0; background: #fffdf7; border-bottom: 1px solid #e6e1d4;}
+.public-site .site-header {padding: 0; background: #ffffff; border-bottom: 1px solid #d7e1ed;}
 .public-site .site-header__frame {
   width: min(1240px,calc(100% - 48px)); border: 0; border-radius: 0;
   background: transparent; box-shadow: none;
@@ -109,7 +109,7 @@ body.public-site {
 .public-site .hero-slide p {color:var(--editorial-muted);font-size:clamp(15px,1.4vw,18px);line-height:1.65;margin-bottom:24px;}
 .public-site .hero-slide .button--light {background:var(--editorial-forest);color:#fff;border-color:var(--editorial-forest);box-shadow:none;}
 .public-site .hero-slide .button--light:hover {background:#163527;color:#fff;}
-.public-site .carousel-arrow {top:auto;bottom:14px;transform:none;width:36px;height:36px;background:#fffdf7;color:var(--editorial-forest);border:1px solid #b1c3aa;backdrop-filter:none;}
+.public-site .carousel-arrow {top:auto;bottom:14px;transform:none;width:36px;height:36px;background:#ffffff;color:var(--editorial-forest);border:1px solid #b4c7dc;backdrop-filter:none;}
 .public-site .carousel-arrow--prev {left:18px;right:auto;}
 .public-site .carousel-arrow--next {left:62px;right:auto;}
 .public-site .carousel-arrow:hover {background:#d2e0c9;color:var(--editorial-forest);}
@@ -151,19 +151,19 @@ body.public-site {
 .public-site .home-services .quick-card strong {font:800 17px/1.25 Nunito,Inter,sans-serif;color:var(--editorial-ink) !important;}
 .public-site .home-services .quick-card > span:nth-of-type(2) {font-size:14px;color:var(--editorial-muted) !important;line-height:1.45;}
 .public-site .home-services .quick-card em {font-size:13px;color:var(--service-color) !important;}
-.public-site .school-model__intro {background:#fffdf7;border:1px solid #e6e1d4;box-shadow:none;border-radius:16px;padding:clamp(22px,4vw,44px);}
+.public-site .school-model__intro {background:#ffffff;border:1px solid #d7e1ed;box-shadow:none;border-radius:16px;padding:clamp(22px,4vw,44px);}
 .public-site .school-model__mark {background:#e9efdf;border:0;border-radius:12px;box-shadow:none;color:var(--editorial-forest);}
-.public-site .school-pillar {background:#fffdf7;box-shadow:none;border:0;border-radius:0;border-top:3px solid #97b696;}
+.public-site .school-pillar {background:#ffffff;box-shadow:none;border:0;border-radius:0;border-top:3px solid #97b696;}
 .public-site .school-pillar--red {border-top-color:var(--editorial-red);}
 .public-site .school-pillar--gold {border-top-color:var(--editorial-yellow);}
-.public-site .content-card {background:#fffdf7;border:1px solid #e6e1d4;box-shadow:none;border-radius:12px;}
+.public-site .content-card {background:#ffffff;border:1px solid #d7e1ed;box-shadow:none;border-radius:12px;}
 .public-site .content-card h3 {font:800 20px/1.25 Nunito,Inter,sans-serif;}
 .public-site .content-card p {font-size:14px;line-height:1.6;}
 .public-site .site-footer {background:var(--editorial-forest);}
 
 @media(max-width:1020px){
   .public-site .site-nav-band {padding:5px 0 0;min-height:54px;}
-  .public-site .site-nav-band .mobile-menu-button {background:#f0c65a;color:#214632;box-shadow:none;border-radius:7px;}
+  .public-site .site-nav-band .mobile-menu-button {background:#f0c65a;color:#173858;box-shadow:none;border-radius:7px;}
   .public-site .site-nav-band .site-nav {width:100%;margin:0;padding:8px;gap:2px;}
   .public-site .site-nav-band :is(.nav-main,.site-nav-more) {flex:0 0 auto;width:100%;}
   .public-site .site-nav-band :is(.nav-main,.site-nav-more > summary) {justify-content:flex-start;min-height:44px;padding:0 12px;}
@@ -192,12 +192,12 @@ body.public-site {
 }
 .public-site .carousel-play {
   position:absolute;z-index:6;bottom:12px;right:12px;min-height:40px;padding:6px 14px;
-  background:#fffdf7;color:#214632;border:1px solid #b1c3aa;border-radius:7px;font-weight:700;cursor:pointer;
+  background:#ffffff;color:#173858;border:1px solid #b4c7dc;border-radius:7px;font-weight:700;cursor:pointer;
 }
 .public-site .carousel-play[hidden] {display:none;}
 .public-site .hero-carousel .carousel-dots button {min-width:14px;min-height:14px;}
 @media(max-width:1020px) {
-  .public-site .site-nav-band .site-nav {left:0;right:0;width:auto;background:#214632;}
+  .public-site .site-nav-band .site-nav {left:0;right:0;width:auto;background:#173858;}
 }
 @media(max-width:650px) {
   .public-site .site-header__actions :is(.header-report,.header-enrollment) {width:auto;min-width:0;padding:0 14px;}

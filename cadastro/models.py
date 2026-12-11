@@ -145,3 +145,8 @@ class matricula(models.Model):
 
     def __str__(self):
         return self.nomeDoAluno
+
+class ProtocoloMatricula(models.Model):
+    chave = models.UUIDField(primary_key=True, editable=False)
+    resumo = models.CharField(max_length=64, editable=False)
+    criado_em = models.DateTimeField(auto_now_add=True)
