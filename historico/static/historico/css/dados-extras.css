@@ -125,7 +125,13 @@
 }
 .year-resumo { min-width: 0; overflow-wrap: anywhere; }
 .year-resumo small { display: block; margin-top: 3px; color: var(--muted); }
-.extras-form { display: grid; padding: 12px 14px; gap: 10px; }
+.historico-main .extras-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px 14px;
+}
 .extras-copia { display: flex; align-items: end; gap: 8px; padding: 12px 14px 0; }
 .extras-copia .field { width: min(100%, 300px); }
 .extras-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
