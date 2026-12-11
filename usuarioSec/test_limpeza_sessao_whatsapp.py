@@ -46,11 +46,10 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
             sessao=self.old, jid="120363777777777777@g.us"
         )
 
-    def _post(self, acao="desvincular", extras=None):
+    def _post(self, acao="finalizar_limpeza", extras=None):
         dados = {
             "acao": acao,
             "confirmacao": {"desvincular": "DESVINCULAR",
-                            "isolar": "ISOLAR",
                             "finalizar_limpeza": "APAGAR"}.get(acao, ""),
             "confirmar_exclusao": "APAGAR_HISTORICO",
         }
@@ -58,12 +57,12 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
         return self.client.post(self.url, dados)
 
     @patch("usuarioSec.whatsapp_views.desvincular_sessao", return_value={"status": True})
-    @patch("usuarioSec.whatsapp_views.obter_sessao", return_value={"data": {"status": "CONNECTED"}})
+    @patch("usuarioSec.whatsapp_views.obter_sessao", return_value={"data": {"status": "LOGGED_OUT"}})
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
-    def test_logout_apenas_enfileira_antes_da_resposta(self, config, status, logout):
+    def test_limpeza_apenas_enfileira_antes_da_resposta(self, config, status, logout):
         self._dados_exemplo()
         self.assertEqual(self._post().status_code, 302)
-        logout.assert_called_once()
+        logout.assert_not_called()
         self.assertTrue(limpeza_historico_pendente())
         self.assertEqual(sessao_atual_id(), self.old)
         self.assertTrue(ContatoAgendaWhatsApp.objects.filter(sessao=self.old).exists())
@@ -72,9 +71,9 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
 
     @override_settings(WA_AKG_LIMPEZA_PESSOAL_SESSAO="")
     @patch("usuarioSec.whatsapp_views.desvincular_sessao")
-    @patch("usuarioSec.whatsapp_views.obter_sessao", return_value={"data": {"status": "CONNECTED"}})
+    @patch("usuarioSec.whatsapp_views.obter_sessao", return_value={"data": {"status": "LOGGED_OUT"}})
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
-    def test_confirmacao_sem_autorizacao_da_sessao_nao_revoga_a_conta(self, _config, _status, logout):
+    def test_confirmacao_sem_autorizacao_da_sessao_nao_enfileira_limpeza(self, _config, _status, logout):
         self.assertEqual(self._post().status_code, 302)
         logout.assert_not_called()
         self.assertFalse(limpeza_historico_pendente())

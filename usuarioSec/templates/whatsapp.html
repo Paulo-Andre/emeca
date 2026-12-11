@@ -79,31 +79,25 @@
               </button>
             </form>
             <form method="post" action="{% url 'whatsapp_desconectar' %}"
-              onsubmit="return confirm('EXCLUSÃO PERMANENTE: desvincular este WhatsApp e APAGAR TODO o histórico desta sessão no EMECA e no WA-AKG? Mensagens, contatos e mídias locais não poderão ser recuperados pelo sistema.');">
+              onsubmit="return confirm('Desvincular o aparelho atual? O histórico local será preservado.');">
               {% csrf_token %}
           <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
               <input type="hidden" name="acao" value="desvincular">
               <input type="hidden" name="confirmacao" value="DESVINCULAR">
-              <input type="hidden" name="confirmar_exclusao" value="APAGAR_HISTORICO">
               <button class="btn-secondary wa-disconnect-btn" type="submit"
-                title="Desvincular o aparelho atual para conectar outro número">
+                title="Revogar o vínculo com o aparelho atual">
                 <i data-lucide="log-out"></i> Desvincular número
               </button>
             </form>
           {% endif %}
         {% else %}
-          {% if gateway_status == "LOGGED_OUT" and pode_desconectar %}
-            <form method="post" action="{% url 'whatsapp_desconectar' %}"
-              onsubmit="return confirm('A conta já está desvinculada. APAGAR PERMANENTEMENTE o histórico restante desta sessão e liberar outro número?');">
+          {% if gateway_status == "LOGGED_OUT" and pode_desconectar and not limpeza_pendente %}
+            <form method="post" action="{% url 'whatsapp_conectar' %}">
               {% csrf_token %}
               <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
-              <input type="hidden" name="acao" value="finalizar_limpeza">
-              <input type="hidden" name="confirmacao" value="APAGAR">
-              <input type="hidden" name="confirmar_exclusao" value="APAGAR_HISTORICO">
-              <button class="btn-secondary wa-disconnect-btn" type="submit">
-                <i data-lucide="trash-2"></i> Finalizar limpeza do histórico
-              </button>
+              <button class="btn-primary" name="acao" value="nova_sessao">Conectar novo número</button>
             </form>
+            <a class="btn-secondary" href="{% url 'whatsapp_gerenciamento' %}">Gerenciar sessão anterior</a>
           {% elif gateway_status != "LOGGED_OUT" %}
           {% if not limpeza_pendente %}
           <form method="post" action="{% url 'whatsapp_conectar' %}">
@@ -133,24 +127,6 @@
         {% endif %}
       </div>
     </section>
-
-    {% if gateway_status == "CONNECTED" and pode_desconectar %}
-      <section class="wa-account-isolation">
-        <div>
-          <strong><i data-lucide="shield-check"></i> Separação de contas WhatsApp</strong>
-          <p>Ao separar a conta, o número será desvinculado e todo o histórico local desta sessão será excluído permanentemente. Para conectar outro número, será necessário ler um novo QR Code.</p>
-        </div>
-        <form method="post" action="{% url 'whatsapp_desconectar' %}"
-          onsubmit="return confirm('APAGAR PERMANENTEMENTE o histórico completo da conta atual no EMECA e no WA-AKG e desconectar o WhatsApp? Não será possível desfazer.');">
-          {% csrf_token %}
-          <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
-          <input type="hidden" name="acao" value="isolar">
-          <input type="hidden" name="confirmacao" value="ISOLAR">
-          <input type="hidden" name="confirmar_exclusao" value="APAGAR_HISTORICO">
-          <button type="submit" class="btn-secondary"><i data-lucide="shield-check"></i> Separar conta atual</button>
-        </form>
-      </section>
-    {% endif %}
 
     <form method="post" enctype="multipart/form-data" action="{% url 'whatsapp_enviar' %}" id="formEnvio" class="send-grid">
       {% csrf_token %}

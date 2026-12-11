@@ -110,24 +110,23 @@ class IsolamentoContasWhatsAppTests(TestCase):
             sessao="emeca-legado"
         ).nao_lidas, 6)
 
-    @patch("usuarioSec.whatsapp_views.enfileirar",
-           return_value={"status": True, "data": {"messages": 2}})
-    @patch("usuarioSec.whatsapp_views.desvincular_sessao",
-           return_value={"status": True})
+    @patch("usuarioSec.whatsapp_views.enfileirar")
+    @patch("usuarioSec.whatsapp_views.desvincular_sessao")
+    @patch("usuarioSec.whatsapp_views.iniciar_sessao", return_value={"status": True})
     @patch("usuarioSec.whatsapp_views.obter_sessao",
-           return_value={"data": {"status": "CONNECTED"}})
+           return_value={"data": {"status": "LOGGED_OUT"}})
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
-    def test_acao_isolar_desvincula_e_cria_sessao_nova(
-        self, _configurado, _sessao, logout, apagar
+    def test_nova_sessao_nao_revoga_ou_apaga_a_anterior(
+        self, _configurado, _sessao, iniciar, logout, apagar
     ):
-        response = self.client.post(reverse("whatsapp_desconectar"), {
-            "acao": "isolar", "confirmacao": "ISOLAR",
-            "confirmar_exclusao": "APAGAR_HISTORICO",
+        response = self.client.post(reverse("whatsapp_conectar"), {
+            "acao": "nova_sessao", "wa_session_id": "emeca-legado",
         })
         self.assertEqual(response.status_code, 302)
-        logout.assert_called_once_with("emeca-legado")
-        apagar.assert_called_once_with("emeca-legado")
-        self.assertEqual(sessao_atual_id(), "emeca-legado")
+        logout.assert_not_called()
+        apagar.assert_not_called()
+        self.assertNotEqual(sessao_atual_id(), "emeca-legado")
+        iniciar.assert_called_once_with()
 
     @patch("usuarioSec.whatsapp_views.desvincular_sessao")
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)

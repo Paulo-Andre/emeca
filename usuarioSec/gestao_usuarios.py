@@ -1,4 +1,6 @@
 """Administração de contas com reautenticação e preservação de registros."""
+import time
+
 from django import forms
 from django.contrib import messages
 from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
@@ -135,12 +137,43 @@ def tem_registros_vinculados(usuario):
     return False
 
 
+REAUTENTICACAO_SEGUNDOS = 300
+CHAVE_REAUTENTICACAO = "emeca_reautenticacao_usuarios"
+
+
+def reautenticacao_ate(request, ator):
+    registro = request.session.get(CHAVE_REAUTENTICACAO)
+    if isinstance(registro, dict) and registro.get("ator") == ator.pk:
+        validade = registro.get("ate", 0)
+        if isinstance(validade, int) and validade > time.time():
+            return validade
+    return 0
+
+
+def exigir_reautenticacao(request, ator):
+    if reautenticacao_ate(request, ator):
+        return
+    permitido, _ = consumir_limite("gerenciar_contas", ator.pk, 8, 300)
+    if not permitido:
+        raise ValidationError("Aguarde alguns minutos antes de tentar confirmar novamente.")
+    senha = request.POST.get("senha_admin", "")
+    if not senha or len(senha) > 128 or not ator.check_password(senha):
+        raise ValidationError("Confirme sua senha atual para concluir esta operação crítica.")
+    limpar_limite("gerenciar_contas", ator.pk)
+    request.session[CHAVE_REAUTENTICACAO] = {
+        "ator": ator.pk, "ate": int(time.time()) + REAUTENTICACAO_SEGUNDOS,
+    }
+
+
 def executar(request, ator, acao):
     if acao == "perfil":
         nome = " ".join(request.POST.get("nome_perfil", "").split())
         if not 2 <= len(nome) <= 60 or PerfilAcessoEMECA.objects.filter(nome__iexact=nome).exists():
             raise ValidationError("Informe um nome de perfil único de 2 a 60 caracteres.")
-        perfil = PerfilAcessoEMECA.objects.create(nome=nome, modulos=sorted(selecao_modulos(request, ator)))
+        modulos = selecao_modulos(request, ator)
+        if PRIVILEGIADOS & modulos:
+            exigir_reautenticacao(request, ator)
+        perfil = PerfilAcessoEMECA.objects.create(nome=nome, modulos=sorted(modulos))
         auditar(ator, perfil, "Criou perfil reutilizável", ADDITION)
         return
     if acao not in {"novo", "editar", "senha", "estado", "excluir"}:
@@ -151,6 +184,8 @@ def executar(request, ator, acao):
         raise ValidationError("Esta conta está protegida ou fora das suas permissões.")
     if acao in {"estado", "excluir"} and conta_protegida(alvo):
         raise ValidationError("Esta conta deve permanecer ativa e preservada.")
+    if acao != "editar":
+        exigir_reautenticacao(request, ator)
     if acao == "excluir":
         if request.POST.get("confirmar") != alvo.username or alvo.is_active:
             raise ValidationError("Desative a conta e confirme seu nome de usuário antes de excluir.")
@@ -174,6 +209,8 @@ def executar(request, ator, acao):
         if nome_original.casefold() == "secretaria" and alvo.username != nome_original:
             raise ValidationError("Preserve o nome de usuário da conta secretaria.")
         modulos = selecao_modulos(request, ator)
+        if acao == "editar" and (PRIVILEGIADOS & (modulos - modulos_conta(alvo))):
+            exigir_reautenticacao(request, ator)
         chave_perfil = request.POST.get("perfil", "")
         perfil = opcoes_perfil().get(chave_perfil)
     if acao in {"novo", "senha"}:
@@ -198,14 +235,6 @@ def gerenciar_acessos(request):
         return HttpResponseForbidden("Acesso negado.")
     if request.method == "POST":
         ator = request.user
-        permitido, espera = consumir_limite("gerenciar_contas", ator.pk, 8, 300)
-        if not permitido:
-            return HttpResponseForbidden("Aguarde para confirmar novamente.", headers={"Retry-After": str(espera)})
-        senha = request.POST.get("senha_admin", "")
-        if not senha or len(senha) > 128 or not ator.check_password(senha):
-            messages.error(request, "Confirme sua senha atual para continuar.")
-            return redirect("gerenciar_acessos")
-        limpar_limite("gerenciar_contas", ator.pk)
         try:
             with transaction.atomic():
                 executar(request, ator, request.POST.get("acao", ""))
@@ -267,6 +296,7 @@ def gerenciar_acessos(request):
         "modulos": ROTULOS_PERFIS, "total": total, "ativos": ativos, "inativos": total - ativos,
         "administradores": base.filter(Q(is_superuser=True) | Q(groups__name=GRUPO_ADMIN)).distinct().count(),
         "abrir_novo": request.GET.get("novo") == "1",
+        "reautenticacao_ate": reautenticacao_ate(request, request.user),
     })
 
 

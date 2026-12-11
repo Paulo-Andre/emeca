@@ -7,7 +7,7 @@
   <title>Gerenciar acessos · EMECA</title>
   <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
   {% include 'includes/school_styles.html' %}
-  <link rel="stylesheet" href="{% static 'css/gestao-usuarios.css' %}">
+  <link rel="stylesheet" href="{% static 'css/gestao-usuarios.css' %}?v=20261211-01">
 </head>
 <body class="secretaria-dashboard users-page">
   {% include 'includes/sidebar.html' %}
@@ -99,10 +99,11 @@
       </footer>
     </section>
   </main>
-  <dialog class="users-dialog" id="conta-dialog" aria-labelledby="conta-titulo">
+  <dialog class="users-dialog" id="conta-dialog" data-reauth-ate="{{ reautenticacao_ate }}" aria-labelledby="conta-titulo">
     <form method="post" class="users-form" id="conta-form">
       {% csrf_token %}
       <header><h2 id="conta-titulo">Conta</h2><button type="button" class="users-icon" data-close aria-label="Fechar">×</button></header>
+      <div class="users-scroll">
       <input type="hidden" name="acao"><input type="hidden" name="usuario_id"><input type="hidden" name="ativo">
       <p id="conta-contexto"></p>
       <fieldset data-fields="identidade">
@@ -111,7 +112,10 @@
           <label>Nome<input name="first_name" maxlength="150" autocomplete="off"></label>
           <label>Sobrenome<input name="last_name" maxlength="150" autocomplete="off"></label>
           <label>Nome de usuário<input name="username" maxlength="150" autocomplete="off" required></label>
-          <label>E-mail<input name="email" type="email" maxlength="254" autocomplete="off"></label>
+          <label class="users-field-wide">E-mail
+            <input name="email" type="email" maxlength="254" autocomplete="off">
+            <span class="users-email-preview" id="conta-email-completo" aria-hidden="true" hidden></span>
+          </label>
         </div>
       </fieldset>
       <fieldset data-fields="perfil-personalizado">
@@ -130,7 +134,11 @@
         </div>
         <div class="users-permissions">
           {% for k, rotulo in modulos_editaveis %}
-          <label><input type="checkbox" name="perfis" value="{{ k }}"> {{ rotulo }}</label>
+          <label class="users-permission">
+            <input type="checkbox" name="perfis" value="{{ k }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 9h16m-10 0v10"/></svg>
+            <span>{{ rotulo }}</span>
+          </label>
           {% endfor %}
         </div>
       </fieldset>
@@ -157,17 +165,20 @@
         <legend>Confirmação de exclusão</legend>
         <label>Digite o nome de usuário<input name="confirmar" autocomplete="off" required></label>
       </fieldset>
-      <div class="users-confirm">
+      <fieldset class="users-confirm" hidden disabled>
+        <legend>Confirmação de segurança</legend>
+        <p>Após confirmar, esta sessão pode realizar operações críticas por 5 minutos.</p>
         <label for="senha-admin">Sua senha atual de administrador</label>
         <div class="users-secret">
           <input id="senha-admin" name="senha_admin" type="password" maxlength="128" autocomplete="current-password" required>
           <button type="button" class="users-icon eye" data-eye="senha-admin" aria-label="Mostrar senha do administrador" aria-pressed="false"></button>
         </div>
+      </fieldset>
       </div>
       <footer><button class="users-button" type="button" data-close>Cancelar</button><button class="users-button primary" type="submit" id="salvar-conta">Salvar</button></footer>
     </form>
   </dialog>
   {{ opcoes_perfil|json_script:"perfis-usuarios" }}
-  <script src="{% static 'js/gestao-usuarios.js' %}"></script>
+  <script src="{% static 'js/gestao-usuarios.js' %}?v=20261211-01"></script>
 </body>
 </html>

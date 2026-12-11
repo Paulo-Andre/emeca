@@ -10,13 +10,13 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
   {% include 'includes/school_styles.html' %}
-  <link rel="stylesheet" href="{% static 'css/whatsapp.css' %}?v=20261017-management-palette-21">
+  <link rel="stylesheet" href="{% static 'css/whatsapp.css' %}?v=20261211-prioridade-01">
 </head>
 <body>
   {% include 'includes/sidebar.html' %}
-  <main class="main whatsapp-main">
+  <main class="main whatsapp-main wa-management">
     <header class="header">
-      <div class="header-icon whatsapp-icon"><i data-lucide="settings-2"></i></div>
+      <div class="header-icon whatsapp-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M9 3v6m6 0v6m-6 0v6"/></svg></div>
       <div>
         <h2>Gerenciamento do WhatsApp</h2>
         <p>Recursos administrativos de atendimento integrados ao WA-AKG.</p>
@@ -28,51 +28,60 @@
     </header>
 
     {% for message in messages %}
-      <div class="wa-manager-alert{% if message.tags %} {{ message.tags }}{% endif %}">{{ message }}</div>
+      <div class="wa-manager-alert{% if message.tags %} {{ message.tags }}{% endif %}" role="{% if message.level == DEFAULT_MESSAGE_LEVELS.ERROR %}alert{% else %}status{% endif %}">{{ message }}</div>
     {% endfor %}
 
-    {% if pode_desconectar and gateway_status == "CONNECTED" %}
-      <section class="wa-manager-card wa-connection-management">
-        <div class="wa-manager-card-head">
-          <i data-lucide="shield"></i>
-          <div>
-            <h3>Gerenciar conexão do WhatsApp</h3>
-            <p>Escolha entre pausar o atendimento ou desvincular o aparelho atual.</p>
-          </div>
+    <section class="wa-manager-card wa-connection-management">
+      <div class="wa-manager-card-head">
+        <i data-lucide="link-2"></i>
+        <div><h3>Conexão com o aparelho</h3>
+          <p>{% if limpeza_pendente %}Limpeza iniciada para a sessão anterior.
+          {% elif gateway_status == "CONNECTED" %}Aparelho conectado.
+          {% elif gateway_status == "LOGGED_OUT" %}Vínculo revogado. O histórico local permanece nesta sessão.
+          {% elif gateway_status == "STOPPED" %}Atendimento pausado. Retome para voltar a receber mensagens.
+          {% else %}Estado atual: {{ gateway_status|default:"Indisponível" }}.{% endif %}</p>
         </div>
-        <div class="wa-session-action-row">
-          <form method="post" action="{% url 'whatsapp_desconectar' %}"
-            onsubmit="return confirm('Pausar o WhatsApp? As mensagens e o vínculo com o celular serão preservados.');">
-            {% csrf_token %}
+      </div>
+      {% if pode_desconectar and not limpeza_pendente %}
+      <div class="wa-session-action-row">
+        {% if gateway_status == "CONNECTED" %}
+        <form method="post" action="{% url 'whatsapp_desconectar' %}">
+          {% csrf_token %}
           <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
-            <input type="hidden" name="acao" value="pausar">
-            <input type="hidden" name="origem" value="gerenciamento">
-            <button class="btn-secondary" type="submit"><i data-lucide="pause-circle"></i> Pausar conexão</button>
-          </form>
-          <form method="post" action="{% url 'whatsapp_desconectar' %}"
-            onsubmit="return confirm('ATENÇÃO: desvincular e APAGAR DEFINITIVAMENTE todas as mensagens, contatos e mídias locais desta sessão no WA-AKG e EMECA? Não será possível desfazer.');">
-            {% csrf_token %}
+          <input type="hidden" name="origem" value="gerenciamento">
+          <button class="btn-secondary" name="acao" value="pausar">Pausar atendimento</button>
+        </form>
+        <form method="post" action="{% url 'whatsapp_desconectar' %}" onsubmit="return confirm('Revogar o vínculo com o aparelho? O histórico local será preservado.');">
+          {% csrf_token %}
           <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
-            <input type="hidden" name="acao" value="desvincular">
-            <input type="hidden" name="confirmacao" value="DESVINCULAR">
-            <input type="hidden" name="confirmar_exclusao" value="APAGAR_HISTORICO">
-            <input type="hidden" name="origem" value="gerenciamento">
-            <button class="btn-secondary wa-disconnect-btn" type="submit"><i data-lucide="log-out"></i> Desvincular número</button>
-          </form>
-        </div>
-        <p class="wa-connection-warning"><strong>Aviso:</strong> Desvincular apagará permanentemente o histórico, os contatos e as mídias desta sessão no WA-AKG e os dados auxiliares no EMECA. Pausar não apaga nenhuma informação.</p>
-      </section>
-    {% endif %}
+          <input type="hidden" name="origem" value="gerenciamento">
+          <input type="hidden" name="confirmacao" value="DESVINCULAR">
+          <button class="btn-secondary wa-disconnect-btn" name="acao" value="desvincular">Desvincular aparelho</button>
+        </form>
+        {% elif gateway_status == "LOGGED_OUT" or gateway_status == "STOPPED" %}
+        <form method="post" action="{% url 'whatsapp_conectar' %}">
+          {% csrf_token %}
+          <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
+          {% if gateway_status == "LOGGED_OUT" %}
+          <button class="btn-primary" name="acao" value="nova_sessao">Conectar novo número</button>
+          {% else %}
+          <button class="btn-primary">Retomar atendimento</button>
+          {% endif %}
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </section>
 
-    {% if pode_desconectar and limpeza_pendente %}
-      <section class="wa-manager-card wa-connection-management">
+    {% if pode_desconectar and limpeza_pendente or pode_limpar_wa and gateway_status == "LOGGED_OUT" %}
+      <section class="wa-manager-card wa-connection-management wa-danger-area" aria-labelledby="wa-local-title">
         <div class="wa-manager-card-head">
           <i data-lucide="shield-alert"></i>
-          <div>
-            <h3>Finalizar limpeza do WhatsApp desvinculado</h3>
-            <p>A conta saiu do WhatsApp, mas ainda há dados antigos para remover antes de conectar outro número.</p>
+          <div><h3 id="wa-local-title">Limpeza de dados locais</h3>
+            <p>Esta operação permanente exige autorização para a sessão e verificação de registros institucionais.</p>
           </div>
         </div>
+        {% if limpeza_pendente %}
         <div id="wa-progresso" data-url="{% url 'whatsapp_limpeza' %}" data-sessao="{{ wa_sessao_id }}">
           <progress aria-label="Mensagens e contatos removidos"></progress>
           <p role="status" data-status>Consultando o progresso…</p>
@@ -84,6 +93,8 @@
           </form>
         </div>
         <script defer src="{% static 'js/limpeza-whatsapp.js' %}"></script>
+        {% endif %}
+        {% if pode_limpar_wa %}
         <form id="wa-enfileirar" method="post" action="{% url 'whatsapp_desconectar' %}"
           onsubmit="return confirm('APAGAR DEFINITIVAMENTE o histórico restante desta sessão? Os dados não poderão ser recuperados.');">
           {% csrf_token %}
@@ -93,21 +104,22 @@
           <input type="hidden" name="confirmacao" value="APAGAR">
           <input type="hidden" name="confirmar_exclusao" value="APAGAR_HISTORICO">
           <button class="btn-secondary wa-disconnect-btn" type="submit">
-            <i data-lucide="trash-2"></i> Apagar histórico e liberar nova conta
+            <i data-lucide="trash-2"></i> Limpar dados locais desta sessão
           </button>
         </form>
+        {% endif %}
       </section>
     {% endif %}
 
-        <section class="wa-manager-card wa-auto-sync-info" aria-labelledby="wa-sync-title">
+    <section class="wa-manager-card wa-auto-sync-info" aria-labelledby="wa-sync-title">
       <div class="wa-manager-card-head">
         <i data-lucide="refresh-cw"></i>
         <div>
           <h3 id="wa-sync-title">Sincronização automática de contatos</h3>
-          <p>Ao conectar um número pelo QR Code, o WA-AKG importa automaticamente os contatos, as conversas e as associações telefônicas que o WhatsApp disponibilizar.</p>
+          <p>O WA-AKG recebe mensagens novas e atualização de contatos. A sincronização automática evita carregar todo o histórico; o histórico antigo depende de uma consulta e da disponibilidade no aparelho.</p>
         </div>
       </div>
-      <p>Não é necessário exportar ou importar arquivos VCF. Os dados são organizados por sessão e atualizados quando o WhatsApp fornece novos eventos. Se um contato chegar apenas com identificador LID, sem nome ou telefone disponível, ele não poderá ser identificado automaticamente com segurança.</p>
+      <p>Os contatos são atualizados por sessão. Quando o aparelho fornece apenas um identificador LID, o nome e o telefone dependem dos dados disponibilizados em sincronizações posteriores.</p>
       <a class="btn-secondary" href="{% url 'whatsapp_mensagens' %}"><i data-lucide="messages-square"></i> Ver conversas sincronizadas</a>
     </section>
 
@@ -117,32 +129,33 @@
         <h3 id="wa-storage-title">Armazenamento do WhatsApp</h3>
         <p>Exclusão automática desativada. Retenção de 24 horas em avaliação.</p>
       </div></div>
-      <dl>
+      <dl class="wa-metrics">
         {% if armazenamento %}
-        <dt>Mensagens locais</dt><dd>{{ armazenamento.messages }}</dd>
-        <dt>Não lidas por este operador</dt><dd>{{ armazenamento.nao_lidas }}</dd>
+        <div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8m-8 3h5"/></svg><span>Mensagens locais</span></dt><dd>{{ armazenamento.messages }}</dd></div>
+        <div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16v13H4zM4 13h4l2 2h4l2-2h4"/></svg><span>Não lidas por este operador</span></dt><dd>{{ armazenamento.nao_lidas }}</dd></div>
         {% if armazenamento.contatos_unicos != None %}
-        <dt>Contatos únicos</dt><dd>{{ armazenamento.contatos_unicos }}</dd>
-        <dt>Registros de contato com alias comprovado</dt><dd>{{ armazenamento.contatos_alias }}</dd>
+        <div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span>Contatos únicos</span></dt><dd>{{ armazenamento.contatos_unicos }}</dd></div>
+        <div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg><span>Registros de contato com alias comprovado</span></dt><dd>{{ armazenamento.contatos_alias }}</dd></div>
         {% endif %}
         {% if armazenamento.grupos != None %}
-        <dt>Grupos</dt><dd>{{ armazenamento.grupos }}</dd>
+        <div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8m-8 3h5"/></svg><span>Grupos</span></dt><dd>{{ armazenamento.grupos }}</dd></div>
         {% endif %}
         {% if armazenamento.espaco_livre != None %}
-        <dt>Espaço livre no servidor</dt><dd>{{ armazenamento.espaco_livre|filesizeformat }}</dd>
+        <div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16v13H4zM4 13h4l2 2h4l2-2h4"/></svg><span>Espaço livre no servidor</span></dt><dd>{{ armazenamento.espaco_livre|filesizeformat }}</dd></div>
         {% endif %}
-        <dt>Mensagens com mais de 24 horas</dt><dd>{{ armazenamento.olderMessages }}</dd>
+        {% if armazenamento.recentes != None %}<div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span>Mensagens das últimas 24 horas</span></dt><dd>{{ armazenamento.recentes }}</dd></div>{% endif %}
+        <div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg><span>Mensagens com mais de 24 horas</span></dt><dd>{{ armazenamento.olderMessages }}</dd></div>
         {% if armazenamento.databaseBytes != None %}
-        <dt>Banco MySQL do WA-AKG</dt><dd>{{ armazenamento.databaseBytes|filesizeformat }}</dd>
+        <div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8m-8 3h5"/></svg><span>Banco MySQL do WA-AKG</span></dt><dd>{{ armazenamento.databaseBytes|filesizeformat }}</dd></div>
         {% endif %}
-        <dt>Mídias em disco</dt><dd>{{ armazenamento.media.files }} arquivo(s) · {{ armazenamento.media.bytes|filesizeformat }}</dd>
-        <dt>Metadados de mídias sob demanda</dt><dd>{{ armazenamento.descriptors.files }} registro(s) · {{ armazenamento.descriptors.bytes|filesizeformat }}</dd>
-        <dt>Cache de mídia</dt><dd>{{ armazenamento.cache.files }} arquivo(s) · {{ armazenamento.cache.bytes|filesizeformat }}</dd>
+        <div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16v13H4zM4 13h4l2 2h4l2-2h4"/></svg><span>Mídias em disco</span></dt><dd>{{ armazenamento.media.files }} arquivo(s) · {{ armazenamento.media.bytes|filesizeformat }}</dd></div>
+        <div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span>Metadados de mídias sob demanda</span></dt><dd>{{ armazenamento.descriptors.files }} registro(s) · {{ armazenamento.descriptors.bytes|filesizeformat }}</dd></div>
+        <div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg><span>Cache de mídia</span></dt><dd>{{ armazenamento.cache.files }} arquivo(s) · {{ armazenamento.cache.bytes|filesizeformat }}</dd></div>
         {% if armazenamento.recovery %}
-        <dt>Renovações de anexos desde a partida do WA-AKG</dt><dd>{{ armazenamento.recovery.successes }} recuperadas · {{ armazenamento.recovery.failures }} falhas</dd>
+        <div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8m-8 3h5"/></svg><span>Renovações de anexos desde a partida do WA-AKG</span></dt><dd>{{ armazenamento.recovery.successes }} recuperadas · {{ armazenamento.recovery.failures }} falhas</dd></div>
         {% endif %}
         {% endif %}
-        <dt>Expiração do cache</dt><dd>15 minutos</dd>
+        <div class="wa-metric"><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16v13H4zM4 13h4l2 2h4l2-2h4"/></svg><span>Expiração do cache</span></dt><dd>15 minutos</dd></div>
       </dl>
       {% if armazenamento %}
       {% if armazenamento.alerta_espaco %}
@@ -156,8 +169,13 @@
       {% else %}
       <p class="wa-manager-warning">Indicadores indisponíveis. Verifique a conexão com o WA-AKG.</p>
       {% endif %}
-      {% if armazenamento %}
-      <h4>Conferência da retenção em lotes</h4>
+    </section>
+    {% if armazenamento %}
+    <section class="wa-manager-card" aria-labelledby="wa-retencao-title">
+      <div class="wa-manager-card-head"><div>
+        <h3 id="wa-retencao-title">Conferência de retenção em lotes</h3>
+        <p>Janela de 24 horas. A conferência registra o progresso sem excluir mensagens.</p>
+      </div></div>
       {% if inventario_retencao %}
       <p role="status">{{ inventario_retencao.get_estado_display }} · {{ inventario_retencao.mensagens }} mensagens conferidas em {{ inventario_retencao.lotes }} lote(s) · {{ inventario_retencao.falhas }} falha(s)</p>
       <p>Data de corte: {{ inventario_retencao.corte|date:"d/m/Y H:i" }}</p>
@@ -178,9 +196,9 @@
         <button class="btn-secondary" type="submit" name="acao" value="retomar">Retomar ou recuperar lote interrompido</button>
         {% endif %}
       </form>
-      {% endif %}
       <p><a href="{% url 'whatsapp_mensagens' %}">Abrir conversas para solicitar histórico ao aparelho</a></p>
     </section>
+    {% endif %}
     {% endif %}
 
     <section class="wa-manager-grid">

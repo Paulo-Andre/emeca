@@ -677,66 +677,63 @@ def whatsapp_conectar(request):
         return redirect("whatsapp")
 
     try:
-        # Não permitir reutilização do mesmo Session do WA-AKG após logout:
-        # esse registro precisa ser eliminado antes de outro QR Code.
+        sessao_id = sessao_atual_id()
         try:
-            sessao = obter_sessao()
+            sessao = obter_sessao(sessao_id)
         except WhatsAppGatewayError as exc:
             if exc.status_code != 404:
                 raise
             sessao = {}
-        if isinstance(sessao, dict):
-            dados = sessao.get("data") or {}
-            estado = str((dados if isinstance(dados, dict) else {}).get("status") or "").upper()
-            if estado == "LOGGED_OUT":
-                messages.error(
-                    request,
-                    "Esta sessão foi desvinculada. Finalize a exclusão do histórico "
-                    "em Gerenciamento antes de conectar outro número."
-                )
-                return redirect("whatsapp")
+        estado = _status_vinculo(sessao)
+        if estado == "LOGGED_OUT" or request.POST.get("acao") == "nova_sessao":
+            if not _pode_desconectar_whatsapp(request.user):
+                return HttpResponseForbidden("Somente administradores podem iniciar outra conta.")
+            if (estado != "LOGGED_OUT" or request.POST.get("acao") != "nova_sessao"
+                    or request.POST.get("wa_session_id") != sessao_id):
+                messages.info(request, "Confirme uma nova sessão após desvincular o aparelho anterior.")
+                return redirect("whatsapp_gerenciamento")
+            criar_sessao_isolada(sessao_esperada=sessao_id)
         iniciar_sessao()
         messages.success(
             request,
             "Sessão do WhatsApp iniciada. Use o botão “Exibir QR” para vincular o aparelho.",
         )
-    except WhatsAppGatewayError as exc:
+    except (WhatsAppGatewayError, ValueError) as exc:
         messages.error(request, f"Não foi possível iniciar o WhatsApp: {exc}")
     return redirect("whatsapp")
+
+
+def _status_vinculo(resposta):
+    dados = resposta.get("data") if isinstance(resposta, dict) else None
+    return str(dados.get("status") or "").upper() if isinstance(dados, dict) else ""
 
 
 @login_required
 @require_POST
 def whatsapp_desconectar(request):
-    """Pausar preserva dados. Desvincular apaga definitivamente ESTA sessão."""
+    """Pausa, revogação do vínculo e limpeza local são operações distintas."""
     if _validar_sessao_cliente(request) is not None:
         messages.error(request, "A conta WhatsApp foi alterada. Reabra a página.")
         return redirect("whatsapp")
     if not _pode_desconectar_whatsapp(request.user):
-        return HttpResponseForbidden(
-            "Somente administradores podem desconectar o WhatsApp."
-        )
+        return HttpResponseForbidden("Somente administradores podem desconectar o WhatsApp.")
 
-    destino = "whatsapp_gerenciamento" if request.POST.get("origem") == "gerenciamento" else (
-        "whatsapp_mensagens" if request.POST.get("origem") == "mensagens" else "whatsapp"
+    destino = {"gerenciamento": "whatsapp_gerenciamento", "mensagens": "whatsapp_mensagens"}.get(
+        request.POST.get("origem"), "whatsapp",
     )
-    acao = (request.POST.get("acao") or "").strip()
-    if acao not in ("pausar", "desvincular", "isolar", "finalizar_limpeza"):
-        messages.error(request, "Ação de desconexão inválida.")
+    acao = request.POST.get("acao", "").strip()
+    if acao not in {"pausar", "desvincular", "finalizar_limpeza"}:
+        messages.error(request, "Ação de conexão inválida. Reabra o painel de gerenciamento.")
         return redirect(destino)
-
-    if acao != "pausar":
-        esperada = {"desvincular": "DESVINCULAR", "isolar": "ISOLAR",
-                    "finalizar_limpeza": "APAGAR"}[acao]
-        if (
-            request.POST.get("confirmacao") != esperada
-            or request.POST.get("confirmar_exclusao") != "APAGAR_HISTORICO"
-        ):
-            messages.error(
-                request, "Confirme a exclusão PERMANENTE das mensagens da sessão."
-            )
-            return redirect(destino)
-
+    if acao == "desvincular" and request.POST.get("confirmacao") != "DESVINCULAR":
+        messages.error(request, "Confirme a desvinculação do aparelho.")
+        return redirect(destino)
+    if acao == "finalizar_limpeza" and (
+        request.POST.get("confirmacao") != "APAGAR"
+        or request.POST.get("confirmar_exclusao") != "APAGAR_HISTORICO"
+    ):
+        messages.error(request, "Confirme a exclusão permanente dos dados locais.")
+        return redirect(destino)
     if not gateway_configurado():
         messages.error(request, "Integração do WhatsApp não configurada.")
         return redirect(destino)
@@ -744,61 +741,41 @@ def whatsapp_desconectar(request):
     try:
         sessao_id = (request.headers.get("X-EMECA-WA-SESSION")
                      or request.POST.get("wa_session_id") or sessao_atual_id()).strip()
-        if acao != "pausar":
-            try:
-                verificar_limpeza_pessoal(sessao_id)
-            except ValueError as exc:
-                messages.error(request, str(exc))
-                return redirect(destino)
-        if limpeza_historico_pendente() and acao == "pausar":
-            messages.info(request, "A limpeza está pendente. Use os controles em Gerenciamento.")
+        if limpeza_historico_pendente() and acao != "finalizar_limpeza":
+            messages.info(request, "A limpeza já está pendente. Consulte seu estado em Gerenciamento.")
             return redirect(destino)
-        sessao = obter_sessao(sessao_id)
-        sessao = sessao if isinstance(sessao, dict) else {}
-        dados = sessao.get("data") or {}
-        dados = dados if isinstance(dados, dict) else {}
-        status = str(dados.get("status") or sessao.get("status") or "").upper()
+        if acao == "finalizar_limpeza":
+            verificar_limpeza_pessoal(sessao_id)
+        status = _status_vinculo(obter_sessao(sessao_id))
 
         if acao == "pausar":
             if status in {"STOPPED", "LOGGED_OUT", "NAO_CRIADA"}:
-                messages.info(request, "O WhatsApp já está desconectado.")
+                messages.info(request, "A conexão já está interrompida.")
                 return redirect(destino)
             resposta = pausar_sessao()
             if not isinstance(resposta, dict) or resposta.get("status") is not True:
                 raise WhatsAppGatewayError("O WA-AKG não confirmou a pausa.")
-            messages.success(
-                request, "Conexão pausada. Nenhum histórico foi excluído."
-            )
-            return redirect(destino)
-
-        # Somente LOGGED_OUT pode ser limpo. Uma falha de rede (DISCONNECTED)
-        # nunca deve apagar registros do atendimento institucional.
-        precisa_logout = status == "CONNECTED" and acao != "finalizar_limpeza"
-        if not precisa_logout and status != "LOGGED_OUT":
-            raise WhatsAppGatewayError(
-                "É preciso desvincular realmente o WhatsApp. "
-                "Não é permitido apagar histórico de uma sessão pausada ou ativa."
-            )
-        # A autorização e o trabalho sobrevivem juntos a uma queda logo após
-        # o logout. O gateway só aceita lotes depois de revogar a autenticação.
-        with transaction.atomic():
-            marcar_limpeza_historico_pendente(sessao_id)
-            enfileirar(sessao_id)
-        if precisa_logout:
+            messages.success(request, "Atendimento pausado. O vínculo e o histórico local foram preservados.")
+        elif acao == "desvincular":
+            if status not in {"CONNECTED", "LOGGED_OUT"}:
+                raise WhatsAppGatewayError("Retome a conexão para revogar o vínculo com o aparelho.")
             resposta = desvincular_sessao(sessao_id)
-            if not isinstance(resposta, dict) or resposta.get("status") is not True:
-                raise WhatsAppGatewayError("O WA-AKG não confirmou o logout.")
-        messages.success(request, "Limpeza em segundo plano. Acompanhe em Gerenciamento.")
+            dados = resposta.get("data") if isinstance(resposta, dict) else None
+            if (not isinstance(dados, dict) or resposta.get("status") is not True
+                    or dados.get("status") != "LOGGED_OUT" or dados.get("authRevoked") is not True
+                    or _status_vinculo(obter_sessao(sessao_id)) != "LOGGED_OUT"):
+                raise WhatsAppGatewayError("A revogação ainda não foi confirmada. Consulte o estado da conexão.")
+            messages.success(request, "Aparelho desvinculado. O histórico local foi preservado.")
+        else:
+            if status != "LOGGED_OUT":
+                raise WhatsAppGatewayError("Desvincule o aparelho antes de solicitar a limpeza local.")
+            with transaction.atomic():
+                marcar_limpeza_historico_pendente(sessao_id)
+                enfileirar(sessao_id)
+            messages.success(request, "Limpeza local enfileirada. Acompanhe em Gerenciamento.")
     except (WhatsAppGatewayError, ValueError) as exc:
-        logger.warning(
-            "Desconexão WhatsApp incompleta na sessão %s: %s",
-            locals().get("sessao_id", "indisponível"), exc,
-        )
-        messages.error(
-            request,
-            "A exclusão do histórico não foi concluída. NÃO conecte outro número. "
-            f"Verifique a sessão anterior e tente finalizar a limpeza: {exc}"
-        )
+        logger.warning("Operação de conexão WhatsApp não confirmada: ação=%s HTTP=%s", acao, getattr(exc, "status_code", None))
+        messages.error(request, str(exc))
     except DatabaseError:
         logger.exception(
             "Falha de banco durante a desconexão do WhatsApp. "
@@ -806,10 +783,8 @@ def whatsapp_desconectar(request):
         )
         messages.error(
             request,
-            "Erro no banco de dados ao desconectar o WhatsApp. Não conecte outro "
-            "número. Verifique as migrações com 'python manage.py showmigrations "
-            "usuarioSec' e execute 'python manage.py migrate' se necessário. "
-            "O logout pode já ter ocorrido; consulte os logs antes de repetir a ação."
+            "Erro de banco ao verificar a sessão. Confira as migrações e o estado "
+            "da conexão no painel antes de repetir a operação."
         )
     except Exception:
         logger.exception(
@@ -3426,6 +3401,13 @@ def whatsapp_gerenciamento(request):
         "grupos": [],
         "config_sistema": {},
     }
+    dados["pode_limpar_wa"] = False
+    if dados["pode_desconectar"] and settings.WA_AKG_LIMPEZA_PESSOAL_SESSAO == dados["wa_sessao_id"]:
+        try:
+            verificar_limpeza_pessoal(dados["wa_sessao_id"])
+            dados["pode_limpar_wa"] = True
+        except ValueError:
+            pass
     if gateway_configurado() and not dados["limpeza_pendente"]:
         try:
             sessao = obter_sessao()
@@ -3486,6 +3468,8 @@ def whatsapp_gerenciamento(request):
                     ).aggregate(total=Sum("nao_lidas"))["total"] or 0
                 )
                 armazenamento["grupos"] = dados.get("contagens_wa", {}).get("groups")
+                if type(armazenamento.get("messages")) is int and type(armazenamento.get("olderMessages")) is int:
+                    armazenamento["recentes"] = max(0, armazenamento["messages"] - armazenamento["olderMessages"])
                 try:
                     contatos = listar_contatos().get("data")
                     if isinstance(contatos, list):
