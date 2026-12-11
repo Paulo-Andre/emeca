@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from historico.models import Aluno, ConfiguracaoAno, RegistroAcademico, Nota
 
@@ -9,15 +9,33 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("arquivo", nargs="?", default="data/migracao_inicial_historico_egidio.json")
+        parser.add_argument(
+            "--substituir-existentes", action="store_true",
+            help="Autoriza que o pacote substitua o acervo escolar já existente.",
+        )
 
     @transaction.atomic
     def handle(self, *args, **opts):
         path = Path(opts["arquivo"])
-        if not path.exists():
-            raise SystemExit(f"Pacote de migração não encontrado: {path}")
+        try:
+            with path.open("r", encoding="utf-8") as arquivo:
+                data = json.load(arquivo)
+        except (OSError, ValueError) as erro:
+            raise CommandError("Não foi possível ler o pacote de migração.") from erro
 
-        with path.open("r", encoding="utf-8") as f:
-            data = json.load(f)
+        secoes = ("alunos", "parametros_ano", "registros_academicos")
+        if not isinstance(data, dict) or any(
+            not isinstance(data.get(secao), list)
+            or any(not isinstance(item, dict) for item in data[secao])
+            for secao in secoes
+        ) or not data["alunos"]:
+            raise CommandError("Pacote incompleto. Informe as três seções e ao menos um aluno.")
+
+        modelos_existentes = (Aluno, RegistroAcademico, Nota, ConfiguracaoAno)
+        if not opts["substituir_existentes"] and any(modelo.objects.exists() for modelo in modelos_existentes):
+            raise CommandError(
+                "Há registros escolares existentes. Confirme a substituição com --substituir-existentes."
+            )
 
         Nota.objects.all().delete()
         RegistroAcademico.objects.all().delete()
