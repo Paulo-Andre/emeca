@@ -1,8 +1,14 @@
 import json
 import logging
+from sqlite3 import SQLITE_BUSY, SQLITE_LOCKED
+from uuid import UUID
+from django.core.exceptions import ValidationError
+from django.db import OperationalError, transaction
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django.http import JsonResponse, FileResponse, HttpResponseNotFound
 from django.views.decorators.csrf import ensure_csrf_cookie
-from .models import matricula  
+from .models import ProtocoloMatricula, matricula
+from .validacao import cpf_digitado
 
 logger = logging.getLogger(__name__)
 from django.conf import settings
@@ -26,6 +32,12 @@ def cadastrar(request):
                 status=413,
             )
 
+        chave_bruta = request.headers.get("Idempotency-Key")
+        try:
+            chave = UUID(chave_bruta) if chave_bruta else None
+        except ValueError:
+            return JsonResponse({"status": "erro", "mensagem": "Protocolo de envio inválido."}, status=400)
+
         try:
             dados = json.loads(request.body.decode("utf-8"))
             if not isinstance(dados, dict):
@@ -34,7 +46,13 @@ def cadastrar(request):
                     status=400,
                 )
 
-            nome_aluno = str(dados.get("nomeDoAluno", "")).strip()
+            if any(valor is not None and not isinstance(valor, str) for valor in dados.values()):
+                return JsonResponse(
+                    {"status": "erro", "mensagem": "Os campos da matrícula devem ser preenchidos como texto."},
+                    status=400,
+                )
+            dados = {campo: valor or "" for campo, valor in dados.items()}
+            nome_aluno = dados.get("nomeDoAluno", "").strip()
             if not nome_aluno:
                 return JsonResponse(
                     {"status": "erro", "mensagem": "Informe o nome do aluno."},
@@ -158,8 +176,30 @@ def cadastrar(request):
                 trasporteEscolar=dados.get('transporteEscolar', '').upper(),
                 trasporteEscolarMotivo=dados.get('transporteEscolarMotivo', '').strip().upper(),
             )
+            for nome in ("cpfDoAluno", "cpfPai", "cpfMae", "cpfResponsavel"):
+                cpf = (getattr(nova_matricula, nome) or "").strip()
+                if cpf and not cpf_digitado(cpf):
+                    raise ValidationError({nome: ["CPF inválido."]})
             nova_matricula.full_clean()
-            nova_matricula.save()
+
+            with transaction.atomic():
+                if chave is not None:
+                    assinatura = salted_hmac(
+                        "cadastro.protocolo_matricula",
+                        json.dumps(dados, sort_keys=True, ensure_ascii=False),
+                        algorithm="sha256",
+                    ).hexdigest()
+                    protocolo, criado = ProtocoloMatricula.objects.get_or_create(
+                        chave=chave, defaults={"resumo": assinatura},
+                    )
+                    if not criado:
+                        if not constant_time_compare(assinatura, protocolo.resumo):
+                            return JsonResponse({
+                                "status": "erro",
+                                "mensagem": "Este protocolo já foi usado com dados diferentes.",
+                            }, status=409)
+                        return JsonResponse({"status": "sucesso"}, status=201)
+                nova_matricula.save()
 
             return JsonResponse({"status": "sucesso"}, status=201)
 
@@ -168,12 +208,23 @@ def cadastrar(request):
                 {"status": "erro", "mensagem": "JSON inválido."},
                 status=400,
             )
-        except Exception:
-            logger.exception("Falha ao processar matrícula pública.")
-            return JsonResponse(
-                {"status": "erro", "mensagem": "Não foi possível salvar a matrícula."},
-                status=400,
-            )
+        except ValidationError as erro:
+            campos = [
+                matricula._meta.get_field(nome).verbose_name
+                for nome in getattr(erro, "message_dict", {}) if nome != "__all__"
+            ]
+            mensagem = "Revise os campos destacados na ficha."
+            if campos:
+                mensagem = "Revise os campos: " + ", ".join(map(str, campos)) + "."
+            return JsonResponse({"status": "erro", "mensagem": mensagem}, status=400)
+        except OperationalError as erro:
+            codigo = getattr(erro.__cause__, "sqlite_errorcode", 0)
+            if (codigo & 255) not in (SQLITE_BUSY, SQLITE_LOCKED):
+                raise
+            logger.warning("Banco ocupado no envio da matrícula. Código SQLite %s.", codigo)
+            return JsonResponse({
+                "status": "erro", "mensagem": "Envio temporariamente indisponível. Tente novamente.",
+            }, status=503, headers={"Retry-After": "2"})
 
     return JsonResponse({"status": "erro"}, status=405)
 

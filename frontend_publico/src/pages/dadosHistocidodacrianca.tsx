@@ -1,4 +1,5 @@
 import "../components/css/formulario.css";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ProgressBar from "./progressBar";
 import { enviarMatricula } from "../components/services/api";
@@ -62,26 +63,31 @@ function Pergunta({
 
 export default function DadosHistoricoCrianca({ dado, setDados }: Props) {
   const navigate = useNavigate();
+  const envioAtivo = useRef(false);
+  const protocolo = useRef<{ dados: SetDados; chave: string } | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState("");
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-   
-    const form = e.currentTarget;
-    
+    if (envioAtivo.current) return;
 
-    if (!form.checkValidity()) {
-      form.reportValidity();
-      return;
-    } 
-    
-    
+    envioAtivo.current = true;
+    setEnviando(true);
+    setErro("");
     try {
-      console.log("enviado:", dado);
-      const resposta = await enviarMatricula(dado);
-      console.log("SALVO:", resposta);
+      if (protocolo.current?.dados !== dado) {
+        protocolo.current = { dados: dado, chave: crypto.randomUUID() };
+      }
+      await enviarMatricula(dado, protocolo.current.chave);
       navigate("/sucesso");
-    } catch (erro) {
-      console.log("ERRO:", erro);
+    } catch (falha) {
+      setErro(falha instanceof TypeError
+        ? "Não foi possível conectar. Confira a conexão e tente novamente."
+        : falha instanceof Error ? falha.message : "Não foi possível concluir o envio.");
+    } finally {
+      envioAtivo.current = false;
+      setEnviando(false);
     }
   };
 
@@ -107,7 +113,7 @@ export default function DadosHistoricoCrianca({ dado, setDados }: Props) {
 
         {/* FORM */}
         <div className="form-card">
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} aria-busy={enviando}>
 
             {/* A. SAÚDE */}
             <div className="section-title">A. Saúde</div>
@@ -177,17 +183,20 @@ export default function DadosHistoricoCrianca({ dado, setDados }: Props) {
             </div>
 
             {/* BOTÕES */}
+            {erro && <p className="form-submit-error" role="alert">{erro}</p>}
+            {enviando && <p role="status">Enviando matrícula…</p>}
             <div className="form-actions">
 
               <button
                 type="button"
                 className="btn-next btn-back"
+                disabled={enviando}
                 onClick={() => navigate(-1)}
               >
                 Voltar
               </button>
 
-              <button type="submit" className="btn-next">
+              <button type="submit" className="btn-next" disabled={enviando}>
                 Finalizar
               </button>
 

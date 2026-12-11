@@ -29,4 +29,10 @@ A paginação acrescenta uma consulta de contagem. O HTML da primeira resposta d
 
 As regressões novas cobrem CPF inválido e mascarado, paginação, edição com campos ausentes ou data inválida, rota legada de Declarações, login com múltiplos parâmetros, isolamento de mídia pública e quantidade de consultas da Central. O workflow Chromium inclui a navegação compartilhada, a preservação da impressão e a nova pesquisa móvel.
 
-As próximas etapas abrangem testes de cada operação interna de importação, exportação e edição, idempotência persistente da matrícula pública, auditoria completa das integrações e adequação visual da aplicação React pública. A exclusão automática de mensagens permanece desativada, a conta pessoal continua protegida e o SSH exclusivo segue adiado.
+As próximas etapas abrangem testes de cada operação interna de importação, exportação e edição, auditoria completa das integrações e revisão dos demais percursos de interface. A exclusão automática de mensagens permanece desativada, a conta pessoal continua protegida e o SSH exclusivo segue adiado.
+
+## Etapa 2 — matrícula e portal públicos
+
+A tela final registrava a ficha no console, mantinha o botão disponível durante o envio e deixava falhas sem aviso. A aplicação mostra o estado do envio, bloqueia cliques simultâneos e reaproveita um protocolo aleatório quando a mesma solicitação é reenviada. A API grava o protocolo e a ficha numa transação, rejeita a reutilização do protocolo com dados diferentes e valida CPFs informados. Nenhum campo pessoal é gravado na tabela de protocolos, que armazena apenas um identificador aleatório e um resumo autenticado. Clientes legados sem protocolo conservam o comportamento de matrícula anterior.
+
+O portal público e a matrícula React compartilham uma navegação azul com superfícies claras. O logotipo, as páginas e os serviços continuam os mesmos. A migração acrescenta uma tabela com chave única e preserva as tabelas escolares existentes.

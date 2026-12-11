@@ -329,6 +329,33 @@ class QANavegadorLayoutTests(StaticLiveServerTestCase):
         self.assertTrue(pagina.locator(".document-sheet").is_visible())
         self.assertAlmostEqual(pagina.locator(".document-sheet").bounding_box()["width"], 210 * 96 / 25.4, delta=2)
 
+    def test_matricula_publica_preserva_protocolo_e_exibe_falha_no_reenvio(self):
+        pagina = self.abrir(390, 844)
+        protocolos = []
+        logs = []
+        pagina.on("console", lambda mensagem: logs.append(mensagem.text))
+
+        def interceptar(route):
+            protocolos.append(route.request.headers.get("idempotency-key"))
+            falhou = len(protocolos) == 1
+            route.fulfill(
+                status=503 if falhou else 201,
+                json={"mensagem": "Tente novamente em instantes."} if falhou else {"status": "sucesso"},
+            )
+
+        pagina.route("**/matricula/", interceptar)
+        pagina.goto(self.live_server_url + "/matricula-online/#/HistoricoDaCrianca")
+        pagina.get_by_role("button", name="Finalizar", exact=True).wait_for()
+        pagina.evaluate("() => { const form = document.querySelector('.formulario-page form'); form.requestSubmit(); form.requestSubmit(); }")
+        pagina.get_by_role("alert").get_by_text("Tente novamente em instantes.").wait_for()
+        self.assertEqual(len(protocolos), 1)
+        pagina.get_by_role("button", name="Finalizar", exact=True).click()
+        pagina.wait_for_url("**/#/sucesso")
+        self.assertEqual(len(protocolos), 2)
+        self.assertTrue(protocolos[0])
+        self.assertEqual(protocolos[0], protocolos[1])
+        self.assertFalse(any("enviado:" in linha for linha in logs))
+
     def test_mobile_matriculas_busca_pagina_e_exibe_validacao(self):
         from cadastro.models import matricula
         matricula.objects.bulk_create(

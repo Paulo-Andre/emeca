@@ -521,3 +521,15 @@ form > .section-title:first-child {
 .formulario-header::before {display:none;}
 .form-card {border-color:var(--form-border);box-shadow:none;}
 .formulario-page :is(button,input,select,textarea,a):focus-visible {outline:3px solid #245b83;outline-offset:3px;}
+
+.form-submit-error {
+  padding: 12px 14px;
+  border: 1px solid #b42318;
+  border-radius: 8px;
+  color: #912018;
+  background: #fff1f0;
+}
+.form-actions button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
