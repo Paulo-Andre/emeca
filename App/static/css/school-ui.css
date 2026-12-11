@@ -1162,6 +1162,35 @@ body:not(.document-app) table thead th {
   .sidebar.emeca-menu-ready.is-collapsed :is(.sidebar-nav,.sidebar-logout-form) {display:none;}
 }
 
+.sidebar .declarations-nav > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.sidebar .declarations-nav > summary::-webkit-details-marker { display: none; }
+.sidebar .declarations-nav .declarations-arrow {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin-inline-start: auto;
+  padding: 0;
+}
+.sidebar .declarations-nav[open] .declarations-arrow { transform: rotate(180deg); }
+.sidebar .declarations-subnav {
+  display: grid;
+  gap: 3px;
+  margin: 4px 0 5px 15px;
+  border-inline-start: 1px solid #ffffff35;
+  padding-inline-start: 7px;
+}
+.sidebar .declarations-subnav .sidebar-subitem { gap: 7px; padding: 7px; }
+.sidebar .declarations-subnav svg { width: 16px; height: 16px; flex: none; }
+@media screen and (min-width: 1101px) {
+  .sidebar.emeca-menu-ready.is-collapsed .declarations-arrow,
+  .sidebar.emeca-menu-ready.is-collapsed .declarations-subnav .sidebar-subitem > span { display: none; }
+  .sidebar.emeca-menu-ready.is-collapsed .declarations-subnav { margin: 3px 0; padding: 0; border: 0; }
+  .sidebar.emeca-menu-ready.is-collapsed .declarations-subnav .sidebar-subitem { justify-content: center; }
+}
+
 @media print {
   body:has(> .sidebar) {padding-left:0 !important;}
   body > .sidebar {display:none !important;}

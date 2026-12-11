@@ -595,14 +595,14 @@
       </div>
 
       <div class="declaration-search-card">
-        <h3>Pesquisar aluno</h3>
-        <form class="declaration-search-form" action="{% url 'buscar_dados_declaracao' %}" method="POST">
+        <h3>{% if request.GET.emitir == "1" %}Selecione o aluno para emitir a declaração{% else %}Pesquisar aluno{% endif %}</h3>
+        <form class="declaration-search-form" action="{% url 'buscar_dados_declaracao' %}{% if request.GET.emitir == '1' %}?emitir=1{% endif %}" method="POST">
           {% csrf_token %}
           <select name="tipo" id="tipoBusca" onchange="alterarTipoBusca()">
             <option value="nome">Nome do aluno</option>
             <option value="cpf">CPF do aluno</option>
           </select>
-          <input name="busca" id="campoBusca" placeholder="Digite o nome do aluno" />
+          <input name="busca" id="campoBusca" placeholder="Digite o nome do aluno"{% if request.GET.emitir == "1" %} autofocus{% endif %}>
           
           <div class="form-actions">
             <button class="btn-primary" type="submit"><i data-lucide="search"></i> Pesquisar</button>
@@ -1074,6 +1074,7 @@ function abrirModalAluno() {
 function fecharModalAluno() {
     document.getElementById("modalAluno").style.display = "none";
 }
+{% if request.GET.novo == "1" %}abrirModalAluno();{% endif %}
 function confirmarExclusao() {
 
     return confirm("⚠️ Tem certeza que deseja apagar esta criança do banco de dados?\n\nEssa ação não pode ser desfeita.");

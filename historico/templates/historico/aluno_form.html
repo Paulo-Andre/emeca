@@ -22,7 +22,8 @@
   </div>
   <div class="student-editor-heading__actions">
     {% if aluno %}
-      <a class="btn" href="{% url 'historico:aluno' aluno.codigo %}">Voltar ao aluno</a>
+      {% if voltar_integridade %}<a class="btn" href="{{ voltar_integridade }}">Voltar à auditoria</a>
+      {% else %}<a class="btn" href="{% url 'historico:aluno' aluno.codigo %}">Voltar ao aluno</a>{% endif %}
       <a class="btn" href="{% url 'historico:historico' aluno.codigo %}">Abrir histórico</a>
     {% else %}
       <a class="btn" href="{% url 'historico:inicio' %}">Cancelar</a>
@@ -303,7 +304,8 @@
 
   <div class="form-actions">
     {% if aluno %}
-      <a class="btn" href="{% url 'historico:aluno' aluno.codigo %}">Cancelar</a>
+      {% if voltar_integridade %}<a class="btn" href="{{ voltar_integridade }}">Cancelar</a>
+      {% else %}<a class="btn" href="{% url 'historico:aluno' aluno.codigo %}">Cancelar</a>{% endif %}
     {% else %}
       <a class="btn" href="{% url 'historico:inicio' %}">Cancelar</a>
     {% endif %}

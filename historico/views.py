@@ -3,12 +3,14 @@ import json
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import urlencode
 
 from django.conf import settings
-from django.db import transaction
+from django.contrib import messages
+from django.core.paginator import Paginator
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
-from django.forms import modelformset_factory
-from django.http import JsonResponse
+from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -18,7 +20,6 @@ from .academico import (
     matriz_para_ano,
     painel_geral,
     relatorio_completo_aluno,
-    relatorio_integridade,
 )
 from .auditoria import registrar_auditoria
 from .documentos import (
@@ -32,6 +33,7 @@ from .documentos import (
 from .forms import (
     AlunoCadastroForm,
     ConfiguracaoAnoForm,
+    CorrecaoRegistroForm,
     ImportacaoAlunosForm,
     ImportacaoNotasPdfForm,
     UF_CHOICES,
@@ -48,6 +50,7 @@ from .importacao_notas_pdf import (
     aplicar_notas_pdf,
     extrair_notas_pdf,
 )
+from .integridade import consultar_integridade, filtros_integridade, retorno_integridade
 from .models import (
     Aluno,
     ConfiguracaoAno,
@@ -525,52 +528,133 @@ def importar_lista_alunos(request):
 
 
 def integridade_dados(request):
+    form, filtros = filtros_integridade(request.GET)
+    pagina, cards = consultar_integridade(form.cleaned_data)
+    retorno = filtros.copy()
+    retorno["origem"] = "integridade"
+    retorno["pagina"] = pagina.number
     return render(
         request,
         "historico/integridade_dados.html",
-        {"relatorio": relatorio_integridade()},
+        {
+            "form": form, "filtros": filtros, "pagina": pagina,
+            "cards": cards[:4], "nomes_invalidos": cards[4]["total"],
+            "retorno": retorno.urlencode(),
+        },
     )
+
+
+def corrigir_registro_integridade(request, registro_id):
+    registros = RegistroAcademico.objects.select_related("aluno", "matriz_curricular")
+    voltar = retorno_integridade(request) or reverse("historico:integridade_dados")
+    if request.method == "POST":
+        try:
+            with transaction.atomic():
+                registro = get_object_or_404(registros.select_for_update(of=("self",)), pk=registro_id)
+                form = CorrecaoRegistroForm(request.POST, instance=registro)
+                if form.is_valid():
+                    aluno = form.cleaned_data.get("codigo_aluno")
+                    if aluno:
+                        registro.aluno = aluno
+                    registro.save(update_fields=["aluno", "matriz_curricular"])
+                    registrar_auditoria(
+                        request, "REQUEST_SENSIVEL", entidade="RegistroAcademico", objeto_id=registro.pk,
+                        detalhes={"campos_alterados": sorted(form.changed_data)},
+                    )
+                    messages.success(request, "Registro acadêmico revisado.")
+                    return redirect(voltar)
+        except IntegrityError:
+            form.add_error(None, "O vínculo não pôde ser salvo. Confira os registros do aluno e tente novamente.")
+    else:
+        registro = get_object_or_404(registros, pk=registro_id)
+        form = CorrecaoRegistroForm(instance=registro)
+    return render(request, "historico/corrigir_registro_integridade.html", {
+        "registro": registro, "form": form, "voltar": voltar,
+    })
 
 
 def dados_extras_anuais(request):
-    FormSet = modelformset_factory(
-        ConfiguracaoAno,
-        form=ConfiguracaoAnoForm,
-        extra=1,
-        can_delete=False,
-    )
-
-    queryset = ConfiguracaoAno.objects.all().order_by("-ano")
-
+    url = reverse("historico:dados_extras_anuais")
+    consulta = ConfiguracaoAno.objects.select_related("matriz_curricular").order_by("-ano")
+    busca = request.GET.get("q", "").strip()[:4]
+    matriz = request.GET.get("matriz", "")
+    filtros = {}
+    if busca.isdecimal():
+        filtros["q"] = busca
+        consulta = consulta.filter(ano__startswith=busca)
+    if matriz in {"com", "sem"}:
+        filtros["matriz"] = matriz
+        consulta = consulta.filter(matriz_curricular__isnull=(matriz == "sem"))
+    pagina = Paginator(consulta, 15).get_page(request.GET.get("pagina"))
+    abrir_novo = request.GET.get("novo") == "1"
+    form_novo = ConfiguracaoAnoForm(auto_id="novo_%s")
+    form_edicao = None
+    if abrir_novo:
+        copiar = request.GET.get("copiar", "")
+        if copiar.isdecimal() and len(copiar) <= 10:
+            origem = get_object_or_404(ConfiguracaoAno, pk=copiar)
+            dados_copia = {
+                campo: getattr(origem, campo) for campo in ConfiguracaoAnoForm.Meta.fields
+                if campo not in {"ano", "data_conclusao"}
+            }
+            form_novo = ConfiguracaoAnoForm(initial=dados_copia, auto_id="novo_%s")
     if request.method == "POST":
-        formset = FormSet(request.POST, queryset=queryset, prefix="anos")
-        if formset.is_valid():
-            objetos = formset.save()
-            registrar_auditoria(
-                request,
-                "REQUEST_SENSIVEL",
-                entidade="ConfiguracaoAno",
-                objeto_id="lote",
-                objeto_repr="Configurações anuais",
-                detalhes={
-                    "quantidade_alterada": len(objetos),
-                    "anos": sorted(
-                        [obj.ano for obj in objetos if getattr(obj, "ano", None)]
-                    ),
-                },
-            )
-            return redirect(
-                f'{reverse("historico:dados_extras_anuais")}?salvo=1'
-            )
-    else:
-        formset = FormSet(queryset=queryset, prefix="anos")
+        acao = request.POST.get("acao")
+        if acao not in {"novo", "editar"}:
+            return HttpResponseBadRequest("Selecione um ano letivo para salvar.")
+        config = None
+        if acao == "editar":
+            pk = request.POST.get("config_id", "")
+            if not pk.isdecimal() or len(pk) > 10:
+                return HttpResponseBadRequest("Ano letivo inválido.")
+            config = get_object_or_404(ConfiguracaoAno, pk=pk)
+        form = ConfiguracaoAnoForm(
+            request.POST, instance=config,
+            auto_id=f"ano_{config.pk}_%s" if config else "novo_%s",
+        )
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    obj = form.save()
+                    registrar_auditoria(
+                        request, "REQUEST_SENSIVEL", entidade="ConfiguracaoAno",
+                        objeto_id=obj.ano, objeto_repr=str(obj),
+                        detalhes={"campos_alterados": sorted(form.changed_data)},
+                    )
+            except IntegrityError:
+                if config or not ConfiguracaoAno.objects.filter(ano=form.cleaned_data["ano"]).exists():
+                    raise
+                form.add_error("ano", "Uma configuração já existe para esse ano letivo.")
+            else:
+                messages.success(request, f"Parâmetros de {obj.ano} salvos.")
+                if config:
+                    return redirect(f"{url}?{urlencode({**filtros, 'pagina': pagina.number})}#ano-{obj.pk}")
+                return redirect(f"{url}?q={obj.ano}#ano-{obj.pk}")
+        if config:
+            form_edicao = form
+        else:
+            form_novo = form
+            abrir_novo = True
 
+    matriz_field = form_novo.fields["matriz_curricular"]
+    opcoes_matrizes = list(matriz_field.choices)
+    matriz_field.choices = opcoes_matrizes
+    linhas = []
+    for item in pagina:
+        form = (form_edicao if form_edicao is not None and item.pk == form_edicao.instance.pk
+                else ConfiguracaoAnoForm(instance=item, auto_id=f"ano_{item.pk}_%s"))
+        form.fields["matriz_curricular"].choices = opcoes_matrizes
+        linhas.append({"config": item, "form": form, "aberto": form is form_edicao})
+    if form_edicao is not None and all(linha["form"] is not form_edicao for linha in linhas):
+        linhas.insert(0, {"config": form_edicao.instance, "form": form_edicao, "aberto": True})
     return render(
         request,
         "historico/dados_extras_anuais.html",
         {
-            "formset": formset,
-            "salvo": request.GET.get("salvo") == "1",
+            "linhas": linhas, "pagina": pagina, "busca": busca, "matriz": matriz,
+            "filtros_query": urlencode(filtros), "form_novo": form_novo,
+            "abrir_novo": abrir_novo,
+            "anos_copia": ConfiguracaoAno.objects.order_by("-ano").values_list("pk", "ano"),
         },
     )
 
@@ -859,6 +943,7 @@ def gerenciar_aluno(request, codigo=None):
     aluno = None
     if codigo is not None:
         aluno = get_object_or_404(Aluno, codigo=codigo)
+    voltar_integridade = retorno_integridade(request)
 
     if request.method == "POST":
         form = AlunoCadastroForm(request.POST, instance=aluno)
@@ -972,6 +1057,9 @@ def gerenciar_aluno(request, codigo=None):
                 detalhes={"series_editadas": sorted(anos_validos)},
             )
 
+            if voltar_integridade:
+                messages.success(request, "Cadastro do aluno salvo.")
+                return redirect(voltar_integridade)
             parametro = "criado=1" if aluno is None else "salvo=1"
             return redirect(
                 f'{reverse("historico:aluno_editar", args=[aluno_salvo.codigo])}?{parametro}'
@@ -1004,6 +1092,7 @@ def gerenciar_aluno(request, codigo=None):
             "form": form,
             "anos": anos,
             "erros_anos": erros_anos,
+            "voltar_integridade": voltar_integridade,
             "salvo": request.GET.get("salvo") == "1",
             "criado": request.GET.get("criado") == "1",
         },

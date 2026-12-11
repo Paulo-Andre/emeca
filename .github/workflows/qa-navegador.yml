@@ -14,6 +14,7 @@ on:
       - "cadastro/**"
       - "historico/templates/**"
       - "historico/static/**"
+      - "historico/test_navegacao_integridade_browser.py"
       - "site_publico/templates/**"
       - "site_publico/static/**"
   pull_request:
@@ -29,6 +30,7 @@ on:
       - "cadastro/**"
       - "historico/templates/**"
       - "historico/static/**"
+      - "historico/test_navegacao_integridade_browser.py"
       - "site_publico/templates/**"
       - "site_publico/static/**"
   workflow_dispatch:
@@ -72,7 +74,7 @@ jobs:
       - name: Testar navegação real em desktop e celular
         run: |
           python manage.py check
-          python manage.py test usuarioSec.test_qa_browser --noinput -v 2
+          python manage.py test usuarioSec.test_qa_browser historico.test_navegacao_integridade_browser --noinput -v 2
       - name: Guardar capturas com dados fictícios
         if: always()
         uses: actions/upload-artifact@v4

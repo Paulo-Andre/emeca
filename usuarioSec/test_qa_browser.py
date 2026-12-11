@@ -435,6 +435,7 @@ class QANavegadorLayoutTests(StaticLiveServerTestCase):
         pagina.get_by_text("Página 1 de 2", exact=True).wait_for()
         pagina.get_by_role("button", name="Próxima", exact=True).click()
         pagina.get_by_text("Turma fictícia 30", exact=True).wait_for()
+        pagina.locator(".sidebar.emeca-menu-ready").wait_for()
         self.assertLessEqual(pagina.evaluate("document.documentElement.scrollWidth"), 390)
         pagina.get_by_label("Tipo de pesquisa").select_option("cpf")
         pagina.get_by_role("textbox", name="Termo de pesquisa").fill("11111111111")

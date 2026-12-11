@@ -100,6 +100,18 @@ class ConfiguracaoAnoAdmin(admin.ModelAdmin):
     ordering = ("ano",)
     autocomplete_fields = ("matriz_curricular",)
 
+    def get_readonly_fields(self, request, obj=None):
+        return ("ano",) if obj else ()
+
+    def get_deleted_objects(self, objs, request):
+        objetos, contagem, permissoes, protegidos = super().get_deleted_objects(objs, request)
+        anos_vinculados = (
+            RegistroAcademico.objects.filter(ano__in=[obj.ano for obj in objs])
+            .order_by("ano").values_list("ano", flat=True).distinct()
+        )
+        protegidos.extend(f"Ano letivo {ano} com registros escolares" for ano in anos_vinculados)
+        return objetos, contagem, permissoes, protegidos
+
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
         registrar_auditoria(
