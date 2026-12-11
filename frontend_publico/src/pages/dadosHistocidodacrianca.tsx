@@ -31,9 +31,10 @@ function Pergunta({
 }: PerguntaProps){
   return (
     <div className="field">
-      <label>{label}</label>
+      <label htmlFor={name}>{label}</label>
 
       <select
+        id={name}
         name={name}
         value={dado[name] || ""}
         onChange={(e) => salvaDados(e, setDados)}
@@ -144,8 +145,9 @@ export default function DadosHistoricoCrianca({ dado, setDados }: Props) {
             <div className="form-grid">
 
               <div className="field">
-                <label>Tipo de parto *</label>
+                <label htmlFor="tipoDeParto">Tipo de parto *</label>
                 <select
+                  id="tipoDeParto"
                   name="tipoDeParto"
                   required
                   onChange={(e) => salvaDados(e, setDados)}

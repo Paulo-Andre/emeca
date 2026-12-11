@@ -346,6 +346,7 @@ class QANavegadorLayoutTests(StaticLiveServerTestCase):
         pagina.route("**/matricula/", interceptar)
         pagina.goto(self.live_server_url + "/matricula-online/#/HistoricoDaCrianca")
         pagina.get_by_role("button", name="Finalizar", exact=True).wait_for()
+        pagina.get_by_label("Tipo de parto *", exact=True).select_option("NATURAL")
         pagina.evaluate("() => { const form = document.querySelector('.formulario-page form'); form.requestSubmit(); form.requestSubmit(); }")
         pagina.get_by_role("alert").get_by_text("Tente novamente em instantes.").wait_for()
         self.assertEqual(len(protocolos), 1)
