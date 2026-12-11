@@ -1457,3 +1457,48 @@ textarea.wa-new-chat-input{resize:vertical;min-height:94px}
  .whatsapp-main :is(.mode-grid,.content-mode-grid,.bulletin-period-grid) {grid-template-columns:1fr;}
  .whatsapp-main .connection-actions {flex-direction:column;}
 }
+
+.wa-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 188px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.wa-management > :is(.wa-manager-card, .wa-manager-grid) {
+  margin-block-end: 16px;
+}
+.wa-management .wa-manager-card-head { gap: 0; }
+.wa-management .wa-manager-card-head:has(> svg) { gap: 10px; }
+.wa-management .wa-auto-sync-info > p {
+  margin: 0 0 12px;
+  color: var(--school-muted);
+  line-height: 1.5;
+}
+.wa-metric {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--school-border);
+  border-radius: 8px;
+  background: var(--school-surface-soft);
+}
+.wa-metric dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  color: var(--school-muted);
+  font-size: .82rem;
+  line-height: 1.25;
+}
+.wa-metric svg { width: 20px; height: 20px; flex: none; color: var(--school-primary); }
+.wa-metric dd {
+  margin: 5px 0 0;
+  color: var(--school-text);
+  font-size: clamp(1.03rem, 2vw, 1.38rem);
+  font-weight: 720;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.wa-danger-area { border-inline-start: 3px solid var(--school-danger); }
+.wa-session-action-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.wa-session-action-row form { margin: 0; }

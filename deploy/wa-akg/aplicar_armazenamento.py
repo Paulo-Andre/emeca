@@ -22,10 +22,11 @@ def changes(source, overrides, edits=None):
     value = edits.get(store) or store.read_text()
     value = substitute(value, 'import { onMessageReceived,',
         'import { storeDeferredMedia } from "@/lib/emeca-storage";\nimport { onMessageReceived,', 'importar armazenamento')
-    value = substitute(value,
-        'fileUrl = await downloadAndSaveMedia(msg, sessionId);',
-        'fileUrl = triggerWebhook ? await downloadAndSaveMedia(msg, sessionId)\n'
-        '            : await storeDeferredMedia(msg, sessionId);', 'armazenar mídia durante sincronização')
+    if "fileUrl = await storeDeferredMedia(msg, sessionId);" not in value:
+        value = substitute(value,
+            'fileUrl = await downloadAndSaveMedia(msg, sessionId);',
+            'fileUrl = triggerWebhook ? await downloadAndSaveMedia(msg, sessionId)\n'
+            '            : await storeDeferredMedia(msg, sessionId);', 'armazenar mídia durante sincronização')
     value = substitute(value, 'select: { id: true, status: true }\n    });\n\n    if (existingMessage) {',
         'select: { id: true, status: true, mediaUrl: true }\n    });\n\n    if (existingMessage) {\n'
         '        // Atualizar o descritor se o telefone reenviar o histórico.\n'
@@ -92,7 +93,8 @@ def changes(source, overrides, edits=None):
             if anterior not in homologados.get(relative, set()):
                 raise RuntimeError(f'Arquivo personalizado: {relative}')
         edits[target] = updated
-    return edits
+    from aplicar_sincronizacao import changes as history_changes
+    return history_changes(source, overrides, edits)
 
 
 if __name__ == '__main__':

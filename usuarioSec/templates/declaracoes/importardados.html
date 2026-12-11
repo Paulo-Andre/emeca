@@ -33,8 +33,7 @@
       line-height: 1.55;
     }
     .importar-upload-area {
-      min-height: 210px;
-      padding: 30px;
+      padding: 20px;
       display: grid;
       place-items: center;
       text-align: center;
@@ -49,6 +48,37 @@
       border-color: var(--school-primary);
       background: #eef7f9;
     }
+    .importar-modos {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+      gap: 10px;
+      margin: 12px 0 16px;
+    }
+    .importar-modo {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: start;
+      gap: 9px;
+      padding: 11px;
+      border: 1px solid var(--school-border);
+      border-radius: 8px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .importar-modo:has(:checked) {
+      border-color: #82a4c5;
+      background: #edf4fb;
+    }
+    #formImportacao .importar-modo input[type="radio"] {
+      width: 17px;
+      height: 17px;
+      min-height: 0;
+      margin: 2px 0 0;
+      padding: 0;
+      accent-color: var(--school-primary);
+    }
+    .importar-modo small { display: inline-block; margin-top: 3px; }
+    .importar-file-name { overflow-wrap: anywhere; }
     .importar-upload-area input[type="file"] {
       display: block;
       width: min(100%, 470px);
@@ -71,9 +101,9 @@
       cursor: pointer;
     }
     .importar-upload-icon {
-      width: 52px;
-      height: 52px;
-      margin: 0 auto 12px;
+      width: 40px;
+      height: 40px;
+      margin: 0 auto 9px;
       display: grid;
       place-items: center;
       border-radius: 14px;
@@ -137,7 +167,7 @@
   <main class="main">
     <div class="importar-shell">
       <header class="header">
-        <div class="header-icon"><i data-lucide="file-up"></i></div>
+        <div class="header-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4M12 17v-6m-3 3 3-3 3 3"/></svg></div>
         <div>
           <h2>Importar dados</h2>
           <p>Atualize os dados usados na emissão de declarações.</p>
@@ -179,24 +209,24 @@
           <form method="post" enctype="multipart/form-data" id="formImportacao" action="{% url 'importar_cpfs' %}" data-rota-cpfs="{% url 'importar_cpfs' %}" data-rota-novos="{% url 'importar_alunos' %}">
             {% csrf_token %}
             <h3>O que deseja fazer?</h3>
-            <div style="display:grid;gap:10px;margin:14px 0 22px">
-              <label style="display:flex;gap:10px;align-items:flex-start;padding:13px;border:1px solid #bdd0d8;border-radius:11px;background:#f2f9fb;cursor:pointer">
-                <input type="radio" name="modo_importacao" value="atualizar" checked style="margin-top:4px">
+            <div class="importar-modos">
+              <label class="importar-modo">
+                <input type="radio" name="modo_importacao" value="atualizar" checked>
                 <span><strong>Atualizar CPFs existentes</strong><br><small>Preenche apenas CPFs ausentes, comparando nome e nascimento. Não cria registros nem altera boletins, notas ou faltas.</small></span>
               </label>
-              <label style="display:flex;gap:10px;align-items:flex-start;padding:13px;border:1px solid #dce3e7;border-radius:11px;cursor:pointer">
-                <input type="radio" name="modo_importacao" value="novos" style="margin-top:4px">
+              <label class="importar-modo">
+                <input type="radio" name="modo_importacao" value="novos">
                 <span><strong>Importar novas declarações</strong><br><small>Cria registros a partir do Excel. Use apenas para alunos ainda não cadastrados; esta importação não verifica duplicidades existentes. Telefones repetidos do mesmo responsável no registro importado são ignorados.</small></span>
               </label>
             </div>
             <div class="importar-upload-area" id="uploadArea">
               <div>
-                <div class="importar-upload-icon"><i data-lucide="file-spreadsheet"></i></div>
-                <div class="importar-upload-text">Selecione a planilha Excel abaixo ou arraste o arquivo aqui</div>
+                <div class="importar-upload-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 12h8m-8 4h8m-4-4v4"/></svg></div>
+                <div class="importar-upload-text">Selecione uma planilha ou arraste o arquivo aqui</div>
                 <span class="importar-hint" id="fileHint">Formatos: .xls ou .xlsx (até 10 MB)</span>
-                <div class="importar-file-name" id="fileName"></div>
+                <div class="importar-file-name" id="fileName" role="status">Nenhum arquivo selecionado</div>
               </div>
-              <input type="file" name="arquivo" id="arquivo" accept=".xls,.xlsx" required aria-label="Selecionar planilha de Declarações">
+              <input type="file" name="arquivo" id="arquivo" accept=".xls,.xlsx" required aria-label="Selecionar planilha de Declarações" aria-describedby="fileHint fileName">
             </div>
             <input type="hidden" name="acao" id="acaoImportacao" value="previsualizar">
             <div class="importar-actions">

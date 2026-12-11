@@ -42,7 +42,7 @@ def marcar_limpeza_historico_pendente(sessao_id):
         registro.save(update_fields=["limpeza_pendente", "atualizado_em"])
 
 
-def criar_sessao_isolada():
+def criar_sessao_isolada(*, sessao_esperada=None):
     """Troca atomicamente o apontador, preservando todos os dados anteriores.
 
     O ID novo é criptograficamente aleatório e nunca reutiliza uma sessão já
@@ -54,6 +54,8 @@ def criar_sessao_isolada():
             defaults={"sessao_id": settings.WA_AKG_SESSION_ID},
         )
         anterior = registro.sessao_id
+        if sessao_esperada is not None and (anterior != sessao_esperada or registro.limpeza_pendente):
+            raise ValueError("A sessão mudou ou há uma limpeza pendente. Reabra a página.")
         nova = "emeca-" + secrets.token_hex(16)
         while nova == anterior or SessaoWhatsAppAtiva.objects.filter(
             sessao_id=nova

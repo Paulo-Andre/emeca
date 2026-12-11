@@ -1499,9 +1499,10 @@ class WhatsAppDesconexaoTests(TestCase):
 
     @patch("usuarioSec.whatsapp_views.enfileirar",
            return_value={"status": True, "data": {"messages": 12, "mediaErrors": 0}})
-    @patch("usuarioSec.whatsapp_views.desvincular_sessao", return_value={"status": True})
+    @patch("usuarioSec.whatsapp_views.desvincular_sessao",
+           return_value={"status": True, "data": {"status": "LOGGED_OUT", "authRevoked": True}})
     @patch("usuarioSec.whatsapp_views.obter_sessao",
-           return_value={"data": {"status": "CONNECTED"}})
+           side_effect=[{"data": {"status": "CONNECTED"}}, {"data": {"status": "LOGGED_OUT"}}])
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
     def test_desvinculacao_confirmada(self, _config, _sessao, desvincular, limpar):
         from .sessao_whatsapp import sessao_atual_id
@@ -1515,7 +1516,7 @@ class WhatsAppDesconexaoTests(TestCase):
             result, reverse("whatsapp_mensagens"), fetch_redirect_response=False
         )
         desvincular.assert_called_once_with(sessao_anterior)
-        limpar.assert_called_once_with(sessao_anterior)
+        limpar.assert_not_called()
         self.assertEqual(sessao_atual_id(), sessao_anterior)
 
     @patch("usuarioSec.whatsapp_views.desvincular_sessao")

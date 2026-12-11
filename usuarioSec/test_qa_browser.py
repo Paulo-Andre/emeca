@@ -12,6 +12,7 @@ from unittest.mock import patch
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.urls import reverse
 
 try:
     from playwright.sync_api import sync_playwright
@@ -101,6 +102,71 @@ class QANavegadorWhatsAppTests(StaticLiveServerTestCase):
         diretorio = Path("qa_screens")
         diretorio.mkdir(exist_ok=True)
         pagina.screenshot(path=str(diretorio / nome), full_page=False)
+
+    def test_modal_importacao_e_armazenamento_em_cinco_resolucoes(self):
+        email = "endereco-longo-de-exemplo-para-conferencia@escola.example.invalid"
+        get_user_model().objects.create_user("conta-visual", email=email)
+        armazenamento = {
+            "messages": 53489, "olderMessages": 53457,
+            "media": {"files": 1, "bytes": 59211}, "descriptors": {"files": 2, "bytes": 1024},
+            "cache": {"files": 0, "bytes": 0},
+        }
+        with (
+            patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True),
+            patch("usuarioSec.whatsapp_views.obter_sessao", return_value={"data": {"status": "CONNECTED"}}),
+            patch("usuarioSec.whatsapp_views.armazenamento_whatsapp", return_value={"status": True, "data": armazenamento}),
+            patch("usuarioSec.whatsapp_views.listar_contatos", return_value={"data": []}),
+            sync_playwright() as playwright,
+        ):
+            navegador = playwright.chromium.launch(args=["--no-sandbox"])
+            for largura, altura in ((1920, 1080), (1366, 768), (1024, 768), (768, 1024), (390, 844)):
+                with self.subTest(largura=largura, altura=altura):
+                    sufixo = f"{largura}x{altura}"
+                    contexto = navegador.new_context(viewport={"width": largura, "height": altura})
+                    contexto.add_cookies([{
+                        "name": settings.SESSION_COOKIE_NAME,
+                        "value": self.client.cookies[settings.SESSION_COOKIE_NAME].value,
+                        "url": self.live_server_url,
+                    }])
+                    contexto.route("https://**/*", lambda route: route.abort())
+                    pagina = contexto.new_page()
+                    try:
+                        pagina.goto(self.live_server_url + reverse("gerenciar_acessos"))
+                        marca = pagina.locator(".sidebar .logo__copy strong")
+                        self.assertEqual(marca.evaluate("(e) => getComputedStyle(e).color"), "rgb(233, 241, 250)")
+                        linha = pagina.locator("tbody tr").filter(has_text=email)
+                        linha.locator("summary").click()
+                        linha.get_by_role("button", name="Editar conta e acessos").click()
+                        modal = pagina.get_by_role("dialog", name="Editar conta e acessos")
+                        caixa = modal.bounding_box()
+                        self.assertAlmostEqual(caixa["x"] + caixa["width"] / 2, largura / 2, delta=3)
+                        self.assertAlmostEqual(caixa["y"] + caixa["height"] / 2, altura / 2, delta=3)
+                        self.assertLessEqual(modal.get_by_role("checkbox").first.bounding_box()["width"], 22)
+                        self.assertFalse(modal.locator("#senha-admin").is_visible())
+                        self.assertEqual(modal.locator("#conta-email-completo").is_visible(), largura == 390)
+                        self.assertTrue(modal.get_by_role("button", name="Salvar").is_visible())
+                        self.salvar_tela(pagina, f"prioridade-usuarios-{sufixo}.png")
+                        pagina.keyboard.press("Escape")
+
+                        pagina.goto(self.live_server_url + reverse("importar_alunos"))
+                        radio = pagina.locator('[name="modo_importacao"]').nth(1)
+                        radio.check()
+                        self.assertLessEqual(radio.bounding_box()["width"], 22)
+                        pagina.locator("#arquivo").set_input_files({
+                            "name": "declaracoes-fixture.xlsx", "mimeType": "application/octet-stream", "buffer": b"qa",
+                        })
+                        pagina.get_by_text("Arquivo selecionado: declaracoes-fixture.xlsx").wait_for()
+                        self.salvar_tela(pagina, f"prioridade-importacao-{sufixo}.png")
+
+                        pagina.goto(self.live_server_url + reverse("whatsapp_gerenciamento"))
+                        card = pagina.locator(".wa-metric").filter(has_text="Mensagens das últimas 24 horas")
+                        self.assertEqual(card.locator("dd").inner_text(), "32")
+                        self.assertLessEqual(pagina.evaluate("document.documentElement.scrollWidth"), largura)
+                        card.scroll_into_view_if_needed()
+                        self.salvar_tela(pagina, f"prioridade-whatsapp-{sufixo}.png")
+                    finally:
+                        contexto.close()
+            navegador.close()
 
     def test_usuarios_mobile_preserva_email_e_modais_de_senha(self):
         email = "conta-sintetica-com-email-longo-para-teste@example.invalid"

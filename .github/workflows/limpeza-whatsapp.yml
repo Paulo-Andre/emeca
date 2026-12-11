@@ -40,6 +40,7 @@ jobs:
           cp "../deploy/wa-akg/overrides/$route/route.ts" "$route/"
           cp '../deploy/wa-akg/overrides/src/lib/emeca-storage.ts' src/lib/
           cp '../deploy/wa-akg/overrides/src/lib/emeca-media-renewal.ts' src/lib/
+          cp '../deploy/wa-akg/overrides/src/lib/emeca-history-policy.ts' src/lib/
           route='src/app/api/sessions/[sessionId]/storage'
           mkdir -p "$route"
           cp "../deploy/wa-akg/overrides/$route/route.ts" "$route/"
@@ -47,3 +48,4 @@ jobs:
       - run: node deploy/wa-akg/qa-limpeza/api.cjs wa-source --mysql
       - run: node deploy/wa-akg/qa-limpeza/storage.cjs wa-source
       - run: node --experimental-strip-types deploy/wa-akg/qa-limpeza/deferred-media.cjs wa-source/src/lib/emeca-storage.ts
+      - run: node --experimental-strip-types deploy/wa-akg/qa-limpeza/history-policy.cjs wa-source/src/lib/emeca-history-policy.ts

@@ -18,8 +18,34 @@
     perfil: ["Criar perfil reutilizável", ["perfil-personalizado", "acessos"]],
   };
 
+  const confirmacao = form.querySelector(".users-confirm");
+  const emailCompleto = document.getElementById("conta-email-completo");
+  const privilegiados = new Set(["administracao", "usuarios"]);
+  let modulosAtuais = [];
+  let validadeTimer;
+
+  function atualizarEmail() {
+    emailCompleto.textContent = fields.email.value;
+    emailCompleto.hidden = fields.email.value.length < 36;
+  }
+
+  function atualizarConfirmacao() {
+    clearTimeout(validadeTimer);
+    const acao = fields.acao.value;
+    const aumento = permissions.some(input =>
+      input.checked && privilegiados.has(input.value) && !modulosAtuais.includes(input.value)
+    );
+    const critica = ["novo", "senha", "estado", "excluir"].includes(acao) ||
+      (["editar", "perfil"].includes(acao) && aumento);
+    const falta = Number(dialog.dataset.reauthAte) * 1000 - Date.now();
+    const solicitar = critica && falta <= 0;
+    confirmacao.hidden = confirmacao.disabled = !solicitar;
+    if (critica && falta > 0) validadeTimer = setTimeout(atualizarConfirmacao, falta + 100);
+  }
+
   function markModules(modules) {
     permissions.forEach(input => { input.checked = modules.includes(input.value); });
+    atualizarConfirmacao();
   }
 
   function setEye(button, visible) {
@@ -39,7 +65,9 @@
     for (const name of ["username", "first_name", "last_name", "email", "perfil"]) {
       fields[name].value = item[name] ?? "";
     }
-    markModules(item.modulos ?? []);
+    atualizarEmail();
+    modulosAtuais = item.modulos ?? [];
+    markModules(modulosAtuais);
     const [label, sections] = actions[action];
     form.querySelectorAll("[data-fields]").forEach(section => {
       section.hidden = section.disabled = !sections.includes(section.dataset.fields);
@@ -48,8 +76,9 @@
     document.getElementById("conta-titulo").textContent =
       action === "estado" ? (active === "1" ? "Ativar conta" : "Desativar conta") : label;
     document.getElementById("conta-contexto").textContent = item.username ? "Conta: @" + item.username : "";
-    document.getElementById("salvar-conta").textContent = action === "excluir" ? "Excluir conta" : "Confirmar";
+    document.getElementById("salvar-conta").textContent = action === "excluir" ? "Excluir conta" : action === "estado" ? "Confirmar" : "Salvar";
     dialog.showModal();
+    form.querySelector(".users-scroll").scrollTop = 0;
   }
 
   for (const button of form.querySelectorAll("[data-eye]")) {
@@ -59,6 +88,7 @@
   }
   form.querySelectorAll("[data-close]").forEach(button => button.addEventListener("click", () => dialog.close()));
   dialog.addEventListener("close", () => {
+    clearTimeout(validadeTimer);
     form.reset();
     form.querySelectorAll("[data-eye]").forEach(button => setEye(button, false));
   });
@@ -76,7 +106,11 @@
     if (profiles[option.value]?.modulos.some(module => !available.includes(module))) option.disabled = true;
   });
   fields.perfil.addEventListener("change", () => markModules(profiles[fields.perfil.value]?.modulos ?? []));
-  permissions.forEach(input => input.addEventListener("change", () => { fields.perfil.value = ""; }));
+  permissions.forEach(input => input.addEventListener("change", () => {
+    fields.perfil.value = "";
+    atualizarConfirmacao();
+  }));
+  fields.email.addEventListener("input", atualizarEmail);
   form.querySelectorAll("[data-modulos]").forEach(button => button.addEventListener("click", () => {
     markModules(button.dataset.modulos === "1" ? available : []);
     fields.perfil.value = "";
