@@ -1,112 +1,84 @@
 {% extends 'historico/base.html' %}
+{% load static %}
 
 {% block title %}Integridade dos dados{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'historico/css/dados-extras.css' %}?v=20261211-historico-01">
+{% endblock %}
 
 {% block content %}
-<section class="toolbar">
+<section class="extras-heading">
   <div>
-    <span class="eyebrow">QUALIDADE E GOVERNANÇA</span>
     <h1>Integridade dos dados</h1>
-    <p style="color:var(--muted);margin:0">
-      Verificações automáticas para reduzir históricos incompletos, inconsistências e erros de associação.
-    </p>
+    <p>Localize inconsistências e revise cada cadastro ou registro individualmente.</p>
   </div>
-  <a class="btn" href="{% url 'historico:inicio' %}">Voltar ao dashboard</a>
+  <a class="btn" href="{% url 'historico:inicio' %}">Voltar ao Histórico</a>
 </section>
 
-<section class="dashboard-metrics">
-  <div class="metric-card {% if relatorio.totais.alunos_incompletos %}is-warning{% endif %}">
-    <span>Cadastros incompletos</span>
-    <strong>{{ relatorio.totais.alunos_incompletos }}</strong>
-  </div>
-  <div class="metric-card {% if relatorio.totais.registros_sem_notas %}is-warning{% endif %}">
-    <span>Anos sem notas</span>
-    <strong>{{ relatorio.totais.registros_sem_notas }}</strong>
-  </div>
-  <div class="metric-card {% if relatorio.totais.registros_sem_matriz %}is-warning{% endif %}">
-    <span>Sem matriz curricular</span>
-    <strong>{{ relatorio.totais.registros_sem_matriz }}</strong>
-  </div>
-  <div class="metric-card {% if relatorio.totais.nomes_duplicados %}is-warning{% endif %}">
-    <span>Nomes duplicados</span>
-    <strong>{{ relatorio.totais.nomes_duplicados }}</strong>
+{% for mensagem in messages %}<div class="extras-notice extras-notice--success" role="status">{{ mensagem }}</div>{% endfor %}
+
+<section class="dashboard-metrics integridade-metrics" aria-label="Filtrar pelos indicadores">
+  {% for card in cards %}
+    <a class="metric-card{% if filtros.tipo == card.tipo %} integridade-ativo{% endif %}" href="{% querystring filtros tipo=card.tipo pagina=None %}"{% if filtros.tipo == card.tipo %} aria-current="true"{% endif %}>
+      <span>{{ card.rotulo }}</span>
+      <strong>{{ card.total }}</strong>
+    </a>
+  {% endfor %}
+</section>
+
+<section class="card integridade-painel" aria-labelledby="integridade-filtros">
+  <h2 id="integridade-filtros">Filtrar inconsistências</h2>
+  <form method="get" class="extras-filtros integridade-filtros">
+    {% for campo in form.visible_fields %}
+      <div class="field">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+    {% endfor %}
+    <div class="extras-filtro-acoes">
+      <button type="submit" class="btn primary">Aplicar filtros</button>
+      <a class="btn" href="{% url 'historico:integridade_dados' %}">Limpar filtros</a>
+    </div>
+  </form>
+  <div class="integridade-atalhos">
+    <a href="{% querystring filtros tipo=None pagina=None %}"{% if not filtros.tipo %} aria-current="true"{% endif %}>Todas as inconsistências</a>
+    <a href="{% querystring filtros tipo='invalidos' pagina=None %}"{% if filtros.tipo == "invalidos" %} aria-current="true"{% endif %}>Nomes inválidos ({{ nomes_invalidos }})</a>
   </div>
 </section>
 
-<section class="card">
-  <h2>Alunos com dados essenciais incompletos</h2>
-  {% if relatorio.alunos_incompletos %}
-  <table>
-    <thead><tr><th>Código</th><th>Aluno</th><th>Nascimento</th><th>Naturalidade</th><th>Mãe</th><th></th></tr></thead>
-    <tbody>
-      {% for aluno in relatorio.alunos_incompletos %}
-      <tr>
-        <td>{{ aluno.codigo }}</td>
-        <td>{{ aluno.nome|default:"—" }}</td>
-        <td>{{ aluno.nascimento|default:"—" }}</td>
-        <td>{{ aluno.naturalidade|default:"—" }}</td>
-        <td>{{ aluno.mae|default:"—" }}</td>
-        <td><a class="btn" href="{% url 'historico:aluno_editar' aluno.codigo %}">Corrigir</a></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}<p>Nenhuma pendência encontrada.</p>{% endif %}
-</section>
-
-<section class="card">
-  <h2>Registros acadêmicos sem notas</h2>
-  {% if relatorio.registros_sem_notas %}
-  <table>
-    <thead><tr><th>Ano</th><th>Série</th><th>Aluno</th><th>Turma</th><th></th></tr></thead>
-    <tbody>
-      {% for registro in relatorio.registros_sem_notas %}
-      <tr>
-        <td>{{ registro.ano }}</td>
-        <td>{{ registro.serie|default:"—" }}</td>
-        <td>{{ registro.aluno.nome|default:registro.nome_original }}</td>
-        <td>{{ registro.turma|default:"—" }}</td>
-        <td>{% if registro.aluno %}<a class="btn" href="{% url 'historico:aluno_editar' registro.aluno.codigo %}">Revisar</a>{% endif %}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}<p>Nenhuma pendência encontrada.</p>{% endif %}
-</section>
-
-<section class="card">
-  <h2>Registros sem versão de matriz curricular</h2>
-  <p style="color:var(--muted)">
-    O histórico continua funcionando, mas vincular a versão da matriz congela pesos, componentes e carga horária usados naquele período.
-  </p>
-  {% if relatorio.registros_sem_matriz %}
-  <table>
-    <thead><tr><th>Ano</th><th>Série</th><th>Aluno</th><th>Turma</th></tr></thead>
-    <tbody>
-      {% for registro in relatorio.registros_sem_matriz %}
-      <tr>
-        <td>{{ registro.ano }}</td>
-        <td>{{ registro.serie|default:"—" }}</td>
-        <td>{{ registro.aluno.nome|default:registro.nome_original }}</td>
-        <td>{{ registro.turma|default:"—" }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}<p>Todos os registros exibidos estão vinculados a uma matriz.</p>{% endif %}
-</section>
-
-<section class="card">
-  <h2>Nomes duplicados</h2>
-  {% if relatorio.nomes_duplicados %}
-  <table>
-    <thead><tr><th>Nome</th><th>Quantidade</th></tr></thead>
-    <tbody>
-      {% for item in relatorio.nomes_duplicados %}
-      <tr><td>{{ item.nome }}</td><td>{{ item.qtd }}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}<p>Nenhum nome exatamente duplicado encontrado.</p>{% endif %}
+<section class="card integridade-painel" aria-labelledby="integridade-resultados">
+  <div class="extras-resultados">
+    <h2 id="integridade-resultados">Resultados</h2>
+    <strong>{{ pagina.paginator.count }} ocorrência{{ pagina.paginator.count|pluralize }}</strong>
+  </div>
+  {% if pagina.object_list %}
+    <p class="extras-nota">Nomes repetidos são exibidos por cadastro. Confira o código e o histórico de cada aluno.</p>
+    <table class="integridade-tabela">
+      <thead><tr><th scope="col">Aluno</th><th scope="col">Inconsistência</th><th scope="col">Ano letivo</th><th scope="col">Série</th><th scope="col">Ação</th></tr></thead>
+      <tbody>
+        {% for linha in pagina %}
+          <tr>
+            <td data-label="Aluno"><strong>{{ linha.audit_nome|default:"Nome não informado" }}</strong>{% if linha.audit_codigo %}<small>Código {{ linha.audit_codigo }}</small>{% elif linha.audit_ano %}<small>Sem vínculo com aluno</small>{% endif %}</td>
+            <td data-label="Inconsistência">{{ linha.rotulo }}</td>
+            <td data-label="Ano letivo">{{ linha.audit_ano|default_if_none:"—" }}</td>
+            <td data-label="Série">{% if linha.audit_serie %}{{ linha.audit_serie }}º ano{% else %}—{% endif %}</td>
+            <td data-label="Ação">
+              {% if linha.audit_ano and linha.audit_tipo == "sem_matriz" or linha.audit_ano and not linha.audit_codigo %}
+                <a class="btn" href="{% url 'historico:corrigir_registro_integridade' linha.audit_id %}?{{ retorno }}">Corrigir registro</a>
+              {% else %}
+                <a class="btn" href="{% url 'historico:aluno_editar' linha.audit_codigo %}?{{ retorno }}">Corrigir</a>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="extras-nota">Nenhuma inconsistência encontrada com os filtros selecionados.</p>
+  {% endif %}
+  {% if pagina.paginator.num_pages > 1 %}
+    <nav class="extras-paginacao" aria-label="Páginas de inconsistências">
+      {% if pagina.has_previous %}<a class="btn" href="{% querystring filtros pagina=pagina.previous_page_number %}">Anterior</a>{% endif %}
+      <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+      {% if pagina.has_next %}<a class="btn" href="{% querystring filtros pagina=pagina.next_page_number %}">Próxima</a>{% endif %}
+    </nav>
+  {% endif %}
 </section>
 {% endblock %}

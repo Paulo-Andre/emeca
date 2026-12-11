@@ -1,0 +1,30 @@
+{% extends 'historico/base.html' %}
+{% load static %}
+
+{% block title %}Revisar registro acadêmico{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'historico/css/dados-extras.css' %}?v=20261211-historico-01">
+{% endblock %}
+
+{% block content %}
+<section class="extras-heading">
+  <div>
+    <h1>Revisar registro acadêmico</h1>
+    <p>{{ registro.aluno.nome|default:registro.nome_original|default:"Nome não informado" }} · {{ registro.ano }}{% if registro.serie %} · {{ registro.serie }}º ano{% endif %}</p>
+  </div>
+  <a class="btn" href="{{ voltar }}">Voltar à auditoria</a>
+</section>
+<section class="card integridade-painel">
+  {% if not registro.aluno_id %}
+    <p class="extras-nota">Use o código de um aluno cuja identidade você conferiu antes de criar o vínculo.</p>
+  {% endif %}
+  <form method="post" class="extras-form" data-emeca-envio-unico>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="extras-grid">
+      {% for campo in form.visible_fields %}<div class="field">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>{% endfor %}
+    </div>
+    <div class="extras-actions"><button type="submit" class="btn primary">Salvar registro</button></div>
+  </form>
+</section>
+{% endblock %}

@@ -24,12 +24,31 @@
       </a>
     {% endif %}
     {% if acessos_emeca.declaracoes %}
-      <a class="nav-item{% if request.resolver_match.url_name == 'telaDeclaracao' or request.resolver_match.url_name == 'buscar_dados_declaracao' or request.resolver_match.url_name == 'editar_aluno_declaracao' %} active{% endif %}" href="{% url 'telaDeclaracao' %}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/></svg><span>Declarações</span>
-      </a>
-      <a class="nav-item{% if request.resolver_match.url_name == 'importar_alunos' or request.resolver_match.url_name == 'importar_cpfs' %} active{% endif %}" href="{% url 'importar_alunos' %}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6zM14 3v5h4m-9 7 3-3 3 3m-3-3v6"/></svg><span>Importar declarações</span>
-      </a>
+      {% with rota=request.resolver_match.url_name %}
+      <details class="declarations-nav"{% if rota == 'telaDeclaracao' or rota == 'buscar_dados_declaracao' or rota == 'editar_aluno_declaracao' or rota == 'importar_alunos' or rota == 'importar_cpfs' %} open{% endif %}>
+        <summary class="nav-item{% if rota == 'telaDeclaracao' or rota == 'buscar_dados_declaracao' or rota == 'editar_aluno_declaracao' or rota == 'importar_alunos' or rota == 'importar_cpfs' %} active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/></svg>
+          <span>Declarações</span>
+          <svg class="declarations-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <div class="declarations-subnav" aria-label="Atalhos de Declarações">
+          <a class="sidebar-subitem{% if rota == 'telaDeclaracao' and request.GET.novo != '1' and request.GET.emitir != '1' or rota == 'buscar_dados_declaracao' and request.GET.emitir != '1' or rota == 'editar_aluno_declaracao' %} active{% endif %}" href="{% url 'telaDeclaracao' %}"{% if rota == 'telaDeclaracao' and request.GET.novo != '1' and request.GET.emitir != '1' %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="5"/><path d="m14 14 5 5"/></svg><span>Consultar declarações</span>
+          </a>
+          <a class="sidebar-subitem{% if rota == 'telaDeclaracao' and request.GET.emitir == '1' or rota == 'buscar_dados_declaracao' and request.GET.emitir == '1' %} active{% endif %}" href="{% url 'telaDeclaracao' %}?emitir=1"{% if rota == 'telaDeclaracao' and request.GET.emitir == '1' %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4m-9 6 2 2 4-4"/></svg><span>Emitir declaração</span>
+          </a>
+          <a class="sidebar-subitem{% if rota == 'telaDeclaracao' and request.GET.novo == '1' %} active{% endif %}" href="{% url 'telaDeclaracao' %}?novo=1"{% if rota == 'telaDeclaracao' and request.GET.novo == '1' %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM12 10v7m-3-3.5h6"/></svg><span>Novo cadastro</span>
+          </a>
+          {% if acessos_emeca.administracao %}
+          <a class="sidebar-subitem{% if rota == 'importar_alunos' or rota == 'importar_cpfs' %} active{% endif %}" href="{% url 'importar_alunos' %}"{% if rota == 'importar_alunos' or rota == 'importar_cpfs' %} aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 15l3-3 3 3m-3-3v6"/></svg><span>Importar declarações</span>
+          </a>
+          {% endif %}
+        </div>
+      </details>
+      {% endwith %}
     {% endif %}
 
     {% if acessos_emeca.historico %}
@@ -45,8 +64,8 @@
           {% if acessos_emeca.administracao %}
             <a class="sidebar-subitem{% if request.resolver_match.url_name == 'importar_lista_alunos' %} active{% endif %}" href="{% url 'historico:importar_lista_alunos' %}"><span>Atualizar lista</span></a>
             <a class="sidebar-subitem{% if request.resolver_match.url_name == 'importar_notas_pdf' %} active{% endif %}" href="{% url 'historico:importar_notas_pdf' %}"><span>Importar notas</span></a>
-            <a class="sidebar-subitem{% if request.resolver_match.url_name == 'dados_extras_anuais' %} active{% endif %}" href="{% url 'historico:dados_extras_anuais' %}"><span>Dados por ano</span></a>
           {% endif %}
+          <a class="sidebar-subitem{% if request.resolver_match.url_name == 'dados_extras_anuais' %} active{% endif %}" href="{% url 'historico:dados_extras_anuais' %}"><span>Dados por ano</span></a>
         </div>
       {% endif %}
     {% endif %}

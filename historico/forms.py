@@ -1,6 +1,10 @@
+import re
+from datetime import date, datetime
+from decimal import Decimal
+
 from django import forms
 
-from .models import Aluno, ConfiguracaoAno
+from .models import Aluno, ConfiguracaoAno, RegistroAcademico
 
 
 UF_CHOICES = [
@@ -44,6 +48,32 @@ CURSO_CHOICES = [
     ("", "Selecione..."),
     ("ENSINO FUNDAMENTAL", "Ensino Fundamental"),
 ]
+
+
+TIPOS_INTEGRIDADE = (
+    ("incompletos", "Cadastros incompletos"),
+    ("sem_notas", "Anos sem notas"),
+    ("sem_matriz", "Sem matriz curricular"),
+    ("duplicados", "Nomes duplicados"),
+    ("invalidos", "Nomes inválidos"),
+)
+
+
+class FiltrosIntegridadeForm(forms.Form):
+    q = forms.CharField(label="Nome ou código do aluno", max_length=120, required=False)
+    tipo = forms.ChoiceField(label="Inconsistência", choices=[("", "Todas as inconsistências"), *TIPOS_INTEGRIDADE], required=False)
+    ano = forms.IntegerField(label="Ano letivo", min_value=1, max_value=9999, required=False)
+    serie = forms.TypedChoiceField(
+        label="Série", choices=[("", "Todas as séries"), *((i, f"{i}º ano") for i in range(1, 10))],
+        coerce=int, empty_value=None, required=False,
+    )
+    ordem = forms.ChoiceField(
+        label="Ordenar por", choices=[
+            ("nome", "Nome (A–Z)"), ("-nome", "Nome (Z–A)"),
+            ("-ano", "Ano mais recente"), ("ano", "Ano mais antigo"),
+        ], required=False,
+    )
+    pagina = forms.IntegerField(min_value=1, required=False, widget=forms.HiddenInput)
 
 
 class AlunoCadastroForm(forms.ModelForm):
@@ -162,6 +192,7 @@ class ConfiguracaoAnoForm(forms.ModelForm):
 
     class Meta:
         model = ConfiguracaoAno
+        error_messages = {"ano": {"unique": "Uma configuração já existe para esse ano letivo."}}
         fields = [
             "ano",
             "media_minima",
@@ -189,7 +220,7 @@ class ConfiguracaoAnoForm(forms.ModelForm):
             "uf": "UF",
         }
         widgets = {
-            "ano": forms.NumberInput(attrs={"min": 1900, "max": 2100}),
+            "ano": forms.NumberInput(attrs={"min": 1000, "max": 9999}),
             "media_minima": forms.TextInput(
                 attrs={"placeholder": "Ex.: 60 ou 0,60"}
             ),
@@ -208,6 +239,7 @@ class ConfiguracaoAnoForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance and self.instance.pk:
+            self.fields["ano"].disabled = True
             atual = self.instance.uf
             if atual and atual not in dict(self.fields["uf"].choices):
                 self.fields["uf"].choices = list(self.fields["uf"].choices) + [
@@ -216,9 +248,82 @@ class ConfiguracaoAnoForm(forms.ModelForm):
 
     def clean_ano(self):
         ano = self.cleaned_data["ano"]
-        if ano < 1900 or ano > 2100:
-            raise forms.ValidationError("Informe um ano entre 1900 e 2100.")
+        if not self.instance.pk and not 1000 <= ano <= 9999:
+            raise forms.ValidationError("Informe um ano com quatro dígitos.")
         return ano
+
+    def clean(self):
+        dados = super().clean()
+        alterados = set(self.changed_data)
+        for campo in ("ch_anual", "ch_ingles", "ch_sem_ingles"):
+            valor = dados.get(campo)
+            if valor and campo in alterados and not re.fullmatch(r"[0-9]+([.,][0-9]+|:[0-5][0-9])?", valor):
+                self.add_error(campo, "Informe uma carga horária válida, como 800 ou 833:20.")
+        dias = dados.get("dias_letivos")
+        if dias and "dias_letivos" in alterados and (not dias.isdecimal() or not 1 <= int(dias) <= 366):
+            self.add_error("dias_letivos", "Informe de 1 a 366 dias letivos.")
+        media = dados.get("media_minima")
+        if media and "media_minima" in alterados and (
+            not re.fullmatch(r"[0-9]+([.,][0-9]+)?%?", media)
+            or Decimal(media.rstrip("%").replace(",", ".")) > 100
+        ):
+            self.add_error("media_minima", "Informe uma média entre 0 e 100.")
+        data = dados.get("data_conclusao")
+        if data and "data_conclusao" in alterados:
+            try:
+                if "/" in data:
+                    datetime.strptime(data, "%d/%m/%Y")
+                else:
+                    dados["data_conclusao"] = date.fromisoformat(data).strftime("%d/%m/%Y")
+            except ValueError:
+                self.add_error("data_conclusao", "Informe uma data válida no formato DD/MM/AAAA.")
+        ano = dados.get("ano")
+        matriz = dados.get("matriz_curricular")
+        if ano and matriz and "matriz_curricular" in alterados and (
+            ano < matriz.vigente_de or (matriz.vigente_ate and ano > matriz.vigente_ate)
+        ):
+            self.add_error("matriz_curricular", "Escolha uma matriz vigente para o ano letivo informado.")
+        return dados
+
+
+class CorrecaoRegistroForm(forms.ModelForm):
+    codigo_aluno = forms.IntegerField(label="Código do aluno", min_value=1, max_value=2147483647, required=False)
+
+    class Meta:
+        model = RegistroAcademico
+        fields = ["matriz_curricular"]
+        labels = {"matriz_curricular": "Matriz curricular"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        registro = self.instance
+        if registro.aluno_id:
+            self.fields.pop("codigo_aluno")
+        if registro.matriz_curricular_id:
+            self.fields["matriz_curricular"].disabled = True
+
+    def clean_codigo_aluno(self):
+        codigo = self.cleaned_data.get("codigo_aluno")
+        if codigo is None:
+            return None
+        aluno = Aluno.objects.filter(codigo=codigo).first()
+        if not aluno:
+            raise forms.ValidationError("Nenhum aluno foi encontrado com esse código.")
+        registro = self.instance
+        if registro.ativo_no_historico and registro.serie and aluno.registros_academicos.filter(
+            serie=registro.serie, ativo_no_historico=True,
+        ).exists():
+            raise forms.ValidationError("O aluno já tem um registro ativo para essa série.")
+        return aluno
+
+    def clean_matriz_curricular(self):
+        matriz = self.cleaned_data["matriz_curricular"]
+        ano = self.instance.ano
+        if matriz and "matriz_curricular" in self.changed_data and (
+            ano < matriz.vigente_de or (matriz.vigente_ate and ano > matriz.vigente_ate)
+        ):
+            raise forms.ValidationError("Escolha uma matriz vigente para esse ano letivo.")
+        return matriz
 
 
 

@@ -1,0 +1,14 @@
+<form method="post" class="extras-form" data-emeca-envio-unico>
+  {% csrf_token %}
+  <input type="hidden" name="acao" value="{{ acao }}">
+  {% if config %}<input type="hidden" name="config_id" value="{{ config.pk }}">{% endif %}
+  {% if form.errors %}<div class="extras-notice extras-notice--error" role="alert">Confira os campos destacados.{{ form.non_field_errors }}</div>{% endif %}
+  <div class="extras-grid">
+    {% for campo in form.visible_fields %}
+      <div class="field{% if campo.name == 'matriz_curricular' or campo.name == 'escola' %} field--wide{% endif %}">
+        {{ campo.label_tag }}{{ campo }}{{ campo.errors }}
+      </div>
+    {% endfor %}
+  </div>
+  <div class="extras-actions"><button type="submit" class="btn primary">{% if config %}Salvar {{ config.ano }}{% else %}Cadastrar ano{% endif %}</button></div>
+</form>

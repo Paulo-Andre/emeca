@@ -24,6 +24,7 @@ urlpatterns = [
         views.integridade_dados,
         name="integridade_dados",
     ),
+    path("integridade/registro/<int:registro_id>/", views.corrigir_registro_integridade, name="corrigir_registro_integridade"),
     path(
         "alunos/importar/",
         views.importar_lista_alunos,
