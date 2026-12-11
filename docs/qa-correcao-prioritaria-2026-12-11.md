@@ -5,6 +5,7 @@
 - O Chromium revelou que o modal de contas começava em `(0, 0)`. Os estilos globais de formulário davam aos seletores nativos larguras de até 231 px no modal e 319 px na importação de declarações.
 - O modal agora usa posição fixa centralizada, rodapé visível e área interna rolável. Os módulos usam cards com seletores de 17 px. A lista e o modal exibem endereços longos em telas pequenas.
 - A importação mantém o fluxo do servidor e exibe o modo selecionado, a extensão aceita para aquele modo e o nome completo do arquivo.
+- O título da escola usa a cor clara do menu compartilhado. A regra anterior deixava o texto azul escuro sobre o fundo azul do menu.
 - O gerenciamento do WhatsApp organiza conexão, sincronização, armazenamento, retenção e limpeza local em áreas com títulos próprios. O estoque anterior e as últimas 24 horas são exibidos separadamente.
 
 ## Autorização e WhatsApp

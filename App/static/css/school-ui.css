@@ -1087,6 +1087,7 @@ body:not(.document-app) table thead th {
   body:has(> .sidebar) {background:var(--school-bg);color:var(--school-text);}
   body:has(> .sidebar) > :is(main,.document-app-shell) {min-width:0;}
   body:has(> .sidebar) :is(.main,.historico-main) {min-width:0;}
+  .sidebar .logo__copy strong {color:var(--school-nav-text);}
   .sidebar .logo__copy span {color:var(--school-nav-muted);}
   .sidebar .nav-item > i {width:28px;height:28px;flex:0 0 28px;}
   .sidebar .sidebar-subitem {min-height:36px;}

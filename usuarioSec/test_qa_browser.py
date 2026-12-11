@@ -132,6 +132,8 @@ class QANavegadorWhatsAppTests(StaticLiveServerTestCase):
                     pagina = contexto.new_page()
                     try:
                         pagina.goto(self.live_server_url + reverse("gerenciar_acessos"))
+                        marca = pagina.locator(".sidebar .logo__copy strong")
+                        self.assertEqual(marca.evaluate("(e) => getComputedStyle(e).color"), "rgb(233, 241, 250)")
                         linha = pagina.locator("tbody tr").filter(has_text=email)
                         linha.locator("summary").click()
                         linha.get_by_role("button", name="Editar conta e acessos").click()
