@@ -297,7 +297,7 @@ class QANavegadorLayoutTests(StaticLiveServerTestCase):
         self.assertEqual(pagina.locator(".document-sidebar").count(), 0, nome)
         self.assertTrue(pagina.locator(".sidebar-toggle").is_visible(), nome)
         self.assertEqual(pagina.locator(".sidebar").evaluate(
-            "(e) => getComputedStyle(e).backgroundColor"), "rgb(33, 70, 50)", nome)
+            "(e) => getComputedStyle(e).backgroundColor"), "rgb(23, 56, 88)", nome)
 
     def test_desktop_menu_persiste_em_modulos_e_historico_imprime_sem_menu(self):
         pagina = self.abrir(1366, 850)
@@ -328,6 +328,24 @@ class QANavegadorLayoutTests(StaticLiveServerTestCase):
         self.assertFalse(pagina.locator(".editor-toolbar").is_visible())
         self.assertTrue(pagina.locator(".document-sheet").is_visible())
         self.assertAlmostEqual(pagina.locator(".document-sheet").bounding_box()["width"], 210 * 96 / 25.4, delta=2)
+
+    def test_mobile_matriculas_busca_pagina_e_exibe_validacao(self):
+        from cadastro.models import matricula
+        matricula.objects.bulk_create(
+            matricula(nomeDoAluno=f"Turma fictícia {i:02}") for i in range(31)
+        )
+        pagina = self.abrir(390, 844)
+        self.navegar(pagina, "dashboard")
+        pagina.get_by_role("textbox", name="Termo de pesquisa").fill("Turma fictícia")
+        pagina.get_by_role("button", name="Pesquisar", exact=True).click()
+        pagina.get_by_text("Página 1 de 2", exact=True).wait_for()
+        pagina.get_by_role("button", name="Próxima", exact=True).click()
+        pagina.get_by_text("Turma fictícia 30", exact=True).wait_for()
+        self.assertLessEqual(pagina.evaluate("document.documentElement.scrollWidth"), 390)
+        pagina.get_by_label("Tipo de pesquisa").select_option("cpf")
+        pagina.get_by_role("textbox", name="Termo de pesquisa").fill("11111111111")
+        pagina.get_by_role("button", name="Pesquisar", exact=True).click()
+        pagina.get_by_role("alert").get_by_text("Informe um CPF válido com 11 dígitos.").wait_for()
 
     def test_mobile_historico_menu_teclado_e_folha_em_area_rolavel(self):
         pagina = self.abrir(390, 844)

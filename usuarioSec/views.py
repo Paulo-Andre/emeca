@@ -5,6 +5,9 @@ from django.contrib.auth import get_user_model
 from django.conf import settings
 from .access_control import usuario_tem_modulo
 from cadastro.models import matricula
+from cadastro.validacao import cpf_digitado
+from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.contrib.auth import logout
 import re
 from datetime import datetime
@@ -23,6 +26,7 @@ from django.db.models.deletion import ProtectedError
 from django.http import HttpResponseForbidden
 from functools import wraps
 from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
 
 User = get_user_model()
 
@@ -70,160 +74,122 @@ def dashboard(request):
     })
 
 
+@never_cache
 def buscar_cadrasto(request):
-    valor = request.POST.get("busca")
-    tipo = request.POST.get("tipo")
+    if request.method != "POST":
+        return redirect("dashboard")
 
-    resultados = None
+    tipo = request.POST.get("tipo", "")
+    valor = request.POST.get("busca", "").strip()
+    erro = ""
+    consulta = None
+    if tipo == "nome" and 2 <= len(valor) <= 255:
+        consulta = matricula.objects.filter(nomeDoAluno__icontains=valor)
+    elif tipo in {"cpf", "cpf_mae"}:
+        digitos = cpf_digitado(valor)
+        if digitos:
+            cpf_com_mascara = f"{digitos[:3]}.{digitos[3:6]}.{digitos[6:9]}-{digitos[9:]}"
+            campo = "cpfDoAluno" if tipo == "cpf" else "cpfMae"
+            consulta = matricula.objects.filter(**{f"{campo}__in": (digitos, cpf_com_mascara)})
+        else:
+            erro = "Informe um CPF válido com 11 dígitos."
+    else:
+        erro = "Informe um nome com 2 a 255 caracteres ou escolha a pesquisa por CPF."
 
-    if valor:
-        if tipo == "nome":
-            resultados = matricula.objects.filter(
-                nomeDoAluno__icontains=valor
-            )
+    pagina = None
+    if consulta is not None:
+        consulta = consulta.order_by("nomeDoAluno", "pk").values("id", "nomeDoAluno", "cpfDoAluno")
+        pagina = Paginator(consulta, 30).get_page(request.POST.get("pagina", 1))
 
-        elif tipo == "cpf":
-            valor = re.sub(r'\D', '', valor)
-            resultados = matricula.objects.filter(
-                cpfDoAluno__icontains=valor
-            )
+    return render(request, "dashboard.html", {
+        "alunos": pagina, "pesquisa_realizada": True, "erro_pesquisa": erro,
+        "tipo_busca": tipo, "termo_busca": valor[:255],
+    })
 
-        elif tipo == "cpf_mae":
-            valor = re.sub(r'\D', '', valor)
-            resultados = matricula.objects.filter(
-                cpfMae__icontains=valor
-            )
 
-    contexto = {
-        "alunos": resultados,
-        "pesquisa_realizada": bool(valor),
-    }
-    # fallback normal
-    return render(request, "dashboard.html", contexto)
+CAMPOS_EDICAO_MATRICULA = {
+    "caixa_alta": (
+        "nomeDoAluno", "nacionaliadeAluno", "natularidadeAluno", "ufAluno", "sexoDoAluno",
+        "racaCorDoAluno", "laudoAluno", "orgaoEmissorAluno", "recebeBeneficioAluno",
+        "alergiaAluno", "temIrmaosEscola", "nomeIrmao", "escolaAnteriorAluno", "nomePai",
+        "nacionalidadePai", "natularidadePai", "ufPai", "orgaoEmissorPai", "profissaoPai",
+        "nomeMae", "nacionalidadeMae", "natularidadeMae", "ufMae", "orgaoEmissorMae",
+        "profissaoMae", "nomeResponsavel", "parentesco", "orgaoEmissorResponsavel",
+        "profissaoResponsavel", "rua", "bairro", "cidade", "estado", "situacaoCasa",
+        "estadoCivilPais", "nomeEmergencia1", "nomeEmergencia2", "nomeEmergencia3",
+        "problemaSaude", "problemaSaudeQual", "tratamentoSaude", "tratamentoSaudeQual",
+        "necessidadeEspecial", "necessidadeEspecialQual", "medicamento", "medicamentoQual",
+        "internado", "internadoMotivo", "atendimentoEspecializado",
+        "atendimentoEspecializadoMotivo", "salaRecurso", "salaRecursoMotivo", "tipoDeParto",
+        "gestacao", "gestacaoMotivo", "cras", "crasMotivo", "visitaSocial",
+        "visitaSocialMotivo", "conselhoTutelar", "conselhoTutelarMotivo",
+        "atendimentoDomiciliar", "atendimentoDomiciliarMotivo", "trasporteEscolar",
+        "trasporteEscolarMotivo",
+    ),
+    "texto": (
+        "cartaoSusDoAluno", "rgAluno", "numeroNisAluno", "rgPai", "telefonePai",
+        "whatsappPai", "rgMae", "telefoneMae", "whatsappMae", "rgResponsavel",
+        "telefoneResponsavel", "whatsappResponsavel", "cep", "telefoneEmergencia1",
+        "telefoneEmergencia2", "telefoneEmergencia3",
+    ),
+    "datas": (
+        "dataNascimentoAluno", "dataExpedicaoAluno", "dataDeNascimentoPai",
+        "dataExpedicaoPai", "dataDeNascimentoMae", "dataExpedicaoMae",
+        "dataExpedicaoResponsavel",
+    ),
+    "cpfs": (
+        "cpfDoAluno", "cpfPai", "cpfMae", "cpfResponsavel",
+    ),
+}
 
+
+@never_cache
 def edit_aluno(request, id):
-
     aluno = get_object_or_404(matricula, id=id)
-    if request.method == "POST":
-        
-      
-               # ================= ALUNO =================
-        aluno.nomeDoAluno = request.POST.get('nomeDoAluno', '').strip().upper()
-        aluno.nacionaliadeAluno = request.POST.get('nacionaliadeAluno', '').strip().upper()
-        aluno.natularidadeAluno = request.POST.get('natularidadeAluno', '').strip().upper()
-        aluno.ufAluno = request.POST.get('ufAluno', '').strip().upper()
-        aluno.dataNascimentoAluno = request.POST.get('dataNascimentoAluno') or None
-        aluno.sexoDoAluno = request.POST.get('sexoDoAluno', '').strip().upper()
-        aluno.racaCorDoAluno = request.POST.get('racaCorDoAluno', '').strip().upper()
-        aluno.cartaoSusDoAluno = request.POST.get('cartaoSusDoAluno')
-        aluno.cpfDoAluno = request.POST.get('cpfDoAluno')
-        aluno.laudoAluno = request.POST.get('laudoAluno', '').strip().upper()
-        aluno.rgAluno = request.POST.get('rgAluno')
-        aluno.orgaoEmissorAluno = request.POST.get('orgaoEmissorAluno', '').strip().upper()
-        aluno.dataExpedicaoAluno = request.POST.get('dataExpedicaoAluno') or None
-        aluno.recebeBeneficioAluno = request.POST.get('recebeBeneficioAluno').strip().upper()
-        aluno.numeroNisAluno = request.POST.get('numeroNisAluno')
-        aluno.alergiaAluno = request.POST.get('alergiaAluno', '').strip().upper()
-        aluno.temIrmaosEscola = request.POST.get('temIrmaosEscola', '').strip().upper()
-        aluno.nomeIrmao = request.POST.get('nomeIrmao', '').strip().upper()
-        aluno.escolaAnteriorAluno = request.POST.get('escolaAnteriorAluno', '').strip().upper()
+    if request.method != "POST":
+        return render(request, "edit_aluno.html", {"aluno": aluno})
 
-        # ================= PAI =================
-        aluno.nomePai = request.POST.get('nomePai', '').strip().upper()
-        aluno.nacionalidadePai = request.POST.get('nacionalidadePai', '').strip().upper()
-        aluno.natularidadePai = request.POST.get('natularidadePai', '').strip().upper()
-        aluno.ufPai = request.POST.get('ufPai', '').strip().upper()
-        aluno.dataDeNascimentoPai = request.POST.get('dataDeNascimentoPai') or None
-        aluno.cpfPai = request.POST.get('cpfPai')
-        aluno.rgPai = request.POST.get('rgPai')
-        aluno.orgaoEmissorPai = request.POST.get('orgaoEmissorPai', '').strip().upper()
-        aluno.dataExpedicaoPai = request.POST.get('dataExpedicaoPai') or None
-        aluno.profissaoPai = request.POST.get('profissaoPai', '').strip().upper()
-        aluno.telefonePai = request.POST.get('telefonePai')
-        aluno.whatsappPai = request.POST.get('whatsappPai')
+    dados = request.POST.copy()
+    if "responsavel" in dados:
+        dados["quemResponsavel"] = dados["responsavel"]
 
-        # ================= MÃE =================
-        aluno.nomeMae = request.POST.get('nomeMae', '').strip().upper()
-        aluno.nacionalidadeMae = request.POST.get('nacionalidadeMae', '').strip().upper()
-        aluno.natularidadeMae = request.POST.get('natularidadeMae', '').strip().upper()
-        aluno.ufMae = request.POST.get('ufMae', '').strip().upper()
-        aluno.dataDeNascimentoMae = request.POST.get('dataDeNascimentoMae') or None
-        aluno.cpfMae = request.POST.get('cpfMae')
-        aluno.rgMae = request.POST.get('rgMae')
-        aluno.orgaoEmissorMae = request.POST.get('orgaoEmissorMae', '').strip().upper()
-        aluno.dataExpedicaoMae = request.POST.get('dataExpedicaoMae') or None
-        aluno.profissaoMae = request.POST.get('profissaoMae', '').strip().upper()
-        aluno.telefoneMae = request.POST.get('telefoneMae')
-        aluno.whatsappMae = request.POST.get('whatsappMae')
+    alteracoes = {}
+    erros = []
+    if not dados.get("nomeDoAluno", "").strip():
+        erros.append("Informe o nome do aluno.")
 
-        # ================= RESPONSÁVEL =================
-        aluno.quemResponsavel= request.POST.get('responsavel', '').strip().upper()
-        aluno.nomeResponsavel = request.POST.get('nomeResponsavel', '').strip().upper()
-        aluno.parentesco = request.POST.get('parentesco', '').strip().upper()
-        aluno.cpfResponsavel = request.POST.get('cpfResponsavel')
-        aluno.rgResponsavel = request.POST.get('rgResponsavel')
-        aluno.orgaoEmissorResponsavel = request.POST.get('orgaoEmissorResponsavel', '').strip().upper()
-        aluno.dataExpedicaoResponsavel = request.POST.get('dataExpedicaoResponsavel') or None
-        aluno.profissaoResponsavel = request.POST.get('profissaoResponsavel', '').strip().upper()
-        aluno.telefoneResponsavel = request.POST.get('telefoneResponsavel')
-        aluno.whatsappResponsavel = request.POST.get('whatsappResponsavel')
+    for tipo, campos in CAMPOS_EDICAO_MATRICULA.items():
+        for nome in campos:
+            if nome not in dados:
+                continue
+            campo = matricula._meta.get_field(nome)
+            atual = getattr(aluno, nome)
+            valor = dados[nome].strip()
+            if tipo == "caixa_alta":
+                valor = valor.upper()
+            if valor == atual or (atual is None and not valor):
+                continue
+            if tipo == "cpfs" and valor and not cpf_digitado(valor):
+                erros.append(f"Informe um CPF válido em {campo.verbose_name}.")
+                continue
+            try:
+                alteracoes[nome] = campo.clean(valor or (None if campo.null else valor), aluno)
+            except ValidationError as erro:
+                if tipo == "datas":
+                    erros.append(f"Informe uma data válida em {campo.verbose_name}.")
+                else:
+                    erros.extend(f"{campo.verbose_name.capitalize()}: {texto}" for texto in erro.messages)
 
-        # ================= ENDEREÇO =================
-        aluno.rua = request.POST.get('rua', '').strip().upper()
-        aluno.bairro = request.POST.get('bairro', '').strip().upper()
-        aluno.cidade = request.POST.get('cidade', '').strip().upper()
-        aluno.estado = request.POST.get('estado', '').strip().upper()
-        aluno.cep = request.POST.get('cep')
-        aluno.situacaoCasa = request.POST.get('situacaoCasa', '').strip().upper()
-        aluno.estadoCivilPais = request.POST.get('estadoCivilPais', '').strip().upper()
+    for nome, valor in alteracoes.items():
+        setattr(aluno, nome, valor)
+    if erros:
+        return render(request, "edit_aluno.html", {"aluno": aluno, "erros": erros}, status=400)
+    if alteracoes:
+        aluno.save(update_fields=alteracoes)
+    messages.success(request, "Dados atualizados com sucesso!")
+    return redirect("dashboard")
 
-        # ================= EMERGÊNCIA =================
-        aluno.nomeEmergencia1 = request.POST.get('nomeEmergencia1', '').strip().upper()
-        aluno.telefoneEmergencia1 = request.POST.get('telefoneEmergencia1')
-        aluno.nomeEmergencia2 = request.POST.get('nomeEmergencia2', '').strip().upper()
-        aluno.telefoneEmergencia2 = request.POST.get('telefoneEmergencia2')
-        aluno.nomeEmergencia3 = request.POST.get('nomeEmergencia3', '').strip().upper()
-        aluno.telefoneEmergencia3 = request.POST.get('telefoneEmergencia3')
 
-        # ================= SAÚDE =================
-        aluno.problemaSaude = request.POST.get('problemaSaude', '').strip().upper()
-        aluno.problemaSaudeQual = request.POST.get('problemaSaudeQual', '').strip().upper()
-        aluno.tratamentoSaude = request.POST.get('tratamentoSaude', '').strip().upper()
-        aluno.tratamentoSaudeQual = request.POST.get('tratamentoSaudeQual', '').strip().upper()
-        aluno.necessidadeEspecial = request.POST.get('necessidadeEspecial', '').strip().upper()
-        aluno.necessidadeEspecialQual = request.POST.get('necessidadeEspecialQual', '').strip().upper()
-        aluno.medicamento = request.POST.get('medicamento', '').strip().upper()
-        aluno.medicamentoQual = request.POST.get('medicamentoQual', '').strip().upper()
-        aluno.internado = request.POST.get('internado', '').strip().upper()
-        aluno.internadoMotivo = request.POST.get('internadoMotivo', '').strip().upper()
-        aluno.atendimentoEspecializado = request.POST.get('atendimentoEspecializado', '').strip().upper()
-        aluno.atendimentoEspecializadoMotivo = request.POST.get('atendimentoEspecializadoMotivo', '').strip().upper()
-        aluno.salaRecurso = request.POST.get('salaRecurso', '').strip().upper()
-        aluno.salaRecursoMotivo = request.POST.get('salaRecursoMotivo', '').strip().upper()
-        aluno.tipoDeParto = request.POST.get('tipoDeParto', '').strip().upper()
-        aluno.gestacao = request.POST.get('gestacao', '').strip().upper()
-        aluno.gestacaoMotivo = request.POST.get('gestacaoMotivo', '').strip().upper()
-        aluno.cras = request.POST.get('cras', '').strip().upper()
-        aluno.crasMotivo = request.POST.get('crasMotivo', '').strip().upper()
-        aluno.visitaSocial = request.POST.get('visitaSocial', '').strip().upper()
-        aluno.visitaSocialMotivo = request.POST.get('visitaSocialMotivo', '').strip().upper()
-        aluno.conselhoTutelar = request.POST.get('conselhoTutelar', '').strip().upper()
-        aluno.conselhoTutelarMotivo = request.POST.get('conselhoTutelarMotivo', '').strip().upper()
-        aluno.atendimentoDomiciliar = request.POST.get('atendimentoDomiciliar', '').strip().upper()
-        aluno.atendimentoDomiciliarMotivo = request.POST.get('atendimentoDomiciliarMotivo', '').strip().upper()
-        aluno.trasporteEscolar = request.POST.get('trasporteEscolar', '').strip().upper()
-        aluno.trasporteEscolarMotivo = request.POST.get('trasporteEscolarMotivo', '').strip().upper()
-                
-        aluno.save()
-        messages.success(request,"Dados atualizados com sucesso!")
-        return redirect('dashboard')
-        
-
-    contexto = {
-        "aluno": aluno
-    }
-
-    return render(request, "edit_aluno.html", contexto)
 def deletar_aluno(request, id):
 
     aluno = get_object_or_404(matricula, id=id)
@@ -250,7 +216,7 @@ def sair(request):
     return render(request, "registration/logout_confirm.html")
 
 def declaracoes(request):
-    return render(request, "declaracoes.html")
+    return redirect("telaDeclaracao")
 
 
 def historico(request):

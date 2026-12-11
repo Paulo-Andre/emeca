@@ -223,7 +223,13 @@
         </div>
       </div>
 
-      <form class="form-container" method="POST">
+      <form class="form-container" method="POST" data-emeca-envio-unico>
+        {% if erros %}
+          <div class="school-feedback school-feedback--error" role="alert">
+            <strong>Revise os campos antes de salvar.</strong>
+            <ul>{% for erro in erros %}<li>{{ erro }}</li>{% endfor %}</ul>
+          </div>
+        {% endif %}
         {% csrf_token %}
 
         <section class="section-card">

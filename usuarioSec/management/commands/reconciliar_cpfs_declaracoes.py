@@ -14,6 +14,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 import pandas as pd
+from cadastro.validacao import cpf_valido as _cpf_valido
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -37,19 +38,6 @@ CABECALHOS_ESPERADOS = {
     29: "CPF",
     30: "CPF DO PAI",
 }
-
-
-def _cpf_valido(digitos):
-    if len(digitos) != 11 or len(set(digitos)) == 1:
-        return False
-    for tamanho in (9, 10):
-        total = sum(int(digitos[i]) * (tamanho + 1 - i) for i in range(tamanho))
-        dv = (total * 10) % 11
-        if dv == 10:
-            dv = 0
-        if dv != int(digitos[tamanho]):
-            return False
-    return True
 
 
 def _cpf_da_celula(valor):

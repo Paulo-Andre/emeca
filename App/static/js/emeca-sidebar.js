@@ -1,5 +1,16 @@
 (() => {
   "use strict";
+  document.querySelectorAll("form[data-emeca-envio-unico]").forEach(form => {
+    form.addEventListener("submit", event => {
+      if (form.getAttribute("aria-busy") === "true") {
+        event.preventDefault();
+      } else if (!event.defaultPrevented) {
+        form.setAttribute("aria-busy", "true");
+      }
+    });
+    window.addEventListener("pageshow", () => form.removeAttribute("aria-busy"));
+  });
+
   const sidebar = document.querySelector(".sidebar");
   const toggle = sidebar?.querySelector(".sidebar-toggle");
   const nav = sidebar?.querySelector(".sidebar-nav");

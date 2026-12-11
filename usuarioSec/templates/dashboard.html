@@ -28,9 +28,9 @@
       <form action="{% url 'buscar_cadrasto' %}" method="POST" role="search">
         {% csrf_token %}
         <select name="tipo" id="tipoBusca" aria-label="Tipo de pesquisa" onchange="alterarTipoBusca()">
-          <option value="nome">Nome do aluno</option>
-          <option value="cpf">CPF do aluno</option>
-          <option value="cpf_mae">CPF da mãe</option>
+          <option value="nome"{% if tipo_busca == "nome" %} selected{% endif %}>Nome do aluno</option>
+          <option value="cpf"{% if tipo_busca == "cpf" %} selected{% endif %}>CPF do aluno</option>
+          <option value="cpf_mae"{% if tipo_busca == "cpf_mae" %} selected{% endif %}>CPF da mãe</option>
         </select>
 
         <input
@@ -38,7 +38,9 @@
           id="campoBusca"
           placeholder="Digite o nome do aluno"
           aria-label="Termo de pesquisa"
-          autocomplete="off"
+          autocomplete="off" required maxlength="255"
+          value="{{ termo_busca|default:'' }}"
+          aria-describedby="cpfStatus{% if erro_pesquisa %} erroPesquisa{% endif %}"
         >
 
         <div id="cpfStatus" class="status" aria-live="polite"></div>
@@ -50,7 +52,9 @@
     </section>
 
     <section class="results-container" aria-label="Resultados da pesquisa">
-      {% if pesquisa_realizada %}
+      {% if erro_pesquisa %}
+        <p class="school-feedback school-feedback--error" role="alert" id="erroPesquisa">{{ erro_pesquisa }}</p>
+      {% elif pesquisa_realizada %}
         {% if alunos %}
           <table>
             <thead>
@@ -85,6 +89,20 @@
               {% endfor %}
             </tbody>
           </table>
+          {% if alunos.paginator.num_pages > 1 %}
+            <form method="post" action="{% url 'buscar_cadrasto' %}" class="school-pagination" aria-label="Páginas da pesquisa">
+              {% csrf_token %}
+              <input type="hidden" name="tipo" value="{{ tipo_busca }}">
+              <input type="hidden" name="busca" value="{{ termo_busca }}">
+              {% if alunos.has_previous %}
+                <button type="submit" name="pagina" value="{{ alunos.previous_page_number }}">Anterior</button>
+              {% endif %}
+              <span>Página {{ alunos.number }} de {{ alunos.paginator.num_pages }}</span>
+              {% if alunos.has_next %}
+                <button type="submit" name="pagina" value="{{ alunos.next_page_number }}">Próxima</button>
+              {% endif %}
+            </form>
+          {% endif %}
         {% else %}
           <div class="empty-state">
             <i data-lucide="search-x" size="46"></i>
@@ -119,16 +137,19 @@
 
     function alterarTipoBusca() {
       campo.value = "";
-      statusCPF.innerHTML = "";
+      statusCPF.textContent = "";
       statusCPF.className = "status";
       campo.placeholder = tipo.value === "nome" ? "Digite o nome do aluno" : "000.000.000-00";
       campo.inputMode = tipo.value === "nome" ? "text" : "numeric";
+      campo.minLength = tipo.value === "nome" ? 2 : 11;
       campo.focus();
     }
 
+    campo.inputMode = tipo.value === "nome" ? "text" : "numeric";
+    campo.minLength = tipo.value === "nome" ? 2 : 11;
     campo.addEventListener("input", function () {
       if (tipo.value !== "cpf" && tipo.value !== "cpf_mae") {
-        statusCPF.innerHTML = "";
+        statusCPF.textContent = "";
         return;
       }
 
@@ -140,16 +161,16 @@
       campo.value = valor;
 
       if (!numeros.length) {
-        statusCPF.innerHTML = "";
+        statusCPF.textContent = "";
         statusCPF.className = "status";
       } else if (numeros.length < 11) {
-        statusCPF.innerHTML = "Digite os 11 dígitos do CPF.";
+        statusCPF.textContent = "Digite os 11 dígitos do CPF.";
         statusCPF.className = "status";
       } else if (validarCPF(numeros)) {
-        statusCPF.innerHTML = "CPF válido";
+        statusCPF.textContent = "CPF válido";
         statusCPF.className = "status valido";
       } else {
-        statusCPF.innerHTML = "CPF inválido";
+        statusCPF.textContent = "CPF inválido";
         statusCPF.className = "status invalido";
       }
     });
