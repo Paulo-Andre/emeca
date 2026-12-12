@@ -288,6 +288,8 @@ class QANavegadorWhatsAppTests(StaticLiveServerTestCase):
                 self.assertTrue(pagina.locator(".wa-conversation-panel").is_visible())
                 self.assertFalse(pagina.locator(".wa-chat-list-panel").is_visible())
                 self.assertTrue(pagina.locator("#backToChats").is_visible())
+                for seletor in ("#backToChats", "#messageSearchButton", "#labelsButton"):
+                    self.assertTrue(pagina.locator(f"{seletor} svg").is_visible(), seletor)
                 self.salvar_tela(pagina, "whatsapp_mobile_sintetico.png")
                 pagina.locator("#backToChats").click()
                 self.assertTrue(pagina.locator(".wa-chat-list-panel").is_visible())
