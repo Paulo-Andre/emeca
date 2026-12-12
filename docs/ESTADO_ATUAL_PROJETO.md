@@ -1,5 +1,18 @@
 # Estado atual do EMECA
 
+## Produção em 12/12/2026
+
+A [PR #63](https://github.com/Paulo-Andre/emeca/pull/63) entrou em produção na revisão `4122d35a7604fab8d0dc5fd6194cc5f10bf8c435`. O código foi conferido contra a árvore aprovada pelo GitHub. Somente o serviço web foi recriado. A imagem anterior continua disponível para reversão. Não houve migração de banco.
+
+- A ficha de matrícula usa uma folha de estilo própria. A impressão normal separa ficha com assinaturas, renovações com histórico e observações, e termo. Registros excepcionais podem continuar em outras folhas.
+- A geração dos ícones dos templates Django passou a integrar o build do frontend. A dependência Lucide já consta no arquivo de versões. Após alterar o catálogo em `frontend_publico/icones-emeca.cjs`, executar o build antes de coletar os estáticos.
+- Após a implantação, o portal respondeu HTTP 200. A central de usuários, a importação de declarações, a auditoria do Histórico, os parâmetros anuais e a matrícula fictícia foram conferidos por leitura. O acesso anônimo à central e à ficha foi redirecionado para autenticação.
+- As contagens de 39 tabelas e os hashes de 20 tabelas protegidas permaneceram iguais. O SQLite passou em `quick_check` e `foreign_key_check`. O snapshot escolar de 11/12 passou no teste de integridade e não apresentou violações de chaves estrangeiras.
+- O WhatsApp manteve o vínculo, a janela de 24 horas, o cache de 900 segundos e a exclusão automática desligada. A recuperação completa de anexos antigos continua sem comprovação. A limpeza pessoal não foi autorizada. Nenhum teste exigiu envio externo ou desvinculação real.
+- O pacote oficial de reparo foi conferido com o índice assinado. A reinstalação do rust-coreutils e a configuração do debianutils dependem de intervenção administrativa. O SSH exclusivo continua adiado.
+
+As evidências e limitações da etapa estão no [relatório de qualidade](QUALIDADE_EMECA_2.md).
+
 ## Referência de produção
 
 - A PR #56 foi implantada na revisão `87fb0e9e0947`. A central de usuários está em Gerenciar acessos, com redefinição administrativa de senha, permissões por módulo e auditoria. O WhatsApp usa uma permissão de módulo.

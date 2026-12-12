@@ -1,5 +1,28 @@
 # Qualidade EMECA 2.0
 
+## Impressão, navegação e desempenho em 12/12/2026
+
+A [PR #63](https://github.com/Paulo-Andre/emeca/pull/63) passou na integração Django, no Chromium e no ensaio MySQL isolado. A revisão implantada é `4122d35a7604`.
+
+### Documentos
+
+As alturas fixas, as margens acumuladas e as quebras forçadas deixavam folhas com apenas bordas. No Chromium a 100%, o caso completo passou de cinco para três páginas A4 e o incompleto de quatro para três. O caso extremo usou sete páginas e preservou cada um dos 110 trechos, o fim do nome e o endereço. As assinaturas ficam agrupadas. A normalização de valores ausentes ocorre apenas na apresentação.
+
+A inspeção das 25 páginas renderizadas cobriu dez PDFs fictícios. Foram três matrículas, quatro declarações, um histórico, um relatório individual de cinco anos e um boletim. O boletim usa o gerador PDF do sistema. O cabeçalho da tabela passou a usar texto branco no estilo dos parágrafos. O tipo legado Empresa usa o modelo de escolaridade já selecionado pelo botão. Tipos malformados retornam HTTP 400. O modelo oficial do histórico foi preservado.
+
+### Interface e desempenho
+
+- Estilos antigos ativavam o posicionamento fixo do menu público até 1160 px. O menu compacto agora segue o mesmo limite de 1020 px. A CI também revelou que o portal falhava sem a configuração inicial. A página usa textos de reserva nesse cenário.
+- Os botões de ações deixavam de mostrar ícones quando o CDN falhava. A geração local eliminou essa dependência em 14 templates. A inspeção de nove módulos em cinco resoluções cobriu 45 capturas, sem expansão horizontal da página nem exceções JavaScript detectadas pelo roteiro.
+- A paginação reutiliza as contagens das categorias. A consulta de auditoria passou de sete para seis instruções SQL. A medição pontual em produção para todas as categorias passou de 136,0 para 45,7 ms. Os tempos dependem da carga e do cache. O teste de regressão verifica a quantidade de consultas.
+
+### Evidências e limites
+
+- A suíte registrou 546 testes Django e 14 casos de navegador aprovados. A verificação adicional de rotas cobriu 93 nomes sem parâmetros e 44 com parâmetros sintéticos. Os testes distinguiram a indisponibilidade prevista do gateway isolado e o retorno de um anexo fictício. A varredura de GET não comprova todos os fluxos de gravação.
+- As regressões incluíram parâmetros anuais após 2030, filtros, acesso por módulo, alterações rotineiras sem senha, elevação protegida e redefinição com invalidação da sessão. Alterações ocorreram apenas nos bancos de teste.
+- A imagem do WA-AKG usada nos testes isolados corresponde à imagem ativa. Os casos verificaram política de histórico, mídia sob demanda, concorrência, validade do cache, isolamento e confirmação de desvinculação. Recuperar dados reais antigos depende da disponibilidade no dispositivo ou de arquivo íntegro. Não houve limpeza ou envio real.
+- Após a implantação, a prova com HTML gerado no serviço web, dados fictícios em memória e estáticos servidos pelo domínio confirmou três folhas A4. O conjunto de capturas sintéticas está no [workflow de navegador](https://github.com/Paulo-Andre/emeca/actions/runs/49004145273), sujeito à expiração dos artefatos.
+
 ## Etapa 1 — segurança, matrículas e interface compartilhada
 
 A revisão partiu da PR #57. A auditoria inicial cruzou rotas Django, verificação de módulos no middleware, templates de navegação, busca e edição de dados, downloads públicos e a renderização da Central de Usuários. A entrega preserva o esquema do banco e utiliza as estruturas existentes de RBAC e impressão.
