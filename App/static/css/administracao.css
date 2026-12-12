@@ -1,0 +1,94 @@
+/* Componentes compartilhados de tela. A folha dos documentos permanece independente. */
+body:has(> .sidebar) {
+  --school-bg:#f2f6fb;
+  --school-selection:#deedff;
+  --school-border:#dae5ef;
+  --school-surface-soft:#f5f9fe;
+}
+body > .sidebar .logo {border-bottom:1px solid #ffffff28;padding-bottom:14px}
+body > .sidebar .nav-item.active {box-shadow:inset 4px 0 #72b6fc}
+body > .sidebar .sidebar-subitem.active {background:#ffffff22;color:white}
+body > .sidebar .nav-section-label {letter-spacing:.09em;color:#b3d1f0}
+body > .sidebar :is(a,summary,button):focus-visible {outline:2px solid #ffd278;outline-offset:-3px}
+body > .sidebar .sidebar-subitem {line-height:1.3}
+body:has(> .sidebar) :is(.main,.site-manager-main,.users-main,.historico-main) {
+  font-family:Inter,system-ui,sans-serif;
+}
+body:has(> .sidebar) :is(.main > .header,.site-manager-header,.historico-page-header,.users-header) {
+  display:flex;gap:14px;align-items:center;margin-bottom:20px;
+}
+body:has(> .sidebar) :is(.main > .header,.site-manager-header,.historico-page-header,.users-header) :is(h1,h2) {
+  margin:0;font-size:clamp(21px,2vw,28px);line-height:1.2;font-weight:750;letter-spacing:-.025em;color:#173858;
+}
+body:has(> .sidebar) :is(.main > .header,.site-manager-header,.historico-page-header,.users-header) p {
+  font-size:14px;line-height:1.45;color:#4b647e;margin:4px 0 0;
+}
+body:has(> .sidebar) :is(.main > .header > .header-icon,.site-manager-header__icon,.historico-page-header__icon) {
+  width:46px;height:46px;flex:none;border-radius:13px;display:grid;place-items:center;background:#ddecff;color:#174c80;
+}
+body:has(> .sidebar) :is(.main > .card,.declaration-search-card,.manager-empty,.results-container) {
+  border:1px solid var(--school-border);border-radius:16px;background:white;box-shadow:none;
+}
+body:has(> .sidebar) :is(.main > .card,.declaration-search-card) {padding:clamp(16px,2vw,24px);margin-bottom:16px}
+body:has(> .sidebar) :is(.main > .card,.declaration-search-card) h3 {font-size:16px;margin:0 0 14px;font-weight:700}
+body:has(> .sidebar) main :is(input,textarea,select,button,a,summary):focus-visible {
+  outline:3px solid #3084ce;outline-offset:2px;
+}
+body:has(> .sidebar) main :is(.btn-primary,.manager-btn,.btn-add-student) {
+  border-radius:10px;min-height:42px;box-shadow:none;font-weight:650;
+}
+body:has(> .sidebar) :is(.results-container,.users-table,.manager-table) th {
+  background:#edf4fd;color:#264969;font-size:12px;letter-spacing:.035em;
+}
+body:has(> .sidebar) :is(.results-container,.users-table,.manager-table) tbody tr:hover {background:#f3f8ff}
+body:has(> .sidebar) :is(.site-manager-message,.errorlist,.alert,[role="alert"]) {overflow-wrap:anywhere;line-height:1.45}
+body:has(> .sidebar) form[aria-busy="true"] button[type="submit"] {opacity:.75;cursor:progress}
+body:has(> .sidebar) form[aria-busy="true"] button[type="submit"]::after {content:" …"}
+body:has(> .sidebar) dialog[open] {overscroll-behavior:contain;scroll-padding-block:20px}
+body.site-manager-page .periodo-filtros {display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.periodo-filtros a {color:#204e76;font-size:14px;font-weight:600;padding:10px 14px;background:white;border:1px solid #c5d8ed;border-radius:9px;text-decoration:none}
+.periodo-filtros a[aria-current],.periodo-filtros a:hover {background:#174d80;color:white;border-color:#174d80}
+body.declaration-page .main > .header {flex-direction:row;justify-content:flex-start}
+body.declaration-page .consulta-vazia {padding:32px 20px;display:grid;justify-items:center;gap:8px;text-align:center;font-size:14px;color:#4c647c}
+.consulta-vazia strong {font-size:16px;color:#16385b}
+body .main .card form[role=search] {
+  display:grid;grid-template-columns:minmax(164px,1fr) minmax(200px,3fr) auto;
+  gap:10px;align-items:start;
+}
+body .main .card form[role=search] :is(input,select,button) {width:100%;min-width:0;min-height:44px;margin:0}
+body .main .card form[role=search] #cpfStatus {grid-column:2;grid-row:2;margin:0}
+body .main .card form[role=search] #cpfStatus:empty {display:none}
+@media(max-width:720px) {
+  body .main .card form[role=search] {grid-template-columns:100%}
+  body .main .card form[role=search] #cpfStatus {grid-column:1;grid-row:auto}
+  body:has(> .sidebar) .main > .header {gap:10px}
+}
+@media(max-width:920px) {
+  body.declaration-page .results-container table,
+  body.declaration-page .results-container tbody {display:block;min-width:0;width:100%}
+  body.declaration-page .results-container thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  body.declaration-page .results-container tr[id^=linha-aluno],
+  body.declaration-page .results-container tr.form-row:not([style*="none"]) {display:block!important}
+  body.declaration-page .results-container tr[id^=linha-aluno] {padding:12px;border-top:1px solid var(--school-border)}
+  body.declaration-page .results-container tr td {display:block;width:100%;min-width:0;padding:8px;white-space:normal;overflow-wrap:anywhere;border:none}
+  body.declaration-page .results-container .acoes-celula {display:flex;flex-wrap:wrap;gap:6px}
+  body.declaration-page .results-container .student-row-actions {justify-content:flex-start;flex-wrap:wrap}
+}
+
+@media(max-width:680px) {
+  body:has(> .sidebar) .main.wa-management > .header {
+    display:grid;grid-template-columns:auto minmax(0,1fr);
+  }
+  body .wa-management .header .wa-header-actions {
+    grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;width:100%;margin:0;
+  }
+  body .wa-management .header .wa-header-actions a {flex:1;justify-content:center}
+  body.declaration-page .results-container .form-container {padding:12px;min-width:0}
+  body.declaration-page .form-row .form-actions {display:flex;flex-wrap:wrap}
+  body.declaration-page .form-row .input-group {min-width:0}
+}
+
+body.declaration-page .btn-decl .header-icon {flex:none;min-height:0;height:26px}
+@media(min-width:375px) and (max-width:680px) {
+  body.declaration-page .acoes-celula .btn-decl {flex:1;min-width:54px;padding-inline:2px}
+}

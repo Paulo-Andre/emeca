@@ -336,6 +336,62 @@ class QANavegadorLayoutTests(StaticLiveServerTestCase):
         pagina = contexto.new_page()
         return pagina
 
+    def test_painel_tema_navegacao_e_destaques(self):
+        pagina = self.abrir(1366, 768)
+        erros = []
+        pagina.on("pageerror", lambda e: erros.append(str(e)))
+        pagina.goto(self.live_server_url + reverse("secretaria_inicio"))
+        self.assertEqual(pagina.locator(".indicadores a").count(), 4)
+        self.assertEqual(pagina.locator(".indicadores .simbolo svg").count(), 4)
+        pagina.locator("#tema-painel").click()
+        pagina.reload()
+        self.assertEqual(pagina.locator("#tema-painel").get_attribute("aria-pressed"), "true")
+        Path("qa_screens").mkdir(exist_ok=True)
+        pagina.screenshot(path="qa_screens/painel-escuro.png", full_page=True)
+        pagina.locator("#tema-painel").click()
+        for largura in (1920, 1366, 1024, 768, 390):
+            pagina.set_viewport_size({"width": largura, "height": 844})
+            self.assertLessEqual(pagina.evaluate("document.documentElement.scrollWidth"), largura)
+            self.assertTrue(pagina.locator(".atalhos a").first.is_visible())
+            pagina.screenshot(path=f"qa_screens/painel-{largura}.png", full_page=True)
+        pagina.locator(".linha[href*='tipo=incompletos']").click()
+        self.assertIn("tipo=incompletos", pagina.url)
+        pagina.goto(self.live_server_url + "/")
+        pagina.locator("[data-carousel-next]").click()
+        self.assertEqual(pagina.locator("[data-slide]:not([inert])").count(), 1)
+        self.assertTrue(pagina.locator("[data-slide]").nth(1).is_visible())
+        pagina.locator(".mobile-menu-button").click()
+        pagina.locator(".site-nav-more summary").click()
+        pagina.keyboard.press("Escape")
+        self.assertTrue(pagina.locator(".site-nav-more summary").evaluate("e => document.activeElement === e"))
+        self.assertEqual(erros, [])
+
+    def test_declaracoes_modal_e_linha_de_aluno(self):
+        from usuarioSec.models import declaracao
+        declaracao.objects.create(nomeDoAluno="Aluno fictício de navegador")
+        pagina = self.abrir(390, 844)
+        self.navegar(pagina, "telaDeclaracao")
+        pagina.locator(".btn-add-student").click()
+        modal = pagina.locator("#modalAluno")
+        self.assertTrue(modal.evaluate("e => e.matches(':modal')"))
+        Path("qa_screens").mkdir(exist_ok=True)
+        self.assertTrue(modal.evaluate("""e => {
+            const salvar = e.querySelector('button[type=submit]').getBoundingClientRect();
+            return salvar.bottom <= e.getBoundingClientRect().bottom && e.scrollWidth <= e.clientWidth;
+        }"""))
+        pagina.screenshot(path="qa_screens/declaracao-novo.png")
+        pagina.keyboard.press("Escape")
+        self.assertFalse(modal.is_visible())
+        pagina.locator("#campoBusca").fill("Aluno fictício")
+        pagina.locator(".declaration-search-form button[type=submit]").click()
+        pagina.locator(".btn-decl").first.click()
+        pagina.locator("tr.form-row").wait_for()
+        self.assertEqual(pagina.locator('tr.form-row input[value="None"]').count(), 0)
+        for largura in (390, 768, 1366):
+            pagina.set_viewport_size({"width": largura, "height": 844})
+            self.assertLessEqual(pagina.locator(".results-container").evaluate("e=>e.scrollWidth-e.clientWidth"), 1)
+            pagina.screenshot(path=f"qa_screens/declaracao-edicao-{largura}.png", full_page=True)
+
     def test_portal_menu_sem_sobreposicao(self):
         with patch("site_publico.views._config", return_value=None):
             self.assertContains(self.client.get("/"), "A escola é um espaço de aprendizagem")

@@ -2266,6 +2266,8 @@
     chatSearch.addEventListener("input", renderChats);
     if (new URLSearchParams(window.location.search).get("grupos") === "1") {
       setGroupFilter(true);
+    } else if (new URLSearchParams(window.location.search).get("nao_lidas") === "1") {
+      filterUnreadChats.click();
     }
     document.getElementById("refreshChats").addEventListener("click", () => refreshChats(true));
     loadMoreChatsButton.addEventListener("click", () => refreshChats(true, true));

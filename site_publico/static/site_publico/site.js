@@ -28,8 +28,13 @@
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      more?.removeAttribute("open");
-      closeMenu();
+      if (more?.open) {
+        more.open = false;
+        more.querySelector("summary")?.focus();
+      } else if (nav?.classList.contains("is-open")) {
+        closeMenu();
+        menuButton?.focus();
+      }
     }
   });
 
@@ -54,6 +59,7 @@
       slides.forEach((slide, i) => {
         const active = i === index;
         slide.classList.toggle("is-active", active);
+        slide.inert = !active;
         slide.setAttribute("aria-hidden", active ? "false" : "true");
       });
       dots.forEach((dot, i) => {

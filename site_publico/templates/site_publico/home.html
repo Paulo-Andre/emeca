@@ -80,6 +80,7 @@
       {% endif %}
     </div>
 
+    <div class="carousel-tools" role="group" aria-label="Navegar pelos destaques">
     <button class="carousel-arrow carousel-arrow--prev" type="button" data-carousel-prev aria-label="Destaque anterior">
       <i data-lucide="chevron-left"></i>
     </button>
@@ -100,6 +101,7 @@
         <button type="button" data-carousel-dot="0" class="active" aria-label="Destaque 1"></button>
         <button type="button" data-carousel-dot="1" aria-label="Destaque 2"></button>
       {% endif %}
+    </div>
     </div>
   </div>
 </section>
@@ -141,6 +143,7 @@
 </section>
 {% endif %}
 
+{% if paginas_ativas.boletim or paginas_ativas.matricula or paginas_ativas.atividades or paginas_ativas.documentos or paginas_ativas.contato %}
 <section class="section home-services">
   <div class="section-heading">
     <span class="section-kicker">{{ secoes_site.home_acesso.rotulo|default:"Acesso rápido" }}</span>
@@ -196,6 +199,8 @@
     {% endif %}
   </div>
 </section>
+
+{% endif %}
 
 <section class="section school-model">
   <div class="school-model__intro">

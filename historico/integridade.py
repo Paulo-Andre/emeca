@@ -38,7 +38,7 @@ def _linhas(queryset, tipo, *, nome, codigo, ano=None, serie=None):
     )
 
 
-def consultar_integridade(filtros):
+def consultas_integridade(filtros):
     registros = RegistroAcademico.objects.all()
     ano = filtros.get("ano")
     serie = filtros.get("serie")
@@ -79,7 +79,7 @@ def consultar_integridade(filtros):
         Nota.objects.filter(registro_id=OuterRef("pk"))
         .alias(valor_limpo=Trim("valor")).exclude(valor_limpo__in=("", "-", "*"))
     )
-    consultas = {
+    return {
         "incompletos": _linhas(alunos_incompletos, "incompletos", **dados_aluno),
         "sem_notas": _linhas(registros.filter(~Exists(notas_preenchidas)), "sem_notas", **dados_registro),
         "sem_matriz": _linhas(registros.filter(matriz_curricular__isnull=True), "sem_matriz", **dados_registro),
@@ -89,6 +89,10 @@ def consultar_integridade(filtros):
         ),
         "invalidos": _linhas(alunos.exclude(nome_limpo__regex=sem_letras), "invalidos", **dados_aluno),
     }
+
+
+def consultar_integridade(filtros):
+    consultas = consultas_integridade(filtros)
     ordem = {
         "nome": ("audit_nome", "-audit_ano"),
         "-nome": ("-audit_nome", "-audit_ano"),

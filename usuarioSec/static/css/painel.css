@@ -1,0 +1,71 @@
+body.painel-secretaria {
+  --fundo:#f2f6fb; --papel:white; --texto:#122f50; --suave:#53697e;
+  --risco:#dce5ee; --azul:#155fa1; --gelo:#edf5ff;
+  background:var(--fundo)!important;
+}
+body.painel-escuro {
+  --fundo:#0f1e31; --papel:#182b42; --texto:#ebf4ff; --suave:#b4c9df;
+  --risco:#334960; --azul:#96d4ff; --gelo:#253e59;
+}
+.painel {
+  min-width:0; flex:1; width:100%; max-width:1520px; margin:0 auto;
+  padding:clamp(16px,2.1vw,36px); color:var(--texto); font-size:14px;
+  display:grid; grid-template-columns:minmax(0,1fr); align-content:start;
+  --espaco:clamp(14px,1.5vw,24px); gap:var(--espaco); overflow-wrap:anywhere;
+}
+.painel :is(h1,h2,h3,p) {margin:0; color:inherit; line-height:1.24}
+.painel h1 {font-size:24px;letter-spacing:-.03em}
+.painel a {text-decoration:none;color:inherit}
+.painel :is(a,button):focus-visible {outline:3px solid var(--azul);outline-offset:2px}
+.painel svg:not(.livros) {width:19px;height:19px;flex:none}
+.painel-barra,.boas-vindas,.boas-vindas p,.painel-bloco h2,.linha,.atalhos a,#tema-painel {display:flex;align-items:center;gap:10px}
+.painel-barra,.boas-vindas {justify-content:space-between}
+#tema-painel {font:inherit;color:var(--texto);background:var(--papel);border:1px solid var(--risco);padding:9px 13px;border-radius:24px;cursor:pointer}
+#tema-painel[aria-pressed=true] {color:var(--azul);border-color:currentColor}
+.boas-vindas {
+  background:linear-gradient(107deg,#103760,#165591 72%,#2365a6);color:white;
+  padding:0 clamp(20px,2.6vw,44px);border-radius:18px;min-height:148px;
+}
+.boas-vindas>div {padding:22px 0}
+.boas-vindas h2 {font-size:clamp(26px,2.5vw,36px);letter-spacing:-.035em;margin-bottom:10px}
+.boas-vindas p {color:#e2f1ff}
+.boas-vindas span {display:inline-block;margin-top:12px;background:#ffffff20;border-radius:6px;padding:5px 10px;font-weight:600;font-size:13px}
+.livros {width:34%;max-width:355px;align-self:flex-end;flex:none}
+.indicadores,.painel-colunas,.painel-lateral,.atalhos {display:grid;gap:var(--espaco);align-items:start}
+.indicadores {grid-template-columns:repeat(auto-fit,minmax(195px,1fr));align-items:stretch;gap:14px}
+.indicadores>a,.painel .painel-bloco {border:1px solid var(--risco);border-radius:16px;background:var(--papel);padding:var(--espaco)}
+.indicadores>a {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 9px;padding:16px}
+.indicadores .simbolo {display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#e1efff;color:#1e5fa9}
+.indicadores>a:nth-child(2) .simbolo {background:#d9f7f0;color:#067263}
+.indicadores>a:nth-child(3) .simbolo {background:#eeebff;color:#5445aa}
+.indicadores>a:nth-child(4) .simbolo {background:#fff1d7;color:#915300}
+.indicadores b,.indicadores small {grid-column:1/-1}
+.indicadores b {font-size:30px;letter-spacing:-.03em;margin-top:4px;line-height:1.1}
+.painel small,.linha time,.indicadores>a>svg {font-size:13px;color:var(--suave);display:block}
+.painel-colunas {grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr))}
+.painel-bloco h2 {font-size:18px;margin-bottom:14px;letter-spacing:-.02em}
+.painel-bloco svg {color:var(--azul)}
+.painel-bloco h3 {font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--suave);margin:21px 0 10px}
+.linha {border-top:1px solid var(--risco);padding:9px 0;min-height:44px}
+.linha small {margin-top:3px}
+.linha b,.linha time {margin-left:auto;font-variant-numeric:tabular-nums}
+.linha time {text-align:right;font-size:12px;min-width:76px}
+.linha b {border-radius:8px;background:var(--gelo);color:var(--azul);min-width:32px;padding:4px 8px;text-align:center}
+.linha .atencao {color:#834801;background:#fff0cd}
+.atalhos {grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:9px;align-items:stretch}
+.atalhos a {border-radius:10px;border:1px solid var(--risco);min-height:44px;padding:9px 12px;font-size:13px;font-weight:600}
+.painel a:hover {background:var(--gelo);color:var(--azul);border-color:var(--azul)}
+@media(max-width:860px){
+  .indicadores {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .indicadores>a:only-child {grid-column:1/-1}
+}
+@media(max-width:580px){
+  .livros,.indicadores>a>svg {display:none}
+  .indicadores {gap:10px}
+  .indicadores>a {display:flex;flex-direction:column;align-items:start;padding:12px;font-size:13px}
+  .indicadores b {margin-top:auto}
+  .indicadores small {font-size:12px}
+  .painel h1 {font-size:21px}
+  .boas-vindas {min-height:116px}
+  #tema-painel {font-size:13px}
+}

@@ -4,7 +4,7 @@ from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 
-from .access_control import usuario_tem_modulo
+from .access_control import acessos_da_requisicao
 from .security_rate_limit import consumir_limite, ip_cliente, limpar_limite
 
 
@@ -192,10 +192,9 @@ class ModuleAccessMiddleware:
         if request.path.startswith(self.PUBLIC_EXCEPTIONS):
             return self.get_response(request)
 
-        strict = getattr(settings, "EMECA_RBAC_STRICT", True)
         for modulo, prefixos in self.MODULE_PREFIXES:
             if request.path.startswith(prefixos):
-                if not usuario_tem_modulo(request.user, modulo, strict=strict):
+                if not acessos_da_requisicao(request).get(modulo, False):
                     return HttpResponseForbidden(
                         "Você não possui permissão para acessar este módulo."
                     )

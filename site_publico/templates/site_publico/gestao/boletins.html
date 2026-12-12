@@ -6,7 +6,7 @@
 
 {% block content %}
 <div class="manager-toolbar">
-  <a class="manager-back" href="{% url 'dashboard' %}"><i data-lucide="arrow-left"></i> Voltar</a>
+  <a class="manager-back" href="{% url 'entrada' %}"><i data-lucide="arrow-left"></i> Voltar</a>
   <div class="bulletin-manager-actions">
     <a class="manager-btn manager-btn--primary" href="{% url 'site_publico:gestao_boletim_importar' %}">
       <i data-lucide="file-spreadsheet"></i> Importar boletim
@@ -32,6 +32,10 @@
     <div>
       <span class="manager-kicker">Períodos cadastrados</span>
       <h2>Boletins por turma</h2>
+      <nav class="periodo-filtros" aria-label="Publicação">
+        <a href="{% url 'site_publico:gestao_boletins' %}"{% if not pendentes %} aria-current="page"{% endif %}>Todos</a>
+        <a href="?pendentes=1"{% if pendentes %} aria-current="page"{% endif %}>Aguardando publicação</a>
+      </nav>
     </div>
   </div>
 
@@ -52,8 +56,8 @@
             {% if periodo.regente %}<small>Regente: {{ periodo.regente }}</small>{% endif %}
           </div>
           <div class="bulletin-manager-period__stats">
-            <span><strong>{{ periodo.boletins.count }}</strong> alunos</span>
-            <span><strong>{{ periodo.disciplinas.count }}</strong> disciplinas</span>
+            <span><strong>{{ periodo.alunos_total }}</strong> alunos</span>
+            <span><strong>{{ periodo.disciplinas_total }}</strong> disciplinas</span>
           </div>
           <a class="manager-btn manager-btn--secondary" href="{% url 'site_publico:gestao_boletim_periodo' periodo.pk %}">
             Editar alunos e notas <i data-lucide="arrow-right"></i>
@@ -61,6 +65,8 @@
         </article>
       {% endfor %}
     </div>
+  {% elif pendentes %}
+    <div class="manager-empty"><strong>Nenhum boletim aguardando publicação.</strong></div>
   {% else %}
     <div class="manager-empty">
       <i data-lucide="notebook-tabs"></i>

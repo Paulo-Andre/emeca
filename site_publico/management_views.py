@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Count, Max
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -101,13 +101,15 @@ def gestao_inicio(request):
 
 @login_required
 def gestao_boletins(request):
-    periodos = (
-        PeriodoBoletim.objects
-        .prefetch_related("disciplinas", "boletins")
-        .all()
-    )
+    pendentes = request.GET.get("pendentes") == "1"
+    periodos = PeriodoBoletim.objects.annotate(
+        alunos_total=Count("boletins", distinct=True),
+        disciplinas_total=Count("disciplinas", distinct=True),
+    ).order_by(*PeriodoBoletim._meta.ordering)
+    if pendentes:
+        periodos = periodos.filter(publicado=False, alunos_total__gt=0)
     return render(request, "site_publico/gestao/boletins.html", {
-        "periodos": periodos,
+        "periodos": periodos, "pendentes": pendentes,
     })
 
 

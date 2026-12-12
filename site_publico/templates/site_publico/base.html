@@ -5,14 +5,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="{% block meta_description %}Site oficial da Escola Municipal Egídio Cordeiro Aquino.{% endblock %}">
-  <meta name="theme-color" content="#214632">
+  <meta name="theme-color" content="#173858">
   <title>{% block title %}E. M. Egídio Cordeiro Aquino{% endblock %}</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
   <script src="{% static 'js/icones-emeca.js' %}?v=20261212-01"></script>
   <link rel="stylesheet" href="{% static 'site_publico/site.css' %}?v=20261212-menu-01">
-  <link rel="stylesheet" href="{% static 'site_publico/portal-editorial.css' %}?v=20261210-qualidade-02" media="screen">
+  <link rel="stylesheet" href="{% static 'site_publico/portal-editorial.css' %}?v=20261212-painel-01" media="screen">
   {% block extra_head %}{% endblock %}
 </head>
 <body class="public-site">
@@ -93,6 +93,7 @@
           </a>
           {% endif %}
 
+          {% if paginas_ativas.galeria or paginas_ativas.documentos or paginas_ativas.faq or paginas_ativas.contato %}
           <details class="site-nav-more{% if request.resolver_match.url_name == 'galeria' or request.resolver_match.url_name == 'album' or request.resolver_match.url_name == 'documentos' or request.resolver_match.url_name == 'faq' or request.resolver_match.url_name == 'contato' %} active{% endif %}">
             <summary>
               <i data-lucide="ellipsis"></i>
@@ -107,6 +108,7 @@
               <a href="{% url 'login' %}"><i data-lucide="lock-keyhole"></i><span><strong>Área Interna</strong><small>Acessar a Secretaria Digital</small></span></a>
             </div>
           </details>
+          {% endif %}
     </nav>
 
     <div class="site-nav-accent" aria-hidden="true">
@@ -173,7 +175,7 @@
     </div>
   </footer>
 
-  <script src="{% static 'site_publico/site.js' %}?v=20261208-editorial-02" defer></script>
+  <script src="{% static 'site_publico/site.js' %}?v=20261212-painel-01" defer></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>
