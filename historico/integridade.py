@@ -102,12 +102,16 @@ def consultar_integridade(filtros):
         primeira, *restantes = consultas.values()
         resultados = primeira.union(*restantes, all=True)
     resultados = resultados.order_by(*ordem.get(filtros.get("ordem"), ordem["nome"]), "audit_tipo", "audit_id")
-    pagina = Paginator(resultados, 25).get_page(filtros.get("pagina"))
     rotulos = dict(TIPOS_INTEGRIDADE)
     cards = [
         {"tipo": chave, "rotulo": rotulos[chave], "total": consulta.count()}
         for chave, consulta in consultas.items()
     ]
+    # UNION ALL preserva cada ocorrência, inclusive quando há mais de uma por aluno.
+    # Reutilizar as cinco contagens evita repetir o COUNT da consulta paginada.
+    paginador = Paginator(resultados, 25)
+    paginador.count = sum(c["total"] for c in cards if tipo not in consultas or c["tipo"] == tipo)
+    pagina = paginador.get_page(filtros.get("pagina"))
     for linha in pagina:
         linha["rotulo"] = rotulos[linha["audit_tipo"]]
     return pagina, cards
