@@ -337,8 +337,12 @@ class QANavegadorLayoutTests(StaticLiveServerTestCase):
         return pagina
 
     def test_portal_menu_sem_sobreposicao(self):
+        with patch("site_publico.views._config", return_value=None):
+            self.assertContains(self.client.get("/"), "A escola é um espaço de aprendizagem")
         pagina = self.abrir(1024, 768)
-        pagina.goto(self.live_server_url + "/")
+        resposta = pagina.goto(self.live_server_url + "/")
+        self.assertEqual(resposta.status, 200)
+        self.assertEqual(pagina.url, self.live_server_url + "/")
         menu = pagina.locator("#menu-principal")
         botao = pagina.locator(".mobile-menu-button")
         for largura in (1024, 1021, 1160, 1161, 1020, 390):

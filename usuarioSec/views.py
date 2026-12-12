@@ -407,39 +407,32 @@ def imprimirDeclaracao(request, id):
             raise ValueError("Objeto JSON esperado")
     except (ValueError, UnicodeDecodeError, TypeError):
         return JsonResponse({"status": "erro", "mensagem": "Dados inválidos."}, status=400)
+    # A opção Empresa da tela de declarações emite o modelo oficial de escolaridade.
+    modelo = {
+        "Escolaridade": "declaracoes/escolaridade.html",
+        "Transferência": "declaracoes/transferencia.html",
+        "Bolsa Família": "declaracoes/bolsaFamilia.html",
+        "Empresa": "declaracoes/escolaridade.html",
+        "Comparecimento": "declaracoes/comparecimento.html",
+    }
     tipo = data.get("tipo")
-    nasc_str = data.get("nasc")
+    if not isinstance(tipo, str) or tipo not in modelo:
+        return JsonResponse({"status": "erro", "mensagem": "Tipo de declaração inválido."}, status=400)
 
-    try:
-        nasc_formatado = datetime.strptime(nasc_str, "%Y-%m-%d").strftime("%d / %m / %Y")
-    except:
-        nasc_formatado = ""
-    # DATA REUNIÃO
-    datareuniao_str = data.get("datareuniao")
-    try:
-        datareuniao = datetime.strptime(datareuniao_str, "%Y-%m-%d").date()
-    except:
-        datareuniao = None
+    def converter(campo, formato):
+        try:
+            return datetime.strptime(data.get(campo), formato)
+        except (ValueError, TypeError):
+            return None
 
-    # HORÁRIOS
-    horarioin_str = data.get("horarioin")
-    horariofim_str = data.get("horariofim")
-    
-    try:
-        horarioin = datetime.strptime(horarioin_str, "%H:%M").time()
-    except:
-        horarioin = None
-    
-    try:
-        horariofim = datetime.strptime(horariofim_str, "%H:%M").time()
-    except:
-        horariofim = None
-        
-       
-    
+    nascimento = converter("nasc", "%Y-%m-%d")
+    reuniao = converter("datareuniao", "%Y-%m-%d")
+    inicio = converter("horarioin", "%H:%M")
+    fim = converter("horariofim", "%H:%M")
+
     contexto = {
         "nome": data.get("nome"),
-        "nasc": nasc_formatado,
+        "nasc": nascimento.strftime("%d / %m / %Y") if nascimento else "",
         "naturalidade": data.get("naturalidade"),
         "serie": (str(data.get("serie") or "").strip().split("º")[0].split(" ")[0]),
         "mae": data.get("mae"),
@@ -450,23 +443,13 @@ def imprimirDeclaracao(request, id):
         "data_atual": timezone.now(),
         "mostrar_assinatura": str(data.get("assinatura")).lower() == "true",
         "mostrar_carimbo": str(data.get("carimbo")).lower() == "true",
-        "horarioin": horarioin,
-        "horariofim": horariofim,
-        "datareuniao": datareuniao,
+        "horarioin": inicio.time() if inicio else None,
+        "horariofim": fim.time() if fim else None,
+        "datareuniao": reuniao.date() if reuniao else None,
     }
-    mapa_templates = {
-    "Escolaridade": "declaracoes/escolaridade.html",
-    "Transferência": "declaracoes/transferencia.html",
-    "Bolsa Família": "declaracoes/bolsaFamilia.html",
-    "Empresa": "declaracoes/empresa.html",
-    "Comparecimento": "declaracoes/comparecimento.html",
-    }
+    return render(request, modelo[tipo], contexto)
 
-    template = mapa_templates.get(tipo)
-    if not template:
-        return JsonResponse({"status": "erro", "mensagem": "Tipo de declaração inválido."}, status=400)
 
-    return render(request, template, contexto)
 @require_POST
 def deletar_aluno_declaracao(request, id):
     aluno = get_object_or_404(declaracao, id=id)
