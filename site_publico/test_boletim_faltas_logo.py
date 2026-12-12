@@ -133,6 +133,10 @@ class PDFBoletimSimboloTests(TestCase):
         arquivo = gerar_pdf_boletim(boletim)
         with pdfplumber.open(BytesIO(arquivo.getvalue())) as pdf:
             self.assertTrue(pdf.pages)
+            for titulo in ("COMPONENTE CURRICULAR", "NOTA"):
+                resultado = pdf.pages[0].search(titulo, regex=False)[0]
+                for letra in resultado["chars"]:
+                    self.assertEqual(tuple(letra["non_stroking_color"]), (1, 1, 1), titulo)
             self.assertGreater(
                 len(pdf.pages[0].images), 0,
                 "O PDF deve embutir o símbolo como imagem no cabeçalho.",

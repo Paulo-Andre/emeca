@@ -202,7 +202,7 @@
     <div>
       <span class="section-kicker">{{ secoes_site.home_modelo.rotulo|default:"Nossa escola" }}</span>
       <h2>{{ config_site.home_titulo|default:"Um espaço para aprender, conviver e crescer" }}</h2>
-      <p>{{ config_site.home_texto|default:config_site.apresentacao|default:"A escola é um espaço de aprendizagem, convivência e desenvolvimento. Nosso objetivo é aproximar estudantes, famílias e comunidade em torno de uma educação pública acolhedora, responsável e participativa." }}</p>
+      <p>{% firstof config_site.home_texto config_site.apresentacao "A escola é um espaço de aprendizagem, convivência e desenvolvimento. Nosso objetivo é aproximar estudantes, famílias e comunidade em torno de uma educação pública acolhedora, responsável e participativa." %}</p>
       {% if paginas_ativas.escola %}
         <a class="button button--soft" href="{% url 'site_publico:escola' %}">
           Conheça mais sobre a escola
@@ -213,7 +213,7 @@
 
     <div class="school-model__mark" aria-hidden="true">
       <i data-lucide="school"></i>
-      <span>{{ secoes_site.home_modelo.texto|default:config_site.subtitulo|default:"Educação pública com participação e cuidado" }}</span>
+      <span>{% firstof secoes_site.home_modelo.texto config_site.subtitulo "Educação pública com participação e cuidado" %}</span>
     </div>
   </div>
 

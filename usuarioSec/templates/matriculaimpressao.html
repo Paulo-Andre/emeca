@@ -5,132 +5,31 @@
 {% load static %}
 <title>Ficha de Matrícula</title>
 
-<style>
-
-@page{
-size:A4;
-
-}
-
-body{
-font-family:Arial, Helvetica, sans-serif;
-font-size:10px;
-padding:2mm 5mm 0 2mm;
-
-}
-
-table{
-width:100%;
-border-collapse:collapse;
-margin:auto;
-
-}
-
-td{
-border:1px solid #000;
-padding:3px;
-vertical-align:top;
-font-weight:500;
-}
-
-
-.header{
-text-align:center;
-font-weight:bold;
-font-size:13px;
-}
-
-.section>td{
-background:#87CEFA;
-font-weight:bold;
-text-align:center;
-font-size: 15px;
-padding: 0;
-}
-.section2>td{
-background:#87CEFA;
-font-weight:bold;
-text-align:center;
-font-size: 13px;
-padding: 0;
-}
-
-
-
-.label{
-font-weight:bold;
-font-size:10px;
-}
-
-.checkbox{
-display:inline-block;
-width:10px;
-height:10px;
-border:1px solid #000;
-margin-right:4px;
-}
-
-.field{
-
-  font-size: 12px;
-}
-tr,td{
-    height:25px;
-}
-
-.page-break{
-page-break-before:always;
-margin-top: 10mm;
-}
-
-.print{
-position:fixed;
-right:10px;
-top:10px;
-padding:10px 20px;
-}
-.header img, .autor{
-width:100%;
-height:auto;
-}
-.titulo{
-  font-size:medium;
-  font-weight: bold;
-}
-@media print{
-.print{display:none}
-*{
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-    }
-}
-
-</style>
+<link rel="stylesheet" href="{% static 'css/matricula-impressao.css' %}?v=20261211-01">
 
 </head>
 
 <body>
 
-<button class="print" onclick="window.print()">IMPRIMIR</button>
+<button class="imprimir-ficha" type="button" onclick="window.print()">Imprimir</button>
+<main class="ficha">
+<section class="ficha-parte" aria-labelledby="titulo-ficha">
 
 <table>
     <colgroup>
-<col style="width:16.66%">
-<col style="width:16.66%">
-<col style="width:16.66%">
-<col style="width:16.66%">
-<col style="width:16.66%">
-<col style="width:16.66%">
+<col span="6">
 </colgroup>
-
+<thead>
 <tr>
 <td colspan="6" class="header">
 
-<img src="{% static 'imagens/timbragem.jpeg' %}" alt="">
-<p class="titulo">FICHA DE MATRÍCULA 1º AO 5º ANO FUNDAMENTAL I</p>
+<img src="{% static 'imagens/timbragem.jpeg' %}" class="timbragem" alt="Timbragem da escola">
+<h1 class="titulo" id="titulo-ficha">FICHA DE MATRÍCULA 1º AO 5º ANO FUNDAMENTAL I</h1>
 
 </td>
 </tr>
+</thead>
+<tbody>
 <tr class="section">
 <td colspan="6">DADOS DO ALUNO</td>
 </tr>
@@ -153,34 +52,34 @@ height:auto;
 
 <tr>
 <td colspan="1">RG:<div class="field">{{aluno.rgAluno}}</div></td>
-<td colspan="3">DATA EXP./ORGÃO EMISSOR-UF:<div class="field">{{aluno.dataExpedicaoAluno|date:'d-m-Y' }} / {{ aluno.orgaoEmissorAluno }}  </div></td >
-<td colspan="2">RAÇA/COR:<div class="field">{{aluno.racaCorDoAluno}}</div></b></td>
+<td colspan="3">DATA EXP./ORGÃO EMISSOR-UF:<div class="field">{{ documentos.expedicaoAluno }}</div></td>
+<td colspan="2">RAÇA/COR:<div class="field">{{aluno.racaCorDoAluno}}</div></td>
 </tr>
 
-<tr>
-<td colspan="3">POSSUI ALGUM TIPO DE ALERGIA?<br> <div class="field">
+<tr class="linha-descritiva">
+<td colspan="3">POSSUI ALGUM TIPO DE ALERGIA?<div class="field">
     {% if aluno.alergiaAluno == "SIM" %}
-     Sim -  {{ aluno.descricaoAlergia}}
-    {% else %}
+     Sim{% if aluno.descricaoAlergia %} - {{ aluno.descricaoAlergia|linebreaksbr }}{% endif %}
+    {% elif aluno.alergiaAluno == "NAO" %}
       Não
     {% endif %}
   </div> </td>
-<td colspan="3">POSSUI LAUDO?ESPECIFIQUE O LAUDO: <div class="field">
+<td colspan="3">POSSUI LAUDO? ESPECIFIQUE O LAUDO:<div class="field">
     {% if aluno.laudoAluno == "SIM" %}
-     Sim -  {{ aluno.descricaoLaudo}}
-    {% else %}
+     Sim{% if aluno.descricaoLaudo %} - {{ aluno.descricaoLaudo|linebreaksbr }}{% endif %}
+    {% elif aluno.laudoAluno == "NAO" %}
       Não
     {% endif %}
   </div></td>
 </tr>
 
-<tr>
+<tr class="linha-descritiva">
 <td colspan="2">
   BENEFÍCIOS SOCIAIS:
   <div class="field">
     {% if aluno.recebeBeneficioAluno == "SIM" %}
-     Sim -  {{ aluno.descricaoBeneficio }}
-    {% else %}
+     Sim{% if aluno.descricaoBeneficio %} - {{ aluno.descricaoBeneficio|linebreaksbr }}{% endif %}
+    {% elif aluno.recebeBeneficioAluno == "NAO" %}
       Não
     {% endif %}
   </div>
@@ -188,8 +87,8 @@ height:auto;
 <td colspan="4">IRMÃO NA ESCOLA:<div class="field">
   
 {% if aluno.temIrmaosEscola == "SIM" %}
-    {{ aluno.nomeIrmao}}
-    {% else %}
+    {{ aluno.nomeIrmao|default:"Sim" }}
+    {% elif aluno.temIrmaosEscola == "NAO" %}
       Não
     {% endif %}
 </div></td>
@@ -207,10 +106,10 @@ height:auto;
 <td colspan="2"><b>NOME DA MÃE:</b><div class="field">{{aluno.nomeMae}}</div></td>
 <td colspan="1">DATA DE NASCIMENTO:<div class="field">{{aluno.dataDeNascimentoMae|date:'d-m-Y' }}</div></td>
 <td colspan="1">NACIONALIDADE: <div class="field">{{aluno.nacionalidadeMae }}</div></td>
-<td colspan="2">NATURALIDADE/UF:<div class="field">{{aluno.natularidadeMae}} / {{aluno.ufMae}}</div></td>
+<td colspan="2">NATURALIDADE/UF:<div class="field">{{ documentos.naturalidadeMae }}</div></td>
 </tr>
 <tr>
-<td colspan="2">RG/DATA EXP (MÃE) / EMISSOR-UF:<div class="field">{{ aluno.rgMae }} / {{ aluno.dataExpedicaoMae|date:'d-m-Y' }} / {{ aluno.orgaoEmissorMae }}</div></td>
+<td colspan="2">RG/DATA EXP (MÃE) / EMISSOR-UF:<div class="field">{{ documentos.rgMae }}</div></td>
 <td colspan="1">CPF:<div class="field">{{ aluno.cpfMae}}</div></td>
 <td colspan="1">PROFISSÃO:<div class="field">{{aluno.profissaoMae}}</div></td>
 <td colspan="1">TELEFONE:<div class="field">{{ aluno.telefoneMae}}</div></td>
@@ -223,10 +122,10 @@ height:auto;
 <b>NOME DO PAI:</b><div class="field">{{aluno.nomePai}}</div></td>
 <td colspan="1">DATA DE NASCIMENTO:<div class="field">{{aluno.dataDeNascimentoPai|date:'d-m-Y' }}</div></td>
 <td colspan="1">NACIONALIDADE: <div class="field">{{aluno.nacionalidadePai }}</div></td>
-<td colspan="2">NATURALIDADE/UF:<div class="field">{{aluno.natularidadePai}} / {{aluno.ufPai}}</div></td>
+<td colspan="2">NATURALIDADE/UF:<div class="field">{{ documentos.naturalidadePai }}</div></td>
 </tr>
 <tr>
-<td colspan="2">RG/DATA EXP (PAI) / EMISSOR-UF:<div class="field">{{aluno.rgPai}} / {{ aluno.dataExpedicaoPai|date:'d-m-Y' }} / {{aluno.orgaoEmissorPai  }}</div></td>
+<td colspan="2">RG/DATA EXP (PAI) / EMISSOR-UF:<div class="field">{{ documentos.rgPai }}</div></td>
 <td colspan="1">CPF:<div class="field">{{aluno.cpfPai}}</div></td>
 <td colspan="1">PROFISSÃO:<div class="field">{{aluno.profissaoPai}}</div></td>
 <td colspan="1">TELEFONE:<div class="field">{{aluno.telefonePai}}</div></td>
@@ -252,12 +151,9 @@ height:auto;
 </tr>
 
 <tr>
-<td colspan="3">RG/DATA EXP (RESP) / EMISSOR-UF:<div class="field">{{aluno.rgResponsavel}} / {{ aluno.dataExpedicaoResponsavel|date:'d-m-Y' }} / {{aluno.orgaoEmissorResponsavel}}</div></td>
+<td colspan="3">RG/DATA EXP (RESP) / EMISSOR-UF:<div class="field">{{ documentos.rgResponsavel }}</div></td>
 <td colspan="1"> TELEFONE:<div class="field">{{ aluno.telefoneResponsavel}}</div></td>
 <td colspan="2">WHATSAPP:<div class="field">{{ aluno.whatsappResponsavel}}</div></td>
-</tr>
-  
-
 </tr>
 <tr class="section">
 <td colspan="6">OUTROS TELEFONES</td>
@@ -293,112 +189,115 @@ height:auto;
 <td colspan="6"> MUDANÇA DE ENDEREÇO</td>
 </tr>
 
-<tr>
+<tr class="preenchimento">
 <td colspan="3">RUA:</td>
 <td colspan="2">BAIRRO:</td>
 <td colspan="1">CEP:</td>
 </tr>
   
-<tr>
+<tr class="preenchimento">
 <td colspan="3">CIDADE:</td>
 <td colspan="3">TIPO DE MORADIA:</td>
 </tr>
 
+</tbody>
+<tbody class="matricula-assinaturas">
 <tr class="section">
 <td colspan="6">MATRÍCULA</td>
 </tr>
 
-<tr>
+<tr class="preenchimento">
 <td colspan="2">ANO/PERÍODO:</td>
 <td>DATA MATRÍCULA:</td>
-<td colspan="3" style="font-size: 15px; font-weight: 900;">TURNO: ( ) M  ( ) V </td>
+<td colspan="3" >TURNO: ( ) M  ( ) V </td>
 </tr>
 
 <tr>
-<td colspan="6">ESCOLA DE ORIGEM:<div class="field"> {% if aluno.escolaAnteriorAluno  %}
-      {{ aluno.escolaAnteriorAluno}}
-    {% else %}
-    
-    {% endif %}</div></td>
+<td colspan="6">ESCOLA DE ORIGEM:<div class="field">{{ aluno.escolaAnteriorAluno }}</div></td>
 </tr>
 
-<tr style="height:50px">
+<tr class="assinaturas">
 <td colspan="3">ASS. DO RESPONSÁVEL:</td>
 <td colspan="3">ASS. DO FUNCIONÁRIO:</td>
 </tr>
 
+</tbody>
 </table>
-<div class="page-break"></div>
+</section>
+
+<section class="ficha-parte" aria-label="Renovações, histórico e observações">
 <table>
-<colgroup>
-<col style="width:16.66%">
-<col style="width:16.66%">
-<col style="width:16.66%">
-<col style="width:16.66%">
-<col style="width:16.66%">
-<col style="width:16.66%">
-</colgroup>
+<colgroup><col span="6"></colgroup>
 
+<tbody class="renovacao">
 <tr class="section2">
 <td colspan="6">RENOVAÇÕES DE MATRÍCULA</td>
 </tr>
 
-<tr>
+<tr class="preenchimento">
 <td colspan="2">MATRÍCULA RENOVADA PARA O ANO DE:</td>
 <td colspan="1"  >DATA:</td>
 <td colspan="3" >SITUAÇÃO FINAL:<br>(&nbsp;&nbsp;&nbsp;)APROVADO ( &nbsp;&nbsp;)REPROVADO (&nbsp;&nbsp;)EVADIDO ( &nbsp;&nbsp;)AP.-PROGRESSÃO PARCIAL</td>
 </tr>
 
-<tr>
+<tr class="preenchimento">
 <td colspan="3">ASSINATURA RESPONSÁVEL:</td>
 <td colspan="3">FUNCIONÁRIO / MATR: </td>
 </tr>
+</tbody>
 
+<tbody class="renovacao">
 <tr class="section2">
 <td colspan="6">RENOVAÇÕES DE MATRÍCULA</td>
 </tr>
 
-<tr>
+<tr class="preenchimento">
 <td colspan="2">MATRÍCULA RENOVADA PARA O ANO DE:</td>
 <td colspan="1"  >DATA:</td>
 <td colspan="3" >SITUAÇÃO FINAL:<br>(&nbsp;&nbsp;&nbsp;)APROVADO ( &nbsp;&nbsp;)REPROVADO (&nbsp;&nbsp;)EVADIDO ( &nbsp;&nbsp;)AP.-PROGRESSÃO PARCIAL</td>
 </tr>
 
-<tr>
+<tr class="preenchimento">
 <td colspan="3">ASSINATURA RESPONSÁVEL:</td>
 <td colspan="3">FUNCIONÁRIO / MATR: </td>
 </tr>
+</tbody>
 
+<tbody class="renovacao">
 <tr class="section2">
 <td colspan="6">RENOVAÇÕES DE MATRÍCULA</td>
 </tr>
 
-<tr>
+<tr class="preenchimento">
 <td colspan="2">MATRÍCULA RENOVADA PARA O ANO DE:</td>
 <td colspan="1"  >DATA:</td>
 <td colspan="3" >SITUAÇÃO FINAL:<br>(&nbsp;&nbsp;&nbsp;)APROVADO ( &nbsp;&nbsp;)REPROVADO (&nbsp;&nbsp;)EVADIDO ( &nbsp;&nbsp;)AP.-PROGRESSÃO PARCIAL</td>
 </tr>
 
-<tr>
+<tr class="preenchimento">
 <td colspan="3">ASSINATURA RESPONSÁVEL:</td>
 <td colspan="3">FUNCIONÁRIO / MATR: </td>
 </tr>
+</tbody>
 
+<tbody class="renovacao">
 <tr class="section2">
 <td colspan="6">RENOVAÇÕES DE MATRÍCULA</td>
 </tr>
 
-<tr>
+<tr class="preenchimento">
 <td colspan="2">MATRÍCULA RENOVADA PARA O ANO DE:</td>
 <td colspan="1"  >DATA:</td>
 <td colspan="3" >SITUAÇÃO FINAL:<br>(&nbsp;&nbsp;&nbsp;)APROVADO ( &nbsp;&nbsp;)REPROVADO (&nbsp;&nbsp;)EVADIDO ( &nbsp;&nbsp;)AP.-PROGRESSÃO PARCIAL</td>
 </tr>
 
-<tr>
+<tr class="preenchimento">
 <td colspan="3">ASSINATURA RESPONSÁVEL:</td>
 <td colspan="3">FUNCIONÁRIO / MATR: </td>
 </tr>
 
+</tbody>
+<tbody>
 <tr class="section2">
 <td colspan="6">HISTÓRICO DA CRIANÇA</td>
 </tr>
@@ -473,77 +372,44 @@ height:auto;
 <tr>
 <td colspan="6">FAZ USO DE TRANSPORTE ESCOLAR?<div class="field">
     {% if aluno.trasporteEscolar == "SIM" %}
-     Sim -  {{ aluno.trasporteEscolarMotivo}}
-    {% else %}
+     Sim{% if aluno.trasporteEscolarMotiv %} - {{ aluno.trasporteEscolarMotivo}}{% endif %}
+    {% elif aluno.trasporteEscolar == "NAO" %}
       Não
     {% endif %}
   </div></td>
 </tr>
 
 <tr>
-<td colspan="6"style="height:200px">OBSERVAÇÕES:</td>
+<td colspan="6">OBSERVAÇÕES:<div class="observacoes-espaco"></div></td>
 </tr>
 
+</tbody>
 </table>
-<div class="page-break"></div>
+</section>
 
-<div style="font-family: Arial, sans-serif; margin: 40px; color: #000;">
+<section class="ficha-parte termo" aria-labelledby="titulo-termo">
+  <div class="termo-conteudo">
+    <img src="{% static 'imagens/timbragem.jpeg' %}" class="timbragem" alt="Timbragem da escola">
+    <h2 id="titulo-termo">TERMO DE AUTORIZAÇÃO</h2>
 
-  <div style="max-width: 800px; margin: auto;">
-<img src="{% static 'imagens/timbragem.jpeg' %}" alt="" class="autor">
-    <h1 style="text-align: center; font-size: 24px; font-weight: bold; margin-bottom: 30px;">
-      TERMO DE AUTORIZAÇÃO
-    </h1>
+    <p class="campo-manual">Eu <span class="linha-manual"></span></p>
+    <p class="campo-manual">na qualidade de responsável pelo(a) aluno(a) <span class="linha-manual"></span></p>
+    <p>venho através deste comunicar sobre a ENTRADA e SAÍDA do(a) referido(a) aluno(a) na escola.</p>
 
-    <p style="font-size: 16px; margin: 10px 0;">
-      Eu 
-      <span style="display: inline-block; border-bottom: 1px solid #000; min-width: 600px; height: 18px;"></span>
-    </p>
+    <p>( ) <strong>AUTORIZO</strong> a entrada e saída do(a) aluno(a) sem acompanhante.</p>
+    <p>( ) <strong>AUTORIZO</strong> o(a) aluno(a) a sair acompanhado das pessoas abaixo relacionadas, e na hipótese de exclusão de qualquer uma delas, a escola será imediatamente informada por escrito.</p>
 
-    <p style="font-size: 16px; margin: 10px 0;">
-      na qualidade de responsável pelo(a) aluno(a)
-      <span style="display: inline-block; border-bottom: 1px solid #000; min-width: 300px; height: 18px;"></span>
-    </p>
+    <p class="campo-manual">1 <span class="linha-manual"></span></p>
+    <p class="campo-manual">2 <span class="linha-manual"></span></p>
 
-    
+    <p class="termo-data">Montes Claros _______/______/______</p>
 
-    <p style="font-size: 16px; margin: 10px 0;">
-      venho através deste comunicar sobre a ENTRADA e SAÍDA do(a) referido(a) aluno(a) na escola.
-    </p>
-
-    <div style="margin: 15px 0; font-size: 16px;">
-      ( ) <strong style="font-weight: bold;">AUTORIZO</strong> a entrada e saída do(a) aluno(a) sem acompanhante.
+    <div class="termo-assinatura">
+      <span class="linha-manual"></span>
+      <p>Assinatura do Responsável</p>
     </div>
-
-    <div style="margin: 15px 0; font-size: 16px;">
-      ( ) <strong style="font-weight: bold;">AUTORIZO</strong> o(a) aluno(a) a sair acompanhado das pessoas abaixo relacionadas, e na hipótese de exclusão de qualquer uma delas, a escola será imediatamente informada por escrito.
-    </div>
-
-    <p style="font-size: 16px; margin: 10px 0;">
-      1 
-      <span style="display: inline-block; border-bottom: 1px solid #000; min-width: 600px; height: 18px;"></span>
-    </p>
-
-    <p style="font-size: 16px; margin: 10px 0;">
-      2 
-      <span style="display: inline-block; border-bottom: 1px solid #000; min-width: 600px; height: 18px;"></span>
-    </p>
-
-    <p style="font-size: 16px; margin-top: 30px;">
-      Montes Claros _______/______/______
-    </p>
-
-    <div style="margin-top: 60px; text-align: center;">
-      <p style="margin-bottom: 5px;">
-        <span style="display: inline-block; border-bottom: 1px solid #000; min-width: 400px; height: 18px;"></span>
-      </p>
-      <p style="font-size: 14px;">Assinatura do Responsável</p>
-    </div>
-
   </div>
-
-</div>
-
-
+</section>
+</main>
 </body>
 </html>

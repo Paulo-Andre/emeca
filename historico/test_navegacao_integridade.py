@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from usuarioSec.access_control import GRUPOS_EMECA
 
+from .integridade import consultar_integridade
 from .models import Aluno, ConfiguracaoAno, MatrizCurricularVersao, Nota, RegistroAcademico
 
 
@@ -15,6 +16,16 @@ class NavegacaoHistoricoTests(TestCase):
         self.client.force_login(self.admin)
         self.auditoria = reverse("historico:integridade_dados")
         self.anos = reverse("historico:dados_extras_anuais")
+
+    def test_contagens_dos_cards_sao_reutilizadas_na_paginacao(self):
+        aluno = Aluno.objects.create(codigo=2031, nome="Aluno fictício")
+        RegistroAcademico.objects.create(aluno=aluno, ano=2031, serie=2)
+        for tipo in ("", "sem_notas", "sem_matriz"):
+            with self.subTest(tipo=tipo), self.assertNumQueries(6):
+                pagina, cards = consultar_integridade({"tipo": tipo})
+                total = sum(c["total"] for c in cards if not tipo or c["tipo"] == tipo)
+                self.assertEqual(pagina.paginator.count, total)
+                self.assertEqual(len(pagina), total)
 
     def test_contagens_e_paginacao_acima_de_cinquenta(self):
         alunos = Aluno.objects.bulk_create(

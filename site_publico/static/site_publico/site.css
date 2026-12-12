@@ -2089,7 +2089,7 @@ textarea {
 }
 
 /* Responsive */
-@media (max-width: 1160px) {
+@media (max-width: 1020px) {
   .site-header__inner {
     min-height: 70px;
   }
@@ -2666,7 +2666,7 @@ textarea {
   }
 }
 
-@media (max-width: 1160px) {
+@media (max-width: 1020px) {
   .site-header__inner {
     min-height: 78px;
   }

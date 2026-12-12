@@ -2,12 +2,12 @@
 import json
 from unittest.mock import patch
 
-from django.test import SimpleTestCase, RequestFactory
+from django.test import RequestFactory, TestCase
 
 from usuarioSec.views import imprimirDeclaracao
 
 
-class ImpressaoDeclaracoesTestes(SimpleTestCase):
+class ImpressaoDeclaracoesTestes(TestCase):
     def setUp(self):
         self.factory = RequestFactory()
         self.dados = {
@@ -46,3 +46,16 @@ class ImpressaoDeclaracoesTestes(SimpleTestCase):
     def test_form_post_invalido_retorna_400(self):
         request = self.factory.post("/imprimirDeclaracao/1/", {"dados": "invalido"})
         self.assertEqual(imprimirDeclaracao(request, 1).status_code, 400)
+
+    def test_empresa_usa_a_mesma_declaracao_de_escolaridade_do_botao(self):
+        dados = {**self.dados, "tipo": "Empresa"}
+        request = self.factory.post("/imprimirDeclaracao/1/", {"dados": json.dumps(dados)})
+        resposta = imprimirDeclaracao(request, 1)
+        self.assertContains(resposta, "DECLARAÇÃO DE ESCOLARIDADE")
+        self.assertContains(resposta, dados["nome"])
+
+    def test_tipo_nao_textual_e_recusado_sem_erro_interno(self):
+        for tipo in ([], {}, 1, None):
+            with self.subTest(tipo=tipo):
+                request = self.factory.post("/imprimirDeclaracao/1/", {"dados": json.dumps({"tipo": tipo})})
+                self.assertEqual(imprimirDeclaracao(request, 1).status_code, 400)

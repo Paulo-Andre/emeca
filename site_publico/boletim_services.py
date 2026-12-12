@@ -852,8 +852,12 @@ def gerar_pdf_boletim(boletim, config_site=None):
 
     linhas = [
         [
-            Paragraph("<b>COMPONENTE CURRICULAR</b>", normal),
-            Paragraph("<b>NOTA</b>", nota_style),
+            Paragraph("<b>COMPONENTE CURRICULAR</b>", ParagraphStyle(
+                "ComponenteCabecalho", parent=normal, textColor=colors.white,
+            )),
+            Paragraph("<b>NOTA</b>", ParagraphStyle(
+                "NotaCabecalho", parent=nota_style, textColor=colors.white,
+            )),
         ]
     ]
     for resultado in boletim.resultados.select_related("disciplina").all():
