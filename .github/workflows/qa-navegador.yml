@@ -6,6 +6,9 @@ on:
     paths:
       - ".github/workflows/qa-navegador.yml"
       - "usuarioSec/test_qa_browser.py"
+      - "usuarioSec/test_matricula_impressao_browser.py"
+      - "usuarioSec/views.py"
+      - "site_publico/boletim_services.py"
       - "usuarioSec/templates/**"
       - "usuarioSec/static/css/**"
       - "App/static/**"
@@ -22,6 +25,9 @@ on:
     paths:
       - ".github/workflows/qa-navegador.yml"
       - "usuarioSec/test_qa_browser.py"
+      - "usuarioSec/test_matricula_impressao_browser.py"
+      - "usuarioSec/views.py"
+      - "site_publico/boletim_services.py"
       - "usuarioSec/templates/**"
       - "usuarioSec/static/css/**"
       - "App/static/**"
@@ -74,7 +80,7 @@ jobs:
       - name: Testar navegação real em desktop e celular
         run: |
           python manage.py check
-          python manage.py test usuarioSec.test_qa_browser historico.test_navegacao_integridade_browser --noinput -v 2
+          python manage.py test usuarioSec.test_qa_browser usuarioSec.test_matricula_impressao_browser historico.test_navegacao_integridade_browser --noinput -v 2
       - name: Guardar capturas com dados fictícios
         if: always()
         uses: actions/upload-artifact@v4

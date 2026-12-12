@@ -1,0 +1,202 @@
+@page {
+  size: A4 portrait;
+  margin: 8mm 9mm;
+}
+
+body {
+  margin: 0;
+  background: #eef0f3;
+  color: #000;
+  font: 7.75pt/1.18 Arial, Helvetica, sans-serif;
+}
+
+.ficha {
+  max-inline-size: 192mm;
+  margin-inline: auto;
+}
+
+.ficha-parte {
+  margin: 16px 0;
+  padding: 8mm 9mm;
+  background: #fff;
+}
+
+.ficha table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.ficha td {
+  border: 1px solid #000;
+  padding: .55mm 1.15mm;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.ficha .field {
+  min-block-size: 1em;
+  margin-top: .22mm;
+  font-size: 9.25pt;
+  line-height: 1.13;
+}
+
+.ficha .section td,
+.ficha .section2 td {
+  background: #87cefa;
+  padding: .65mm 1mm;
+  text-align: center;
+  font-size: 9.5pt;
+  font-weight: 700;
+}
+
+.ficha .header {
+  padding: 1mm 1.2mm;
+  text-align: center;
+}
+
+.timbragem {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.ficha .titulo {
+  margin: 1mm 0 .6mm;
+  font-size: 11pt;
+  font-weight: 700;
+}
+
+.ficha .preenchimento td {
+  padding-bottom: 3mm;
+}
+
+.ficha .renovacao .preenchimento td {
+  padding-bottom: 2.1mm;
+}
+
+.ficha .assinaturas td {
+  padding-bottom: 9mm;
+}
+
+.observacoes-espaco {
+  min-block-size: 26mm;
+}
+
+.ficha .termo {
+  font-size: 11.5pt;
+  line-height: 1.45;
+}
+
+.termo-conteudo {
+  margin-inline: auto;
+  max-inline-size: 174mm;
+}
+
+.termo h2 {
+  margin: 9mm 0 7mm;
+  text-align: center;
+  font-size: 16pt;
+}
+
+.termo p {
+  margin: 4mm 0;
+}
+
+.campo-manual {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 2mm;
+}
+
+.linha-manual {
+  flex: 1 0 36mm;
+  min-width: 0;
+  min-block-size: 5mm;
+  border-bottom: 1px solid #000;
+}
+
+.termo .termo-data {
+  margin-top: 8mm;
+}
+
+.termo-assinatura {
+  width: min(112mm, 100%);
+  margin: 14mm auto 0;
+  text-align: center;
+}
+
+.termo-assinatura .linha-manual {
+  display: block;
+}
+
+.termo-assinatura p {
+  margin: 2mm 0 0;
+  font-size: 10pt;
+}
+
+.imprimir-ficha {
+  margin: 12px max(12px, calc((100% - 192mm) / 2)) 0 auto;
+  display: block;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+@media screen and (max-width: 700px) {
+  .ficha-parte {
+    margin: 8px 0;
+    padding: 4vw 3vw;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .imprimir-ficha {
+    display: none;
+  }
+
+  .ficha {
+    max-inline-size: none;
+  }
+
+  .ficha-parte {
+    margin: 0;
+    padding: 0;
+  }
+
+  .ficha-parte + .ficha-parte {
+    break-before: page;
+  }
+
+  .ficha thead {
+    display: table-header-group;
+  }
+
+  .ficha tr,
+  .ficha .renovacao,
+  .ficha .matricula-assinaturas,
+  .termo-assinatura {
+    break-inside: avoid;
+  }
+
+  .ficha .section,
+  .ficha .section2 {
+    break-after: avoid;
+  }
+
+  .ficha .linha-descritiva {
+    break-inside: auto;
+  }
+
+  .ficha p {
+    orphans: 2;
+    widows: 2;
+  }
+}

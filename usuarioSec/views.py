@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.contrib.auth import logout
 import re
-from datetime import datetime
+from datetime import date, datetime
 from .models import declaracao, TelefoneDeclaracao
 from .importacao_declaracoes import (
     ImportacaoDeclaracaoErro,
@@ -201,13 +201,30 @@ def deletar_aluno(request, id):
 
     return redirect('dashboard')
 
-def matriculaimpressao(request,  id):
-    aluno = get_object_or_404(matricula, id=id) 
-    contexto = {
-        "aluno": aluno
-    }
+def matriculaimpressao(request, id):
+    registro = get_object_or_404(matricula, id=id)
+    aluno = {}
+    for campo in registro._meta.concrete_fields:
+        valor = getattr(registro, campo.attname)
+        if valor is None or (isinstance(valor, str) and valor.strip().lower() in {"none", "null", "undefined"}):
+            valor = ""
+        aluno[campo.attname] = valor
 
-    return render(request, "matriculaimpressao.html", contexto)
+    def juntar(*valores):
+        return " / ".join(
+            valor.strftime("%d-%m-%Y") if isinstance(valor, date) else valor
+            for valor in valores if valor
+        )
+
+    documentos = {
+        "expedicaoAluno": juntar(aluno["dataExpedicaoAluno"], aluno["orgaoEmissorAluno"]),
+    }
+    for pessoa in ("Pai", "Mae", "Responsavel"):
+        documentos[f"rg{pessoa}"] = juntar(aluno[f"rg{pessoa}"], aluno[f"dataExpedicao{pessoa}"], aluno[f"orgaoEmissor{pessoa}"])
+    for pessoa in ("Pai", "Mae"):
+        documentos[f"naturalidade{pessoa}"] = juntar(aluno[f"natularidade{pessoa}"], aluno[f"uf{pessoa}"])
+
+    return render(request, "matriculaimpressao.html", {"aluno": aluno, "documentos": documentos})
 
 def sair(request):
     if request.method == "POST":
