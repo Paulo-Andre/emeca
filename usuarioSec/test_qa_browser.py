@@ -336,6 +336,33 @@ class QANavegadorLayoutTests(StaticLiveServerTestCase):
         pagina = contexto.new_page()
         return pagina
 
+    def test_portal_menu_sem_sobreposicao(self):
+        pagina = self.abrir(1024, 768)
+        pagina.goto(self.live_server_url + "/")
+        menu = pagina.locator("#menu-principal")
+        botao = pagina.locator(".mobile-menu-button")
+        for largura in (1024, 1021, 1160, 1161, 1020, 390):
+            with self.subTest(largura=largura):
+                pagina.set_viewport_size({"width": largura, "height": 768})
+                if largura <= 1020:
+                    self.assertTrue(botao.is_visible())
+                    self.assertFalse(menu.is_visible())
+                    botao.click()
+                    self.assertTrue(menu.is_visible())
+                    pagina.keyboard.press("Escape")
+                    self.assertFalse(menu.is_visible())
+                else:
+                    self.assertTrue(menu.is_visible())
+                    self.assertFalse(botao.is_visible())
+                    self.assertEqual(menu.evaluate("e => getComputedStyle(e).position"), "static")
+                    caixa = menu.bounding_box()
+                    self.assertLessEqual(caixa["y"] + caixa["height"], pagina.locator("#conteudo").bounding_box()["y"] + 1)
+                    self.assertLessEqual(menu.evaluate("e => e.scrollWidth - e.clientWidth"), 1)
+                if largura == 1024:
+                    destino = Path("qa_screens/portal-1024.png")
+                    destino.parent.mkdir(exist_ok=True)
+                    pagina.screenshot(path=str(destino))
+
     def test_limpeza_exibe_progresso_e_pausa_retoma_no_celular(self):
         from django.urls import reverse
         from .models import LimpezaWhatsApp, SessaoWhatsAppAtiva
