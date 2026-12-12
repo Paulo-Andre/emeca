@@ -4,6 +4,8 @@ from .models import ConfiguracaoSite, PaginaPublica, SecaoPagina
 
 
 def site_publico(request):
+    if getattr(getattr(request, "resolver_match", None), "url_name", None) == "secretaria_inicio":
+        return {}
     paginas_ativas = {chave: True for chave, _ in PaginaPublica.CHAVES}
     try:
         paginas = {item.chave: item for item in PaginaPublica.objects.all()}

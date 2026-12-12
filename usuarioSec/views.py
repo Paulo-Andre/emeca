@@ -3,7 +3,8 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.conf import settings
-from .access_control import usuario_tem_modulo
+from .access_control import acessos_da_requisicao, usuario_tem_modulo
+from .painel import dados_painel
 from cadastro.models import matricula
 from cadastro.validacao import cpf_digitado
 from django.core.exceptions import ValidationError
@@ -46,11 +47,11 @@ def usuario_administrador(view_func):
     return _wrapped_view
 
 def entrada(request):
-    strict = getattr(settings, "EMECA_RBAC_STRICT", True)
+    acessos = acessos_da_requisicao(request)
     destinos = [
+        ("secretaria", "secretaria_inicio"),
         ("matriculas", "dashboard"),
         ("declaracoes", "telaDeclaracao"),
-        ("secretaria", "secretaria_inicio"),
         ("historico", "historico:inicio"),
         ("boletins", "site_publico:gestao_boletins"),
         ("site", "site_publico:gestao_site"),
@@ -58,13 +59,17 @@ def entrada(request):
         ("usuarios", "gerenciar_acessos"),
     ]
     for modulo, destino in destinos:
-        if usuario_tem_modulo(request.user, modulo, strict=strict):
+        if acessos[modulo]:
             return redirect(destino)
     return HttpResponseForbidden("Seu usuário não possui módulos liberados. Procure um administrador.")
 
 
+@never_cache
 def secretaria_inicio(request):
-    return render(request, "registration/secretaria_inicio.html")
+    acessos = acessos_da_requisicao(request)
+    if not acessos["secretaria"]:
+        return HttpResponseForbidden("Acesso negado.")
+    return render(request, "registration/secretaria_inicio.html", dados_painel(request.user, acessos))
 
 
 def dashboard(request):

@@ -1,4 +1,6 @@
 import mimetypes
+import posixpath
+from urllib.parse import unquote, urlsplit
 from pathlib import Path
 
 from django.conf import settings
@@ -57,10 +59,18 @@ def _base_context():
     return {"config_site": _config()}
 
 
-def _slides_home(agora, paginas_ativas):
-    """Monta o carrossel com destaques, notícias e fotos da galeria."""
-    slides = []
-
+def _link_visivel(link, paginas_ativas, host):
+    if not link:
+        return ""
+    try:
+        destino = urlsplit(link.strip())
+        if destino.scheme not in ("", "https", "http", "mailto", "tel"):
+            return ""
+        if destino.hostname and destino.hostname not in {host, "edupa.com.br", "www.edupa.com.br"}:
+            return link
+    except ValueError:
+        return ""
+    caminho = posixpath.normpath("/" + unquote(destino.path).lstrip("/")) + "/"
     links_paginas = {
         "/a-escola/": "escola",
         "/vida-escolar/": "vida_escolar",
@@ -75,15 +85,18 @@ def _slides_home(agora, paginas_ativas):
         "/contato/": "contato",
     }
 
-    for item in _visiveis_no_periodo(DestaqueHome.objects.all())[:5]:
-        link = item.link
-        chave_link = next(
-            (chave for prefixo, chave in links_paginas.items() if link.startswith(prefixo)),
-            None,
-        ) if link else None
-        if chave_link and not paginas_ativas.get(chave_link, True):
-            link = ""
+    for prefixo, chave in links_paginas.items():
+        if caminho.startswith(prefixo) and not paginas_ativas.get(chave, True):
+            return ""
+    return link
 
+
+def _slides_home(agora, paginas_ativas, host=None):
+    """Monta o carrossel com destaques, notícias e fotos da galeria."""
+    slides = []
+
+    for item in _visiveis_no_periodo(DestaqueHome.objects.all())[:5]:
+        link = _link_visivel(item.link, paginas_ativas, host)
         slides.append({
             "rotulo": item.get_categoria_display(),
             "titulo": item.titulo,
@@ -157,10 +170,14 @@ def configuracao_publica(request):
 def home(request):
     agora = timezone.now()
     paginas_ativas = paginas_ativas_dict()
+    host = urlsplit(request.build_absolute_uri("/")).hostname
+    avisos = list(_visiveis_no_periodo(Aviso.objects.all())[:4])
+    for aviso in avisos:
+        aviso.link = _link_visivel(aviso.link, paginas_ativas, host)
     contexto = _base_context()
     contexto.update({
-        "slides_home": _slides_home(agora, paginas_ativas),
-        "avisos": _visiveis_no_periodo(Aviso.objects.all())[:4],
+        "slides_home": _slides_home(agora, paginas_ativas, host),
+        "avisos": avisos,
         "noticias": (
             Noticia.objects.filter(ativo=True, publicado_em__lte=agora)[:3]
             if paginas_ativas.get("noticias", True) else []

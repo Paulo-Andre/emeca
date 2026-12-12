@@ -179,6 +179,7 @@
       .btn-decl .header-icon {
         width: 25px;
         height: 25px;
+        flex: none;
         padding: 0;
         border-radius: 7px;
         background: #e8f3f6;
@@ -311,25 +312,23 @@
         accent-color: var(--school-primary);
       }
 
-      .modal {
-        display: none;
-        position: fixed;
-        z-index: 999;
-        inset: 0;
-        padding: 24px;
-        overflow-y: auto;
-        background: rgba(18, 48, 59, .55);
-        backdrop-filter: blur(3px);
+      #modalAluno {
+        padding: 0;
+        width: min(980px, calc(100% - 28px));
+        max-width: none;
+        max-height: 92dvh;
+        margin: auto;
+        border: 0;
+        border-radius: 18px;
       }
 
+      #modalAluno::backdrop { background: rgb(10 31 54 / 60%); }
+      body:has(#modalAluno[open]) { overflow: hidden; }
+      #modalAluno .fechar { border: 0; background: #eef4fc; }
+
       .modal-content {
-        width: min(760px, 100%);
-        margin: 3vh auto;
         padding: 26px;
-        border: 1px solid var(--school-border);
-        border-radius: 18px;
         background: #fff;
-        box-shadow: 0 25px 70px rgba(18,58,74,.22);
       }
 
       .fechar {
@@ -362,12 +361,6 @@
         color: #fff;
         font-weight: 700;
         cursor: pointer;
-      }
-
-      .modal-content--student {
-        width: min(980px, 100%);
-        max-height: 92vh;
-        overflow-y: auto;
       }
 
       .student-modal-heading {
@@ -478,8 +471,9 @@
 
       .student-modal-actions {
         position: sticky;
-        bottom: -26px;
+        bottom: 0;
         margin: 6px -26px -26px;
+        flex-wrap: wrap;
         padding: 16px 26px;
         display: flex;
         justify-content: flex-end;
@@ -560,10 +554,7 @@
       }
 
       @media (max-width: 520px) {
-        .modal {
-          padding: 10px;
-        }
-
+        .student-modal-actions {margin: 6px -16px -20px; padding: 12px;}
         .modal-content {
           padding: 20px 16px;
           border-radius: 15px;
@@ -596,13 +587,13 @@
 
       <div class="declaration-search-card">
         <h3>{% if request.GET.emitir == "1" %}Selecione o aluno para emitir a declaração{% else %}Pesquisar aluno{% endif %}</h3>
-        <form class="declaration-search-form" action="{% url 'buscar_dados_declaracao' %}{% if request.GET.emitir == '1' %}?emitir=1{% endif %}" method="POST">
+        <form data-emeca-envio-unico role="search" class="declaration-search-form" action="{% url 'buscar_dados_declaracao' %}{% if request.GET.emitir == '1' %}?emitir=1{% endif %}" method="POST">
           {% csrf_token %}
-          <select name="tipo" id="tipoBusca" onchange="alterarTipoBusca()">
+          <select aria-label="Tipo de pesquisa" name="tipo" id="tipoBusca" onchange="alterarTipoBusca()">
             <option value="nome">Nome do aluno</option>
             <option value="cpf">CPF do aluno</option>
           </select>
-          <input name="busca" id="campoBusca" placeholder="Digite o nome do aluno"{% if request.GET.emitir == "1" %} autofocus{% endif %}>
+          <input aria-label="Termo de pesquisa" name="busca" id="campoBusca" placeholder="Digite o nome do aluno"{% if request.GET.emitir == "1" %} autofocus{% endif %}>
           
           <div class="form-actions">
             <button class="btn-primary" type="submit"><i data-lucide="search"></i> Pesquisar</button>
@@ -613,14 +604,14 @@
        
         
       </div>
-      <div id="modalAluno" class="modal">
+      <dialog id="modalAluno" aria-labelledby="titulo-novo-aluno">
   <div class="modal-content modal-content--student">
 
-    <span class="fechar" onclick="fecharModalAluno()">&times;</span>
+    <button type="button" class="fechar" aria-label="Fechar" onclick="fecharModalAluno()">&times;</button>
 
     <div class="student-modal-heading">
       <div>
-        <h3>Cadastrar Aluno</h3>
+        <h3 id="titulo-novo-aluno">Cadastrar Aluno</h3>
         <p>Preencha os mesmos dados usados na planilha de declarações. Apenas o nome do aluno é obrigatório.</p>
       </div>
     </div>
@@ -824,9 +815,10 @@
     </form>
 
   </div>
-</div>
+</dialog>
 
       <div class="results-container">
+        {% if alunos %}
         <table>
           <thead>
             <tr>
@@ -861,13 +853,13 @@
             </tr>
 
             <tr id="form-aluno-{{aluno.id}}" class="form-row" style="display: none;">
-              <td colspan="2">
+              <td colspan="3">
                 <div class="form-container">
                   <h3 id="titulo-form-{{aluno.id}}" style="margin-bottom: 15px; font-size: 1rem;">Declaração</h3>
                   <div class="form-grid">
                     <div class="input-group full-width ">
                       <label>Nome Completo:</label>
-                      <input type="text" id="nome-{{ aluno.id }}" value="{{aluno.nomeDoAluno}}">
+                      <input type="text" id="nome-{{ aluno.id }}" value="{{ aluno.nomeDoAluno|default_if_none:'' }}">
                     </div>
                     <div class="input-group">
                       <label>Data de Nascimento:</label>
@@ -875,11 +867,11 @@
                     </div>
                     <div class="input-group">
                       <label>Naturalidade:</label>
-                      <input type="text" id="natur-{{ aluno.id }}" value="{{aluno.natularidadeAluno}}">
+                      <input type="text" id="natur-{{ aluno.id }}" value="{{ aluno.natularidadeAluno|default_if_none:'' }}">
                     </div>
                     <div class="input-group">
                       <label>Série:</label>
-                      <input type="text" id="serie-{{ aluno.id }}" value="{{aluno.turmaDoAluno}}">
+                      <input type="text" id="serie-{{ aluno.id }}" value="{{ aluno.turmaDoAluno|default_if_none:'' }}">
                     </div>
                     <div class="input-group">
                       <label>Ano que Cursou:</label>
@@ -891,11 +883,11 @@
                     </div>
                     <div class="input-group half-width">
                       <label>Mãe:</label>
-                      <input type="text" id="mae-{{ aluno.id }}" value="{{aluno.nomeMae}}">
+                      <input type="text" id="mae-{{ aluno.id }}" value="{{ aluno.nomeMae|default_if_none:'' }}">
                     </div>
                     <div class="input-group half-width">
                       <label>Pai:</label>
-                      <input type="text" id="pai-{{ aluno.id }}" value="{{aluno.nomePai}}">
+                      <input type="text" id="pai-{{ aluno.id }}" value="{{ aluno.nomePai|default_if_none:'' }}">
                     </div>
                     <div class="input-group full-width check-assinatura">
   <label>
@@ -936,6 +928,18 @@
             {% endfor %}
           </tbody>
         </table>
+        {% else %}
+        <div class="consulta-vazia" role="status">
+          <i data-lucide="search"></i>
+          {% if request.method == 'POST' %}
+          <strong>Nenhum aluno encontrado</strong>
+          Confira os dados ou escolha outro tipo de pesquisa.
+          {% else %}
+          <strong>Pesquise para começar</strong>
+          Digite o nome ou CPF do aluno para acessar as declarações.
+          {% endif %}
+        </div>
+        {% endif %}
       </div>
     </main>
 
@@ -1068,11 +1072,11 @@ function confirmarExclusaoGeral(tipoDado) {
     return confirm("ATENÇÃO: esta ação apagará TODOS os dados de " + tipoDado + ".\n\nDeseja realmente continuar?");
 }
 function abrirModalAluno() {
-    document.getElementById("modalAluno").style.display = "block";
+    document.getElementById("modalAluno").showModal();
 }
 
 function fecharModalAluno() {
-    document.getElementById("modalAluno").style.display = "none";
+    document.getElementById("modalAluno").close();
 }
 {% if request.GET.novo == "1" %}abrirModalAluno();{% endif %}
 function confirmarExclusao() {

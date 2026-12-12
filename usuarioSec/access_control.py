@@ -42,12 +42,28 @@ def nomes_grupos_usuario(user):
 
 
 def usuario_tem_modulo(user, modulo, *, strict=True):
+    return _permitido(user, modulo, nomes_grupos_usuario(user), strict)
+
+
+def acessos_da_requisicao(request):
+    # O mapa só vive durante esta requisição, nunca na sessão ou no cache compartilhado.
+    from django.conf import settings
+    user = getattr(request, "user", None)
+    if not hasattr(request, "_acessos_emeca"):
+        grupos = nomes_grupos_usuario(user)
+        strict = getattr(settings, "EMECA_RBAC_STRICT", True)
+        request._acessos_emeca = {
+            chave: _permitido(user, chave, grupos, strict) for chave in GRUPOS_EMECA
+        }
+    return request._acessos_emeca
+
+
+def _permitido(user, modulo, grupos, strict):
     if not getattr(user, "is_authenticated", False) or not user.is_active:
         return False
     if user.is_superuser:
         return True
 
-    grupos = nomes_grupos_usuario(user)
     if GRUPO_ADMIN in grupos:
         return True
 

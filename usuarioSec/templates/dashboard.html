@@ -25,7 +25,7 @@
 
     <section class="card" aria-labelledby="titulo-pesquisa">
       <h3 id="titulo-pesquisa">Pesquisar aluno</h3>
-      <form action="{% url 'buscar_cadrasto' %}" method="POST" role="search">
+      <form action="{% url 'buscar_cadrasto' %}" method="POST" role="search" data-emeca-envio-unico>
         {% csrf_token %}
         <select name="tipo" id="tipoBusca" aria-label="Tipo de pesquisa" onchange="alterarTipoBusca()">
           <option value="nome"{% if tipo_busca == "nome" %} selected{% endif %}>Nome do aluno</option>
