@@ -1,5 +1,24 @@
 # Qualidade EMECA 2.0
 
+## Painel, componentes administrativos e portal em 12/12/2026
+
+A [PR #65](https://github.com/Paulo-Andre/emeca/pull/65) entrou em produção na revisão `fbb18dcc9c91`. Passaram a [integração Django](https://github.com/Paulo-Andre/emeca/actions/runs/49007574185), o [Chromium](https://github.com/Paulo-Andre/emeca/actions/runs/49007574236) e o [ensaio MySQL isolado](https://github.com/Paulo-Andre/emeca/actions/runs/49007574197).
+
+### Correções e escopo
+
+- O painel vazio deu lugar a uma visão por perfil. Os totais abrangem os cadastros disponíveis, sem restringi-los ao ano mostrado. Histórico reutiliza as consultas da auditoria. Boletins pendentes contam os boletins individuais em períodos sem publicação e abrem os períodos correspondentes. Os indicadores não exibem nomes de alunos. O tema escuro é opcional e restrito ao painel.
+- O menu repetia a consulta de grupos por módulo. Agora o mapa é reutilizado apenas durante a requisição. Testes em modo estrito verificaram a ausência de consultas a tabelas não autorizadas, a negação direta, o isolamento de não lidas por sessão e operador, as contagens e os filtros.
+- A pesquisa de matrículas tinha um espaço de validação que empurrava o botão para outra linha. Em Declarações, a tabela vazia transbordava e o rodapé fixo cortava o botão no celular. Foram ajustados o formulário, a edição responsiva, os valores nulos e o diálogo de cadastro com fechamento por Escape.
+- Os estilos administrativos novos só se aplicam em tela. O portal separa controles e conteúdo do carrossel, melhora o foco do menu e filtra links para páginas inativas também em comunicados e destaques. Textos, imagens, rotas e modelos de impressão continuam sob os mecanismos existentes.
+
+### Evidências e limites
+
+- A suíte local encontrou 566 testes. Passaram 550 na imagem web. Os 16 reservados ao Chromium passaram na execução com navegador, junto de uma varredura local adicional. Foram gerados dez PDFs com dados fictícios. O Django não detectou migração pendente de criação.
+- A comparação capturou 25 páginas em 1366 × 768, 1024 × 768, 768 × 1024 e 390 × 844. O excesso horizontal máximo medido no documento foi zero. Outros cenários incluíram 1920 px, menus, filtros, tema persistente, modais, tabelas preenchidas e vazias. As capturas de QA usam dados fictícios. As capturas de CI ficam no artefato temporário do fluxo do Chromium.
+- No servidor, as consultas foram medidas diretamente nas views com SQLite em leitura, sem rede, com um administrador e três execuções após aquecimento. A mediana da Secretaria passou de 3,2 ms e 3 consultas na tela vazia para 31,4 ms e 13 consultas com os indicadores. A lista de boletins manteve 4 consultas e mediana de 3,8 ms, substituindo o carregamento das coleções por contagens. As medições não incluem o navegador ou o tempo de rede.
+- A produção respondeu 200 no portal, na matrícula pública e no boletim. O acesso anônimo à Secretaria redirecionou para autenticação. A validação interna em leitura conferiu a entrada, os filtros, a gestão de usuários, a importação, a auditoria, o cadastro de anos e a impressão de matrícula fictícia. No portal publicado, o Chromium percorreu quatro larguras e testou a mudança de destaque e o menu móvel, sem erros de página. O 404 de Contato correspondeu à configuração desativada. O carrossel não tinha foto publicada nessa amostra.
+- O SQLite passou em `quick_check` e `foreign_key_check`. Contagens de 39 tabelas e conteúdo de 20 tabelas protegidas foram comparados. As políticas e o vínculo do WhatsApp permaneceram iguais. Não houve limpeza, envio, troca de conta ou alteração de acesso remoto.
+
 ## Impressão, navegação e desempenho em 12/12/2026
 
 A [PR #63](https://github.com/Paulo-Andre/emeca/pull/63) passou na integração Django, no Chromium e no ensaio MySQL isolado. A revisão implantada é `4122d35a7604`.
