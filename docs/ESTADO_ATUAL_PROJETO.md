@@ -1,5 +1,16 @@
 # Estado atual do EMECA
 
+## Painel da Secretaria e portal em 12/12/2026
+
+A [PR #65](https://github.com/Paulo-Andre/emeca/pull/65) foi implantada na revisão `fbb18dcc9c91f88c2ab13f60faf90212f3736259`. A árvore `087ab99deab237d82d319f3955875390b1f5c230` e os 23 arquivos da alteração foram conferidos. Apenas o serviço web foi recriado. A imagem anterior ficou disponível em `emeca-web-rollback:4122d35`. Não há migrações novas.
+
+- A entrada prioriza `/secretaria/` quando o perfil permite. Os demais perfis mantêm o acesso ao primeiro módulo permitido. Indicadores, atalhos, pendências e registros recentes respeitam o mesmo mapa de permissões da requisição. A preferência de tema fica no navegador e vale para o painel.
+- O ano letivo aparece quando o módulo Histórico está liberado e há configuração ou registro acadêmico do ano corrente. O sistema não declara qual ano está ativo. As não lidas refletem a última contagem local do operador e da sessão. A página inicial não consulta o aparelho.
+- O portal mantém o logotipo, os conteúdos editáveis e a ativação das páginas. Na verificação, Contato estava desativado e ausente da navegação. Os destaques publicados não incluíam imagens, então o portal apresentou a ilustração de livro.
+- Verificações de integridade e chaves estrangeiras passaram. As contagens de 39 tabelas e os hashes de 20 tabelas protegidas coincidiram antes e depois. O WhatsApp permaneceu conectado, com cache de 900 segundos, janela de 24 horas e exclusão automática desativada. O worker, o WA-AKG e o Núcleo Concursos mantiveram seus contêineres. A sessão tmux permaneceu ativa.
+
+Ver [qualidade e evidências](QUALIDADE_EMECA_2.md) para os testes e o desempenho desta entrega.
+
 ## Produção em 12/12/2026
 
 A [PR #63](https://github.com/Paulo-Andre/emeca/pull/63) entrou em produção na revisão `4122d35a7604fab8d0dc5fd6194cc5f10bf8c435`. O código foi conferido contra a árvore aprovada pelo GitHub. Somente o serviço web foi recriado. A imagem anterior continua disponível para reversão. Não houve migração de banco.
