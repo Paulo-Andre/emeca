@@ -1,0 +1,43 @@
+.matricula-edit-page .main {padding:clamp(14px,2.5vw,36px)}
+.matricula-edit-page .main>.header {max-width:1200px;margin-inline:auto;overflow-wrap:anywhere}
+#ficha {--ficha-acento:#155a92;display:flex;gap:16px}
+#ficha [hidden] {display:none!important}
+#ficha .ficha-nav {scroll-margin-top:76px}
+#ficha .ficha-trilha {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#ficha .ficha-trilha button,#ficha .actions .btn {
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid var(--school-border);
+  padding:9px 12px;background:var(--school-surface);color:var(--school-text);font:600 14px/1.3 Inter,system-ui,sans-serif;
+  cursor:pointer;border-radius:10px;
+}
+#ficha .ficha-trilha b {border-radius:50%;background:var(--school-surface-soft);display:grid;place-items:center;height:24px;width:24px;flex:none}
+#ficha .ficha-trilha [aria-current],#ficha .actions .btn-primary {background:var(--ficha-acento);color:white;border-color:var(--ficha-acento)}
+#ficha [aria-current] b {color:#15395d;background:#fff}
+#ficha .ficha-progresso {display:flex;align-items:center;justify-content:space-between;font-size:14px;color:var(--school-muted);margin-top:10px}
+#revisar-ficha {color:var(--school-primary-strong);font:inherit;font-weight:650;cursor:pointer;background:none;border:0;padding:6px 0;text-decoration:underline;text-underline-offset:4px}
+#ficha .section-card {background:var(--school-surface);padding:clamp(15px,2vw,24px);min-width:0}
+#ficha .section-header {color:var(--school-text);font-size:18px;line-height:1.3;border-bottom:1px solid var(--school-border);text-transform:none}
+#ficha label {font-size:14px;font-weight:600;line-height:1.3;color:var(--school-text);text-transform:none}
+#ficha .input-group {min-width:0}
+#ficha :is(input,select) {font-size:15px;min-width:0;min-height:43px;scroll-margin-block:100px;border-color:var(--school-border);max-width:100%}
+#ficha .actions {background:var(--school-surface);bottom:0}
+#ficha button:hover {outline:2px solid #77b6f1;outline-offset:-2px}
+@media (min-width:701px) and (max-width:1100px) {
+  #ficha .grid-3 {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #ficha .full {grid-column:1/-1}
+}
+@media(max-width:800px) {
+  #ficha .ficha-trilha {grid-template-columns:repeat(6,minmax(0,1fr))}
+  #ficha .ficha-trilha button {grid-column:span 2;padding:6px;font-size:13px;gap:4px}
+  #ficha .ficha-trilha button:nth-last-child(-n+2) {grid-column:span 3}
+  #ficha .ficha-trilha b {width:20px;height:20px}
+  #ficha .actions .btn {flex:1}
+  #ficha .actions {padding:10px;gap:8px}
+}
+@media(max-width:480px){
+  #ficha .ficha-trilha button {flex-direction:column;overflow-wrap:anywhere}
+  #ficha :is(input,select) {font-size:16px}
+}
+#ficha .health-grid-item {grid-column:auto;grid-template-columns:minmax(0,1fr);align-content:start;align-items:start;gap:8px}
+#ficha .health-grid-item .conditional-input {padding-left:10px;border-left:3px solid #78ace1}
+#ficha .actions {position:sticky;z-index:8}
+#ficha .grid-3 {align-items:start}

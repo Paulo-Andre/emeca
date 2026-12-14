@@ -534,7 +534,7 @@
       if (!historyExpires || Date.now() < historyExpires) return;
       historyEpoch++; olderRows = []; historyMeta = latestMeta; remoteRequested = false;
       olderBusy = false; historyExpires = 0;
-      renderMessages(latestRows, {quiet:true}); historyButton();
+      renderMessages(mergeHistory(), {quiet:true}); historyButton();
       olderStatus.textContent = "Cache de mensagens antigas expirado.";
     }
     async function loadOlder() {
@@ -570,9 +570,15 @@
         }
         const oldHeight = thread.scrollHeight, oldTop = thread.scrollTop;
         // Limite de memória por conversa: não manter milhares de páginas.
-        olderRows = [...(data.mensagens || []), ...olderRows];
+        const rows = new Map(olderRows.map(m => [String(m.id || m.keyId), m]));
+        for (const message of data.mensagens || []) {
+          if (rows.size >= 500) break;
+          const id = message.id || message.keyId;
+          if (id && !rows.has(String(id))) rows.set(String(id), message);
+        }
+        olderRows = Array.from(rows.values());
         historyMeta = data.storage; remoteRequested = false;
-        historyExpires = Date.now()+900000;
+        historyExpires ||= Date.now() + 900000;
         renderMessages(mergeHistory(), {quiet:true});
         thread.scrollTop = Math.max(0, oldTop+thread.scrollHeight-oldHeight);
         const proof = data.storage.recovery;
@@ -585,6 +591,8 @@
       if (thread.scrollTop <= 8 && historyMeta?.hasMore && !olderBusy && thread.scrollHeight>thread.clientHeight) loadOlder();
     });
     window.setInterval(expireOlder, 10000);
+    document.addEventListener("visibilitychange", expireOlder);
+    window.addEventListener("pageshow", expireOlder);
     window.addEventListener("pagehide", () => { resetHistory(); currentMessages = []; thread.replaceChildren(); });
 
     let replySending = false;
@@ -1252,34 +1260,34 @@
           load.textContent = type === "DOCUMENT" ? "Abrir documento" : "Carregar mídia";
           media.appendChild(load);
           load.addEventListener("click", () => {
-          if (type === "DOCUMENT") {
-            const link = document.createElement("a");
-            link.href = proxy; link.target = "_blank"; link.rel = "noopener";
-            media.appendChild(link); link.click(); link.remove();
-            return; // permitir nova abertura; botão substituído abaixo somente para mídia inline
-          }
-          if (type === "IMAGE" || type === "STICKER") {
-            const img = document.createElement("img");
-            img.src = proxy;
-            img.alt = msg.content || "Imagem recebida";
-            img.loading = "lazy";
-            media.appendChild(img);
-          } else if (type === "VIDEO") {
-            const video = document.createElement("video");
-            video.src = proxy; video.controls = true; video.preload = "metadata";
-            media.appendChild(video);
-          } else if (type === "AUDIO") {
-            const audio = document.createElement("audio");
-            audio.src = proxy; audio.controls = true; audio.preload = "metadata";
-            media.appendChild(audio);
-          } else {
-            const link = document.createElement("a");
-            link.href = proxy; link.target = "_blank"; link.rel = "noopener";
-            link.textContent = "📄 Abrir/baixar documento";
-            media.appendChild(link);
-          }
-          load.remove();
-          }, {once:type !== "DOCUMENT"});
+            if (load.disabled) return;
+            load.disabled = true;
+            if (type === "DOCUMENT") {
+              const link = document.createElement("a");
+              link.href = proxy; link.target = "_blank"; link.rel = "noopener";
+              media.appendChild(link); link.click(); link.remove();
+              window.setTimeout(() => { load.disabled = false; }, 1000);
+              return;
+            }
+            load.textContent = "Carregando mídia…";
+            const image = type === "IMAGE" || type === "STICKER";
+            const item = document.createElement(image ? "img" : type.toLowerCase());
+            if (image) {
+              item.alt = msg.content || "Imagem recebida";
+            } else {
+              item.controls = true;
+              item.preload = "metadata";
+            }
+            item.addEventListener("error", () => {
+              item.remove();
+              load.disabled = false;
+              load.textContent = "Tentar carregar mídia novamente";
+              if (!media.contains(load)) media.appendChild(load);
+            }, {once: true});
+            item.addEventListener(image ? "load" : "loadedmetadata", () => load.remove(), {once: true});
+            media.appendChild(item);
+            item.src = proxy;
+          });
           bubble.appendChild(media);
         }
 

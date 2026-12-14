@@ -12,8 +12,8 @@
       const response = await fetch(url, { cache: "no-store" });
       if (!response.ok) throw new Error();
       const data = await response.json();
-      start.hidden = data.estado !== "aguardando";
-      controls.hidden = !start.hidden || data.estado === "concluída";
+      if (start) start.hidden = data.estado !== "aguardando";
+      controls.hidden = data.estado === "aguardando" || data.estado === "concluída";
       controls.querySelector('[value="pausar"]').hidden = data.estado === "pausada";
       controls.querySelector('[value="retomar"]').hidden = data.estado !== "pausada";
       meter.max = data.total || 1;

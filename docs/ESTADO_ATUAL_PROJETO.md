@@ -1,5 +1,15 @@
 # Estado atual do EMECA
 
+## Verificação após queda de energia e atualização de 14/12/2026
+
+A inspeção após o reparo do EXT4 não apontou falha lógica no SQLite escolar, nos relacionamentos verificados do MySQL, nos dois repositórios ou nos arquivos examinados. O relógio foi corrigido pelo Chrony após a partida. Conferir a bateria do relógio e os dados SMART em manutenção. Nenhum backup foi restaurado.
+
+A atualização leva o tema do painel aos módulos administrativos e mantém ícones nos submenus recolhidos. A edição interna da matrícula tem cinco etapas e opção de ficha inteira. Documentos oficiais continuam independentes do tema.
+
+O histórico da conversa usa páginas de até 50 e cache temporário de 15 minutos. A janela de 24 horas restringe a importação automática inicial e recente no gateway existente. Não há expurgo por idade. A limpeza após revogação exige conta pessoal autorizada por ID, confirmação explícita e ausência de vínculos institucionais. A troca dessa conta fica bloqueada até a conclusão. Pausar não limpa. A atualização não agenda limpeza retroativa, não reativa o aparelho e não altera a infraestrutura do gateway.
+
+Validar os três fluxos de CI antes de promover a imagem web. Sem migração. Em caso de regressão, reutilizar a imagem anterior apenas no serviço web, sem restaurar dados.
+
 ## Painel da Secretaria e portal em 12/12/2026
 
 A [PR #65](https://github.com/Paulo-Andre/emeca/pull/65) foi implantada na revisão `fbb18dcc9c91f88c2ab13f60faf90212f3736259`. A árvore `087ab99deab237d82d319f3955875390b1f5c230` e os 23 arquivos da alteração foram conferidos. Apenas o serviço web foi recriado. A imagem anterior ficou disponível em `emeca-web-rollback:4122d35`. Não há migrações novas.

@@ -3,7 +3,7 @@ body.painel-secretaria {
   --risco:#dce5ee; --azul:#155fa1; --gelo:#edf5ff;
   background:var(--fundo)!important;
 }
-body.painel-escuro {
+html[data-tema="escuro"] body.painel-secretaria {
   --fundo:#0f1e31; --papel:#182b42; --texto:#ebf4ff; --suave:#b4c9df;
   --risco:#334960; --azul:#96d4ff; --gelo:#253e59;
 }

@@ -191,7 +191,7 @@
           grid-column: span 1;
         }
       }
-      
+
 .cpf-status{
     font-size: 12px;
     margin-top: 4px;
@@ -207,6 +207,8 @@
 
     </style>
     {% include 'includes/school_styles.html' %}
+    <link rel="stylesheet" href="{% static 'css/ficha-etapas.css' %}?v=20261214-01" media="screen">
+    <script src="{% static 'js/ficha-etapas.js' %}?v=20261214-01" defer></script>
   </head>
   <body class="secretaria-dashboard matricula-edit-page">
   {% include 'includes/sidebar.html' %}
@@ -218,12 +220,12 @@
         </div>
 
         <div>
-          <h2>Formulário de Cadastro</h2>
-          <p>Edite as matrículas dos alunos</p>
+          <h2>Ficha de matrícula</h2>
+          <p>Confira os dados de {{ aluno.nomeDoAluno|default:"aluno sem nome" }} antes de salvar.</p>
         </div>
       </div>
 
-      <form class="form-container" method="POST" data-emeca-envio-unico>
+      <form id="ficha" class="form-container" method="POST" data-emeca-envio-unico>
         {% if erros %}
           <div class="school-feedback school-feedback--error" role="alert">
             <strong>Revise os campos antes de salvar.</strong>
@@ -231,427 +233,370 @@
           </div>
         {% endif %}
         {% csrf_token %}
+        <nav class="ficha-nav" hidden aria-label="Etapas da matrícula">
+          <div class="ficha-trilha">
+            <button type="button" data-etapa="0"><b>1</b>Aluno</button>
+            <button type="button" data-etapa="1"><b>2</b>Filiação</button>
+            <button type="button" data-etapa="2"><b>3</b>Responsável</button>
+            <button type="button" data-etapa="3"><b>4</b>Endereço e contatos</button>
+            <button type="button" data-etapa="4"><b>5</b>Saúde e social</button>
+          </div>
+          <div class="ficha-progresso">
+            <span role="status" tabindex="-1" id="situacao-etapa"></span>
+            <button type="button" id="revisar-ficha">Ver ficha completa</button>
+          </div>
+        </nav>
 
-        <section class="section-card">
+        <section class="section-card" data-grupo="0">
           <div class="section-header">
             <i data-lucide="user"></i> Dados do Aluno
           </div>
           <div class="grid-3">
             <div class="input-group full">
-              <label>Nome do Aluno</label
-              ><input
+              <label for="ficha-nomeDoAluno">Nome do Aluno</label>
+              <input
                 type="text"
-                name="nomeDoAluno"
-                value="{{ aluno.nomeDoAluno }}"
-              />
+                name="nomeDoAluno" required
+                value="{{ aluno.nomeDoAluno|default_if_none:'' }}" id="ficha-nomeDoAluno">
             </div>
             <div class="input-group">
-              <label>Nacionalidade</label
-              ><input
+              <label for="ficha-nacionaliadeAluno">Nacionalidade</label>
+              <input
                 type="text"
                 name="nacionaliadeAluno"
-                value="{{ aluno.nacionaliadeAluno }}"
-              />
+                value="{{ aluno.nacionaliadeAluno|default_if_none:'' }}" id="ficha-nacionaliadeAluno">
             </div>
             <div class="input-group">
-              <label>Naturalidade</label
-              ><input
+              <label for="ficha-natularidadeAluno">Naturalidade</label>
+              <input
                 type="text"
                 name="natularidadeAluno"
-                value="{{ aluno.natularidadeAluno }}"
-              />
+                value="{{ aluno.natularidadeAluno|default_if_none:'' }}" id="ficha-natularidadeAluno">
             </div>
             <div class="input-group">
-              <label>UF</label
-              ><input type="text" name="ufAluno" value="{{ aluno.ufAluno }}" />
+              <label for="ficha-ufAluno">UF</label>
+              <input type="text" name="ufAluno" value="{{ aluno.ufAluno|default_if_none:'' }}" id="ficha-ufAluno">
             </div>
             <div class="input-group">
-              <label>Data Nascimento</label
-              ><input
+              <label for="ficha-dataNascimentoAluno">Data Nascimento</label>
+              <input
                 type="date"
                 name="dataNascimentoAluno"
-                value="{{ aluno.dataNascimentoAluno|date:'Y-m-d' }}"
-              />
+                value="{{ aluno.dataNascimentoAluno|date:'Y-m-d' }}" id="ficha-dataNascimentoAluno">
             </div>
             <div class="input-group">
-              <label>Sexo</label
-              ><input
+              <label for="ficha-sexoDoAluno">Sexo</label>
+              <input
                 type="text"
                 name="sexoDoAluno"
-                value="{{ aluno.sexoDoAluno }}"
-              />
+                value="{{ aluno.sexoDoAluno|default_if_none:'' }}" id="ficha-sexoDoAluno">
             </div>
             <div class="input-group">
-              <label>Raça/Cor</label
-              ><input
+              <label for="ficha-racaCorDoAluno">Raça/Cor</label>
+              <input
                 type="text"
                 name="racaCorDoAluno"
-                value="{{ aluno.racaCorDoAluno }}"
-              />
+                value="{{ aluno.racaCorDoAluno|default_if_none:'' }}" id="ficha-racaCorDoAluno">
             </div>
             <div class="input-group">
-              <label>Cartão SUS</label
-              ><input
+              <label for="ficha-cartaoSusDoAluno">Cartão SUS</label>
+              <input
                 type="text"
                 name="cartaoSusDoAluno"
-                value="{{ aluno.cartaoSusDoAluno }}"
-              />
+                value="{{ aluno.cartaoSusDoAluno|default_if_none:'' }}" id="ficha-cartaoSusDoAluno">
             </div>
             <div class="input-group">
-              <label>CPF Aluno</label
-              ><input
+              <label for="ficha-cpfDoAluno">CPF Aluno</label>
+              <input
                 type="text"
                 name="cpfDoAluno"
-                value="{{ aluno.cpfDoAluno }}"
-                class="cpf-input" 
-                placeholder="000.000.000-00"
-              />
+                value="{{ aluno.cpfDoAluno|default_if_none:'' }}"
+                class="cpf-input"
+                placeholder="000.000.000-00" id="ficha-cpfDoAluno">
               <div class="cpf-status"></div>
             </div>
             <div class="input-group">
-              <label>RG Aluno</label
-              ><input type="text" name="rgAluno" value="{{ aluno.rgAluno }}" />
+              <label for="ficha-rgAluno">RG Aluno</label>
+              <input type="text" name="rgAluno" value="{{ aluno.rgAluno|default_if_none:'' }}" id="ficha-rgAluno">
             </div>
             <div class="input-group">
-              <label>Órgão Emissor</label
-              ><input
+              <label for="ficha-orgaoEmissorAluno">Órgão Emissor</label>
+              <input
                 type="text"
                 name="orgaoEmissorAluno"
-                value="{{ aluno.orgaoEmissorAluno }}"
-              />
+                value="{{ aluno.orgaoEmissorAluno|default_if_none:'' }}" id="ficha-orgaoEmissorAluno">
             </div>
             <div class="input-group">
-              <label>Data Expedição</label
-              ><input
+              <label for="ficha-dataExpedicaoAluno">Data Expedição</label>
+              <input
                 type="date"
                 name="dataExpedicaoAluno"
-                value="{{ aluno.dataExpedicaoAluno|date:'Y-m-d' }}"
-              />
+                value="{{ aluno.dataExpedicaoAluno|date:'Y-m-d' }}" id="ficha-dataExpedicaoAluno">
             </div>
             <div class="input-group">
-              <label>Recebe Benefício</label
-              ><input
+              <label for="ficha-recebeBeneficioAluno">Recebe Benefício</label>
+              <input
                 type="text"
                 name="recebeBeneficioAluno"
-                value="{{ aluno.recebeBeneficioAluno }}"
-              />
+                value="{{ aluno.recebeBeneficioAluno|default_if_none:'' }}" id="ficha-recebeBeneficioAluno">
             </div>
              <div class="input-group">
-              <label>Qual Benefício</label
-              ><input
+              <label for="ficha-descricaoBeneficio">Qual Benefício</label>
+              <input
                 type="text"
                 name="descricaoBeneficio"
-                value="{{ aluno.descricaoBeneficio }}"
-              />
+                value="{{ aluno.descricaoBeneficio|default_if_none:'' }}" id="ficha-descricaoBeneficio">
             </div>
             <div class="input-group">
-              <label>Nº NIS</label
-              ><input
+              <label for="ficha-numeroNisAluno">Nº NIS</label>
+              <input
                 type="text"
                 name="numeroNisAluno"
-                value="{{ aluno.numeroNisAluno }}"
-              />
+                value="{{ aluno.numeroNisAluno|default_if_none:'' }}" id="ficha-numeroNisAluno">
             </div>
             <div class="input-group">
-              <label>Alergia</label
-              ><input
+              <label for="ficha-alergiaAluno">Alergia</label>
+              <input
                 type="text"
                 name="alergiaAluno"
-                value="{{ aluno.alergiaAluno }}"
-              />
+                value="{{ aluno.alergiaAluno|default_if_none:'' }}" id="ficha-alergiaAluno">
             </div>
             <div class="input-group">
-              <label>Qual Alergia</label
-              ><input
+              <label for="ficha-descricaoAlergia">Qual Alergia</label>
+              <input
                 type="text"
                 name="descricaoAlergia"
-                value="{{ aluno.descricaoAlergia }}"
-              />
+                value="{{ aluno.descricaoAlergia|default_if_none:'' }}" id="ficha-descricaoAlergia">
             </div>
             <div class="input-group">
-              <label>Laudo Aluno</label
-              ><input
+              <label for="ficha-laudoAluno">Laudo Aluno</label>
+              <input
                 type="text"
                 name="laudoAluno"
-                value="{{ aluno.laudoAluno }}"
-              />
+                value="{{ aluno.laudoAluno|default_if_none:'' }}" id="ficha-laudoAluno">
             </div>
             <div class="input-group">
-              <label>Laudo Aluno</label
-              ><input
+              <label for="ficha-descricaoLaudo">Laudo Aluno</label>
+              <input
                 type="text"
-                name="DescricaoLaudo"
-                value="{{ aluno.DescricaoLaudo }}"
-              />
+                name="descricaoLaudo"
+                value="{{ aluno.descricaoLaudo|default_if_none:'' }}" id="ficha-descricaoLaudo">
             </div>
             <div class="input-group">
-              <label>Tem Irmãos na Escola?</label>
+              <label for="selectIrmao">Tem Irmãos na Escola?</label>
               <select name="temIrmaosEscola" id="selectIrmao">
-
-  <option value="NAO" {% if aluno.temIrmaosEscola == "NAO" %}selected{% endif %}>
-    Não
-  </option>
-
-  <option value="SIM" {% if aluno.temIrmaosEscola == "SIM" %}selected{% endif %}>
-    Sim
-  </option>
-
-</select>
+                {% for valor, rotulo, selecionado in opcoes.temIrmaosEscola %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
             </div>
             <div class="input-group span-2 conditional-input" id="inputIrmao">
-              <label>Nome do Irmão</label
-              ><input
+              <label for="ficha-nomeIrmao">Nome do Irmão</label>
+              <input
                 type="text"
                 name="nomeIrmao"
-                value="{{ aluno.nomeIrmao }}"
-              />
+                value="{{ aluno.nomeIrmao|default_if_none:'' }}" id="ficha-nomeIrmao">
             </div>
           </div>
           <div class="input-group full">
-              <label>Escola de origem:</label
-              ><input type="text" name="nomePai" value="{{ aluno.escolaAnteriorAluno }}" />
+              <label for="ficha-escolaAnteriorAluno">Escola de origem:</label>
+              <input type="text" name="escolaAnteriorAluno" value="{{ aluno.escolaAnteriorAluno|default_if_none:'' }}" id="ficha-escolaAnteriorAluno">
             </div>
         </section>
 
-        <section class="section-card">
+        <section class="section-card" data-grupo="1">
           <div class="section-header">
             <i data-lucide="users"></i> Dados do Pai
           </div>
 
           <div class="grid-3">
             <div class="input-group full">
-              <label>Nome do Pai</label
-              ><input type="text" name="nomePai" value="{{ aluno.nomePai }}" />
+              <label for="ficha-nomePai">Nome do Pai</label>
+              <input type="text" name="nomePai" value="{{ aluno.nomePai|default_if_none:'' }}" id="ficha-nomePai">
             </div>
             <div class="input-group">
-              <label>Nacionalidade Pai</label
-              ><input
+              <label for="ficha-nacionalidadePai">Nacionalidade Pai</label>
+              <input
                 type="text"
                 name="nacionalidadePai"
-                value="{{ aluno.nacionalidadePai }}"
-              />
+                value="{{ aluno.nacionalidadePai|default_if_none:'' }}" id="ficha-nacionalidadePai">
             </div>
             <div class="input-group">
-              <label>Naturalidade Pai</label
-              ><input
+              <label for="ficha-natularidadePai">Naturalidade Pai</label>
+              <input
                 type="text"
                 name="natularidadePai"
-                value="{{ aluno.natularidadePai }}"
-              />
+                value="{{ aluno.natularidadePai|default_if_none:'' }}" id="ficha-natularidadePai">
             </div>
             <div class="input-group">
-              <label>UF Pai</label
-              ><input type="text" name="ufPai" value="{{ aluno.ufPai }}" />
+              <label for="ficha-ufPai">UF Pai</label>
+              <input type="text" name="ufPai" value="{{ aluno.ufPai|default_if_none:'' }}" id="ficha-ufPai">
             </div>
             <div class="input-group">
-              <label>Nascimento Pai</label
-              ><input
+              <label for="ficha-dataDeNascimentoPai">Nascimento Pai</label>
+              <input
                 type="date"
                 name="dataDeNascimentoPai"
-                value="{{ aluno.dataDeNascimentoPai|date:'Y-m-d' }}"
-              />
+                value="{{ aluno.dataDeNascimentoPai|date:'Y-m-d' }}" id="ficha-dataDeNascimentoPai">
             </div>
             <div class="input-group">
-              <label>CPF Pai</label
-              ><input type="text" name="cpfPai" value="{{ aluno.cpfPai }}"  class="cpf-input" 
-                placeholder="000.000.000-00"
-              />
+              <label for="ficha-cpfPai">CPF Pai</label>
+              <input type="text" name="cpfPai" value="{{ aluno.cpfPai|default_if_none:'' }}"  class="cpf-input"
+                placeholder="000.000.000-00" id="ficha-cpfPai">
               <div class="cpf-status"></div>
             </div>
             <div class="input-group">
-              <label>RG Pai</label
-              ><input type="text" name="rgPai" value="{{ aluno.rgPai }}" />
+              <label for="ficha-rgPai">RG Pai</label>
+              <input type="text" name="rgPai" value="{{ aluno.rgPai|default_if_none:'' }}" id="ficha-rgPai">
             </div>
             <div class="input-group">
-              <label>Órgão Emissor Pai</label
-              ><input
+              <label for="ficha-orgaoEmissorPai">Órgão Emissor Pai</label>
+              <input
                 type="text"
                 name="orgaoEmissorPai"
-                value="{{ aluno.orgaoEmissorPai }}"
-              />
+                value="{{ aluno.orgaoEmissorPai|default_if_none:'' }}" id="ficha-orgaoEmissorPai">
             </div>
             <div class="input-group">
-              <label>Data Expedição Pai</label
-              ><input
+              <label for="ficha-dataExpedicaoPai">Data Expedição Pai</label>
+              <input
                 type="date"
                 name="dataExpedicaoPai"
-                value="{{ aluno.dataExpedicaoPai |date:'Y-m-d'}}"
-              />
+                value="{{ aluno.dataExpedicaoPai |date:'Y-m-d'}}" id="ficha-dataExpedicaoPai">
             </div>
             <div class="input-group">
-              <label>Profissão Pai</label
-              ><input
+              <label for="ficha-profissaoPai">Profissão Pai</label>
+              <input
                 type="text"
                 name="profissaoPai"
-                value="{{ aluno.profissaoPai }}"
-              />
+                value="{{ aluno.profissaoPai|default_if_none:'' }}" id="ficha-profissaoPai">
             </div>
             <div class="input-group">
-              <label>Telefone Pai</label
-              ><input
+              <label for="ficha-telefonePai">Telefone Pai</label>
+              <input
                 type="text"
                 name="telefonePai"
-                value="{{ aluno.telefonePai }}"
-              />
+                value="{{ aluno.telefonePai|default_if_none:'' }}" id="ficha-telefonePai">
             </div>
             <div class="input-group">
-              <label>WhatsApp Pai</label
-              ><input
+              <label for="ficha-whatsappPai">WhatsApp Pai</label>
+              <input
                 type="text"
                 name="whatsappPai"
-                value="{{ aluno.whatsappPai }}"
-              />
+                value="{{ aluno.whatsappPai|default_if_none:'' }}" id="ficha-whatsappPai">
             </div>
           </div>
         </section>
 
-        <section class="section-card">
+        <section class="section-card" data-grupo="1">
           <div class="section-header">
             <i data-lucide="users-2"></i> Dados da Mãe
           </div>
           <div class="grid-3">
             <div class="input-group full">
-              <label>Nome da Mãe</label
-              ><input type="text" name="nomeMae" value="{{ aluno.nomeMae }}" />
+              <label for="ficha-nomeMae">Nome da Mãe</label>
+              <input type="text" name="nomeMae" value="{{ aluno.nomeMae|default_if_none:'' }}" id="ficha-nomeMae">
             </div>
             <div class="input-group">
-              <label>Nacionalidade Mãe</label>
+              <label for="ficha-nacionalidadeMae">Nacionalidade Mãe</label>
               <input
                 type="text"
                 name="nacionalidadeMae"
-                value="{{ aluno.nacionalidadeMae }}"
-              />
+                value="{{ aluno.nacionalidadeMae|default_if_none:'' }}" id="ficha-nacionalidadeMae">
             </div>
             <div class="input-group">
-              <label>Naturalidade Mãe</label
-              ><input
+              <label for="ficha-natularidadeMae">Naturalidade Mãe</label>
+              <input
                 type="text"
                 name="natularidadeMae"
-                value="{{ aluno.natularidadeMae }}"
-              />
+                value="{{ aluno.natularidadeMae|default_if_none:'' }}" id="ficha-natularidadeMae">
             </div>
             <div class="input-group">
-              <label>UF Mãe</label
-              ><input type="text" name="ufMae" value="{{ aluno.ufMae }}" />
+              <label for="ficha-ufMae">UF Mãe</label>
+              <input type="text" name="ufMae" value="{{ aluno.ufMae|default_if_none:'' }}" id="ficha-ufMae">
             </div>
             <div class="input-group">
-              <label>Nascimento Mãe</label
-              ><input
+              <label for="ficha-dataDeNascimentoMae">Nascimento Mãe</label>
+              <input
                 type="date"
                 name="dataDeNascimentoMae"
-                value="{{ aluno.dataDeNascimentoMae |date:'Y-m-d'}}"
-              />
+                value="{{ aluno.dataDeNascimentoMae |date:'Y-m-d'}}" id="ficha-dataDeNascimentoMae">
             </div>
             <div class="input-group">
-              <label>CPF Mãe</label
-              ><input type="text" name="cpfMae" value="{{ aluno.cpfMae }}"  class="cpf-input" 
-                placeholder="000.000.000-00"
-              />
+              <label for="ficha-cpfMae">CPF Mãe</label>
+              <input type="text" name="cpfMae" value="{{ aluno.cpfMae|default_if_none:'' }}"  class="cpf-input"
+                placeholder="000.000.000-00" id="ficha-cpfMae">
               <div class="cpf-status"></div>
             </div>
             <div class="input-group">
-              <label>RG Mãe</label
-              ><input type="text" name="rgMae" value="{{ aluno.rgMae }}" />
+              <label for="ficha-rgMae">RG Mãe</label>
+              <input type="text" name="rgMae" value="{{ aluno.rgMae|default_if_none:'' }}" id="ficha-rgMae">
             </div>
             <div class="input-group">
-              <label>Órgão Emissor Mãe</label
-              ><input
+              <label for="ficha-orgaoEmissorMae">Órgão Emissor Mãe</label>
+              <input
                 type="text"
                 name="orgaoEmissorMae"
-                value="{{ aluno.orgaoEmissorMae }}"
-              />
+                value="{{ aluno.orgaoEmissorMae|default_if_none:'' }}" id="ficha-orgaoEmissorMae">
             </div>
             <div class="input-group">
-              <label>Data Expedição Mãe</label
-              ><input
+              <label for="ficha-dataExpedicaoMae">Data Expedição Mãe</label>
+              <input
                 type="date"
                 name="dataExpedicaoMae"
-                value="{{ aluno.dataExpedicaoMae|date:'Y-m-d' }}"
-              />
+                value="{{ aluno.dataExpedicaoMae|date:'Y-m-d' }}" id="ficha-dataExpedicaoMae">
             </div>
             <div class="input-group">
-              <label>Profissão Mãe</label
-              ><input
+              <label for="ficha-profissaoMae">Profissão Mãe</label>
+              <input
                 type="text"
                 name="profissaoMae"
-                value="{{ aluno.profissaoMae }}"
-              />
+                value="{{ aluno.profissaoMae|default_if_none:'' }}" id="ficha-profissaoMae">
             </div>
             <div class="input-group">
-              <label>Telefone Mãe</label
-              ><input
+              <label for="ficha-telefoneMae">Telefone Mãe</label>
+              <input
                 type="text"
                 name="telefoneMae"
-                value="{{ aluno.telefoneMae }}"
-              />
+                value="{{ aluno.telefoneMae|default_if_none:'' }}" id="ficha-telefoneMae">
             </div>
             <div class="input-group">
-              <label>WhatsApp Mãe</label
-              ><input
+              <label for="ficha-whatsappMae">WhatsApp Mãe</label>
+              <input
                 type="text"
                 name="whatsappMae"
-                value="{{ aluno.whatsappMae }}"
-              />
+                value="{{ aluno.whatsappMae|default_if_none:'' }}" id="ficha-whatsappMae">
             </div>
           </div>
         </section>
 
-        <section class="section-card">
+        <section class="section-card" data-grupo="1">
           <div class="section-header">
             <i data-lucide="heart"></i> Estado Civil Pais
           </div>
           <div class="grid-3">
             <div class="input-group span-2">
-              <label>Situação</label>
-             <select name="estadoCivilPais">
-
-  <option value="Solteiro(a)" {% if aluno.estadoCivilPais|lower  == "solteiro(a)" %}selected{% endif %}>
-    Solteiro(a)
-  </option>
-
-  <option value="Casado(a)" {% if aluno.estadoCivilPais|lower   == "casado(a)" %}selected{% endif %}>
-    Casado(a)
-  </option>
-
-  <option value="Divorciado(a)" {% if aluno.estadoCivilPais|lower  == "divorciado(a)" %}selected{% endif %}>
-    Divorciado(a)
-  </option>
-
-  <option value="Separado(a)" {% if aluno.estadoCivilPais|lower  == "separado(a)" %}selected{% endif %}>
-    Separado(a)
-  </option>
-
-  <option value="Viúvo(a)" {% if aluno.estadoCivilPais|lower  == "viúvo(a)" %}selected{% endif %}>
-    Viúvo(a)
-  </option>
-
-  <option value="União estável" {% if aluno.estadoCivilPais|lower  == "união estável" %}selected{% endif %}>
-    União estável
-  </option>
-
-</select>
+              <label for="ficha-estadoCivilPais">Situação</label>
+              <select name="estadoCivilPais" id="ficha-estadoCivilPais">
+                {% for valor, rotulo, selecionado in opcoes.estadoCivilPais %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
             </div>
           </div>
         </section>
 
-        <section class="section-card">
+        <section class="section-card" data-grupo="2">
           <div class="section-header">
             <i data-lucide="shield-check"></i> Dados do Responsável
           </div>
           <div class="grid-3">
             <div class="input-group full">
-              <label>Responsável por este aluno:</label>
-              <select name="responsavel" id="selectResp">
-
-  <option value="PAIS" {% if aluno.tipoResponsavel == "PAIS" %}selected{% endif %}>
-    Pais
-  </option>
-
-  <option value="OUTRO" {% if aluno.tipoResponsavel == "OUTRO" %}selected{% endif %}>
-    Outro
-  </option>
-
-</select>
+              <label for="selectResp">Responsável por este aluno:</label>
+              <select name="tipoResponsavel" id="selectResp">
+                {% for valor, rotulo, selecionado in opcoes.tipoResponsavel %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
             </div>
             <div
               id="cardResp"
@@ -659,84 +604,75 @@
               style="padding-top: 15px"
             >
               <div class="input-group full">
-                <label>Nome Responsável</label
-                ><input
+                <label for="ficha-nomeResponsavel">Nome Responsável</label>
+              <input
                   type="text"
                   name="nomeResponsavel"
-                  value="{{ aluno.nomeResponsavel }}"
-                />
+                  value="{{ aluno.nomeResponsavel|default_if_none:'' }}" id="ficha-nomeResponsavel">
               </div>
               <div class="input-group">
-                <label>Parentesco</label
-                ><input
+                <label for="ficha-parentesco">Parentesco</label>
+              <input
                   type="text"
                   name="parentesco"
-                  value="{{ aluno.parentesco }}"
-                />
+                  value="{{ aluno.parentesco|default_if_none:'' }}" id="ficha-parentesco">
               </div>
               <div class="input-group">
-                <label>CPF Responsável</label
-                ><input
+                <label for="ficha-cpfResponsavel">CPF Responsável</label>
+              <input
                   type="text"
                   name="cpfResponsavel"
-                  value="{{ aluno.cpfResponsavel }}" class="cpf-input" 
-                placeholder="000.000.000-00"
-              />
+                  value="{{ aluno.cpfResponsavel|default_if_none:'' }}" class="cpf-input"
+                placeholder="000.000.000-00" id="ficha-cpfResponsavel">
               <div class="cpf-status"></div>
               </div>
               <div class="input-group">
-                <label>RG Responsável</label
-                ><input
+                <label for="ficha-rgResponsavel">RG Responsável</label>
+              <input
                   type="text"
                   name="rgResponsavel"
-                  value="{{ aluno.rgResponsavel }}"
-                />
+                  value="{{ aluno.rgResponsavel|default_if_none:'' }}" id="ficha-rgResponsavel">
               </div>
               <div class="input-group">
-                <label>Órgão Emissor</label
-                ><input
+                <label for="ficha-orgaoEmissorResponsavel">Órgão Emissor</label>
+              <input
                   type="text"
                   name="orgaoEmissorResponsavel"
-                  value="{{ aluno.orgaoEmissorResponsavel }}"
-                />
+                  value="{{ aluno.orgaoEmissorResponsavel|default_if_none:'' }}" id="ficha-orgaoEmissorResponsavel">
               </div>
               <div class="input-group">
-                <label>Data Expedição</label
-                ><input
+                <label for="ficha-dataExpedicaoResponsavel">Data Expedição</label>
+              <input
                   type="date"
                   name="dataExpedicaoResponsavel"
-                  value="{{ aluno.dataExpedicaoResponsavel|date:'Y-m-d' }}"
-                />
+                  value="{{ aluno.dataExpedicaoResponsavel|date:'Y-m-d' }}" id="ficha-dataExpedicaoResponsavel">
               </div>
               <div class="input-group">
-                <label>Profissão Responsável</label
-                ><input
+                <label for="ficha-profissaoResponsavel">Profissão Responsável</label>
+              <input
                   type="text"
                   name="profissaoResponsavel"
-                  value="{{ aluno.profissaoResponsavel }}"
-                />
+                  value="{{ aluno.profissaoResponsavel|default_if_none:'' }}" id="ficha-profissaoResponsavel">
               </div>
               <div class="input-group">
-                <label>Telefone Responsável</label
-                ><input
+                <label for="ficha-telefoneResponsavel">Telefone Responsável</label>
+              <input
                   type="text"
                   name="telefoneResponsavel"
-                  value="{{ aluno.telefoneResponsavel }}"
-                />
+                  value="{{ aluno.telefoneResponsavel|default_if_none:'' }}" id="ficha-telefoneResponsavel">
               </div>
               <div class="input-group">
-                <label>WhatsApp Responsável</label
-                ><input
+                <label for="ficha-whatsappResponsavel">WhatsApp Responsável</label>
+              <input
                   type="text"
                   name="whatsappResponsavel"
-                  value="{{ aluno.whatsappResponsavel }}"
-                />
+                  value="{{ aluno.whatsappResponsavel|default_if_none:'' }}" id="ficha-whatsappResponsavel">
               </div>
             </div>
           </div>
         </section>
 
-<section class="section-card">
+<section class="section-card" data-grupo="3">
   <div class="section-header">
     <i data-lucide="map-pin"></i> Endereço
   </div>
@@ -744,127 +680,95 @@
   <div class="grid-3">
 
     <div class="input-group full">
-      <label>Rua</label>
-      <input type="text" name="rua" value="{{ aluno.rua }}">
+      <label for="ficha-rua">Rua</label>
+              <input type="text" name="rua" value="{{ aluno.rua|default_if_none:'' }}" id="ficha-rua">
     </div>
 
     <div class="input-group">
-      <label>Bairro</label>
-      <input type="text" name="bairro" value="{{ aluno.bairro }}">
+      <label for="ficha-bairro">Bairro</label>
+              <input type="text" name="bairro" value="{{ aluno.bairro|default_if_none:'' }}" id="ficha-bairro">
     </div>
 
     <div class="input-group">
-      <label>Cidade</label>
-      <input type="text" name="cidade" value="{{ aluno.cidade }}">
+      <label for="ficha-cidade">Cidade</label>
+              <input type="text" name="cidade" value="{{ aluno.cidade|default_if_none:'' }}" id="ficha-cidade">
     </div>
 
     <div class="input-group">
-      <label>Estado</label>
-      <input type="text" name="estado" value="{{ aluno.estado }}">
+      <label for="ficha-estado">Estado</label>
+              <input type="text" name="estado" value="{{ aluno.estado|default_if_none:'' }}" id="ficha-estado">
     </div>
 
     <div class="input-group">
-      <label>CEP</label>
-      <input type="text" name="cep" value="{{ aluno.cep }}">
+      <label for="ficha-cep">CEP</label>
+              <input type="text" name="cep" value="{{ aluno.cep|default_if_none:'' }}" id="ficha-cep">
     </div>
 
     <div class="input-group">
-      <label>Situação Casa</label>
-
-      <select name="situacaoCasa">
-        <option value="Própria (quitada)" {% if aluno.situacaoCasa == "Própria (quitada)" %}selected{% endif %}>
-          Própria (quitada)
-        </option>
-
-        <option value="Alugada" {% if aluno.situacaoCasa == "Alugada" %}selected{% endif %}>
-          Alugada
-        </option>
-
-        <option value="Arrendada" {% if aluno.situacaoCasa == "Arrendada" %}selected{% endif %}>
-          Arrendada
-        </option>
-
-        <option value="Cedida" {% if aluno.situacaoCasa == "Cedida" %}selected{% endif %}>
-          Cedida
-        </option>
-
-        <option value="Cedida pelo empregador" {% if aluno.situacaoCasa == "Cedida pelo empregador" %}selected{% endif %}>
-          Cedida pelo empregador
-        </option>
-
-        <option value="Herdada" {% if aluno.situacaoCasa == "Herdada" %}selected{% endif %}>
-          Herdada
-        </option>
-
-        <option value="Ocupada / Posse" {% if aluno.situacaoCasa == "Ocupada / Posse" %}selected{% endif %}>
-          Ocupada / Posse
-        </option>
-
-      </select>
+      <label for="ficha-situacaoCasa">Situação Casa</label>
+              <select name="situacaoCasa" id="ficha-situacaoCasa">
+                {% for valor, rotulo, selecionado in opcoes.situacaoCasa %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
     </div>
 
   </div>
 </section>
 
-        <section class="section-card">
+        <section class="section-card" data-grupo="3">
           <div class="section-header">
             <i data-lucide="phone-call"></i> Contatos de Emergência
           </div>
           <div class="grid-3">
             <div class="input-group">
-              <label>Emergência 1 (Nome)</label
-              ><input
+              <label for="ficha-nomeEmergencia1">Emergência 1 (Nome)</label>
+              <input
                 type="text"
                 name="nomeEmergencia1"
-                value="{{ aluno.nomeEmergencia1 }}"
-              />
+                value="{{ aluno.nomeEmergencia1|default_if_none:'' }}" id="ficha-nomeEmergencia1">
             </div>
             <div class="input-group">
-              <label>Telefone 1</label
-              ><input
+              <label for="ficha-telefoneEmergencia1">Telefone 1</label>
+              <input
                 type="text"
                 name="telefoneEmergencia1"
-                value="{{ aluno.telefoneEmergencia1 }}"
-              />
+                value="{{ aluno.telefoneEmergencia1|default_if_none:'' }}" id="ficha-telefoneEmergencia1">
             </div>
             <div></div>
             <div class="input-group">
-              <label>Emergência 2 (Nome)</label
-              ><input
+              <label for="ficha-nomeEmergencia2">Emergência 2 (Nome)</label>
+              <input
                 type="text"
                 name="nomeEmergencia2"
-                value="{{ aluno.nomeEmergencia2 }}"
-              />
+                value="{{ aluno.nomeEmergencia2|default_if_none:'' }}" id="ficha-nomeEmergencia2">
             </div>
             <div class="input-group">
-              <label>Telefone 2</label
-              ><input
+              <label for="ficha-telefoneEmergencia2">Telefone 2</label>
+              <input
                 type="text"
                 name="telefoneEmergencia2"
-                value="{{ aluno.telefoneEmergencia2 }}"
-              />
+                value="{{ aluno.telefoneEmergencia2|default_if_none:'' }}" id="ficha-telefoneEmergencia2">
             </div>
             <div></div>
             <div class="input-group">
-              <label>Emergência 3 (Nome)</label
-              ><input
+              <label for="ficha-nomeEmergencia3">Emergência 3 (Nome)</label>
+              <input
                 type="text"
                 name="nomeEmergencia3"
-                value="{{ aluno.nomeEmergencia3 }}"
-              />
+                value="{{ aluno.nomeEmergencia3|default_if_none:'' }}" id="ficha-nomeEmergencia3">
             </div>
             <div class="input-group">
-              <label>Telefone 3</label
-              ><input
+              <label for="ficha-telefoneEmergencia3">Telefone 3</label>
+              <input
                 type="text"
                 name="telefoneEmergencia3"
-                value="{{ aluno.telefoneEmergencia3 }}"
-              />
+                value="{{ aluno.telefoneEmergencia3|default_if_none:'' }}" id="ficha-telefoneEmergencia3">
             </div>
           </div>
         </section>
 
-        <section class="section-card">
+        <section class="section-card" data-grupo="4">
   <div class="section-header">
     <i data-lucide="heart-pulse"></i> Ficha de Saúde e Social
   </div>
@@ -874,215 +778,225 @@
     <!-- Problema Saúde -->
     <div class="health-grid-item">
       <div class="input-group">
-        <label>Problema Saúde?</label>
-        <select name="problemaSaude" class="toggle-health">
-          <option value="NAO" {% if aluno.problemaSaude == "NAO" %}selected{% endif %}>Não</option>
-          <option value="SIM" {% if aluno.problemaSaude == "SIM" %}selected{% endif %}>Sim</option>
-        </select>
+        <label for="ficha-problemaSaude">Problema Saúde?</label>
+              <select name="problemaSaude" class="toggle-health" id="ficha-problemaSaude">
+                {% for valor, rotulo, selecionado in opcoes.problemaSaude %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
       </div>
       <div class="input-group conditional-input">
-        <label>Qual Problema?</label>
-        <input type="text" name="problemaSaudeQual" value="{{ aluno.problemaSaudeQual }}">
+        <label for="ficha-problemaSaudeQual">Qual Problema?</label>
+              <input type="text" name="problemaSaudeQual" value="{{ aluno.problemaSaudeQual|default_if_none:'' }}" id="ficha-problemaSaudeQual">
       </div>
     </div>
 
     <!-- Tratamento -->
     <div class="health-grid-item">
       <div class="input-group">
-        <label>Tratamento Saúde?</label>
-        <select name="tratamentoSaude" class="toggle-health">
-  <option value="NAO" {% if aluno.tratamentoSaude == "NAO" %}selected{% endif %}>Não</option>
-  <option value="SIM" {% if aluno.tratamentoSaude == "SIM" %}selected{% endif %}>Sim</option>
-</select>
+        <label for="ficha-tratamentoSaude">Tratamento Saúde?</label>
+              <select name="tratamentoSaude" class="toggle-health" id="ficha-tratamentoSaude">
+                {% for valor, rotulo, selecionado in opcoes.tratamentoSaude %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
       </div>
       <div class="input-group conditional-input">
-        <label>Qual Tratamento?</label>
-        <input type="text" name="tratamentoSaudeQual" value="{{ aluno.tratamentoSaudeQual }}">
+        <label for="ficha-tratamentoSaudeQual">Qual Tratamento?</label>
+              <input type="text" name="tratamentoSaudeQual" value="{{ aluno.tratamentoSaudeQual|default_if_none:'' }}" id="ficha-tratamentoSaudeQual">
       </div>
     </div>
 
     <!-- Necessidade Especial -->
     <div class="health-grid-item">
       <div class="input-group">
-        <label>Necessidade Especial?</label>
-        <select name="necessidadeEspecial" class="toggle-health">
-          <option value="NAO" {% if aluno.necessidadeEspecial == "NAO" %}selected{% endif %}>Não</option>
-          <option value="SIM" {% if aluno.necessidadeEspecial == "SIM" %}selected{% endif %}>Sim</option>
-        </select>
+        <label for="ficha-necessidadeEspecial">Necessidade Especial?</label>
+              <select name="necessidadeEspecial" class="toggle-health" id="ficha-necessidadeEspecial">
+                {% for valor, rotulo, selecionado in opcoes.necessidadeEspecial %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
       </div>
       <div class="input-group conditional-input">
-        <label>Qual Necessidade?</label>
-        <input type="text" name="necessidadeEspecialQual" value="{{ aluno.necessidadeEspecialQual }}">
+        <label for="ficha-necessidadeEspecialQual">Qual Necessidade?</label>
+              <input type="text" name="necessidadeEspecialQual" value="{{ aluno.necessidadeEspecialQual|default_if_none:'' }}" id="ficha-necessidadeEspecialQual">
       </div>
     </div>
 
     <!-- Medicamento -->
     <div class="health-grid-item">
       <div class="input-group">
-        <label>Medicamento?</label>
-        <select name="medicamento" class="toggle-health">
-          <option value="NAO" {% if aluno.medicamento == "NAO" %}selected{% endif %}>Não</option>
-          <option value="SIM" {% if aluno.medicamento == "SIM" %}selected{% endif %}>Sim</option>
-        </select>
+        <label for="ficha-medicamento">Medicamento?</label>
+              <select name="medicamento" class="toggle-health" id="ficha-medicamento">
+                {% for valor, rotulo, selecionado in opcoes.medicamento %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
       </div>
       <div class="input-group conditional-input">
-        <label>Qual Medicamento?</label>
-        <input type="text" name="medicamentoQual" value="{{ aluno.medicamentoQual }}">
+        <label for="ficha-medicamentoQual">Qual Medicamento?</label>
+              <input type="text" name="medicamentoQual" value="{{ aluno.medicamentoQual|default_if_none:'' }}" id="ficha-medicamentoQual">
       </div>
     </div>
 
     <!-- Internado -->
     <div class="health-grid-item">
       <div class="input-group">
-        <label>Já foi Internado?</label>
-        <select name="internado" class="toggle-health">
-          <option value="NAO" {% if aluno.internado == "NAO" %}selected{% endif %}>Não</option>
-          <option value="SIM" {% if aluno.internado == "SIM" %}selected{% endif %}>Sim</option>
-        </select>
+        <label for="ficha-internado">Já foi Internado?</label>
+              <select name="internado" class="toggle-health" id="ficha-internado">
+                {% for valor, rotulo, selecionado in opcoes.internado %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
       </div>
       <div class="input-group conditional-input">
-        <label>Motivo Internação</label>
-        <input type="text" name="internadoMotivo" value="{{ aluno.internadoMotivo }}">
+        <label for="ficha-internadoMotivo">Motivo Internação</label>
+              <input type="text" name="internadoMotivo" value="{{ aluno.internadoMotivo|default_if_none:'' }}" id="ficha-internadoMotivo">
       </div>
     </div>
 
     <!-- Atendimento Especializado -->
     <div class="health-grid-item">
       <div class="input-group">
-        <label>Atend. Especializado?</label>
-        <select name="atendimentoEspecializado" class="toggle-health">
-          <option value="NAO" {% if aluno.atendimentoEspecializado == "NAO" %}selected{% endif %}>Não</option>
-          <option value="SIM" {% if aluno.atendimentoEspecializado == "SIM" %}selected{% endif %}>Sim</option>
-        </select>
+        <label for="ficha-atendimentoEspecializado">Atend. Especializado?</label>
+              <select name="atendimentoEspecializado" class="toggle-health" id="ficha-atendimentoEspecializado">
+                {% for valor, rotulo, selecionado in opcoes.atendimentoEspecializado %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
       </div>
       <div class="input-group conditional-input">
-        <label>Motivo Atendimento</label>
-        <input type="text" name="atendimentoEspecializadoMotivo" value="{{ aluno.atendimentoEspecializadoMotivo }}">
+        <label for="ficha-atendimentoEspecializadoMotivo">Motivo Atendimento</label>
+              <input type="text" name="atendimentoEspecializadoMotivo" value="{{ aluno.atendimentoEspecializadoMotivo|default_if_none:'' }}" id="ficha-atendimentoEspecializadoMotivo">
       </div>
     </div>
 
     <!-- Sala Recurso -->
     <div class="health-grid-item">
       <div class="input-group">
-        <label>Sala Recurso?</label>
-        <select name="salaRecurso" class="toggle-health">
-          <option value="NAO" {% if aluno.salaRecurso == "NAO" %}selected{% endif %}>Não</option>
-          <option value="SIM" {% if aluno.salaRecurso == "SIM" %}selected{% endif %}>Sim</option>
-        </select>
+        <label for="ficha-salaRecurso">Sala Recurso?</label>
+              <select name="salaRecurso" class="toggle-health" id="ficha-salaRecurso">
+                {% for valor, rotulo, selecionado in opcoes.salaRecurso %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
       </div>
       <div class="input-group conditional-input">
-        <label>Motivo Sala Recurso</label>
-        <input type="text" name="salaRecursoMotivo" value="{{ aluno.salaRecursoMotivo }}">
+        <label for="ficha-salaRecursoMotivo">Motivo Sala Recurso</label>
+              <input type="text" name="salaRecursoMotivo" value="{{ aluno.salaRecursoMotivo|default_if_none:'' }}" id="ficha-salaRecursoMotivo">
       </div>
     </div>
 
     <!-- Gestação -->
     <div class="health-grid-item">
       <div class="input-group">
-        <label>Gestação?</label>
-        <select name="gestacao" class="toggle-health">
-          <option value="NAO" {% if aluno.gestacao == "NAO" %}selected{% endif %}>Não</option>
-          <option value="SIM" {% if aluno.gestacao == "SIM" %}selected{% endif %}>Sim</option>
-        </select>
+        <label for="ficha-gestacao">Gestação?</label>
+              <select name="gestacao" class="toggle-health" id="ficha-gestacao">
+                {% for valor, rotulo, selecionado in opcoes.gestacao %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
       </div>
       <div class="input-group conditional-input">
-        <label>Motivo Gestação</label>
-        <input type="text" name="gestacaoMotivo" value="{{ aluno.gestacaoMotivo }}">
+        <label for="ficha-gestacaoMotivo">Motivo Gestação</label>
+              <input type="text" name="gestacaoMotivo" value="{{ aluno.gestacaoMotivo|default_if_none:'' }}" id="ficha-gestacaoMotivo">
       </div>
     </div>
 
     <!-- Tipo de Parto -->
     <div class="input-group">
-      <label>Tipo de Parto</label>
-      <select name="tipoDeParto">
-        <option value="">Selecione...</option>
-        <option value="Parto normal (vaginal)" {% if aluno.tipoDeParto == "Parto normal (vaginal)" %}selected{% endif %}>Parto normal (vaginal)</option>
-        <option value="Parto natural" {% if aluno.tipoDeParto == "Parto natural" %}selected{% endif %}>Parto natural</option>
-        <option value="Parto cesáreo (cesariana)" {% if aluno.tipoDeParto == "Parto cesáreo (cesariana)" %}selected{% endif %}>Parto cesáreo (cesariana)</option>
-        <option value="Parto induzido" {% if aluno.tipoDeParto == "Parto induzido" %}selected{% endif %}>Parto induzido</option>
-        <option value="Parto fórceps" {% if aluno.tipoDeParto == "Parto fórceps" %}selected{% endif %}>Parto fórceps</option>
-        <option value="Parto com vácuo extrator" {% if aluno.tipoDeParto == "Parto com vácuo extrator" %}selected{% endif %}>Parto com vácuo extrator</option>
-        <option value="Parto domiciliar" {% if aluno.tipoDeParto == "Parto domiciliar" %}selected{% endif %}>Parto domiciliar</option>
-      </select>
+      <label for="ficha-tipoDeParto">Tipo de Parto</label>
+              <select name="tipoDeParto" id="ficha-tipoDeParto">
+                {% for valor, rotulo, selecionado in opcoes.tipoDeParto %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
     </div>
 
     <!-- CRAS -->
     <div class="health-grid-item">
       <div class="input-group">
-        <label>CRAS?</label>
-        <select name="cras" class="toggle-health">
-          <option value="NAO" {% if aluno.cras == "NAO" %}selected{% endif %}>Não</option>
-          <option value="SIM" {% if aluno.cras == "SIM" %}selected{% endif %}>Sim</option>
-        </select>
+        <label for="ficha-cras">CRAS?</label>
+              <select name="cras" class="toggle-health" id="ficha-cras">
+                {% for valor, rotulo, selecionado in opcoes.cras %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
       </div>
       <div class="input-group conditional-input">
-        <label>Motivo CRAS</label>
-        <input type="text" name="crasMotivo" value="{{ aluno.crasMotivo }}">
+        <label for="ficha-crasMotivo">Motivo CRAS</label>
+              <input type="text" name="crasMotivo" value="{{ aluno.crasMotivo|default_if_none:'' }}" id="ficha-crasMotivo">
       </div>
     </div>
 
     <!-- Visita Social -->
     <div class="health-grid-item">
       <div class="input-group">
-        <label>Visita Social?</label>
-        <select name="visitaSocial" class="toggle-health">
-          <option value="NAO" {% if aluno.visitaSocial == "NAO" %}selected{% endif %}>Não</option>
-          <option value="SIM" {% if aluno.visitaSocial == "SIM" %}selected{% endif %}>Sim</option>
-        </select>
+        <label for="ficha-visitaSocial">Visita Social?</label>
+              <select name="visitaSocial" class="toggle-health" id="ficha-visitaSocial">
+                {% for valor, rotulo, selecionado in opcoes.visitaSocial %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
       </div>
       <div class="input-group conditional-input">
-        <label>Motivo Visita</label>
-        <input type="text" name="visitaSocialMotivo" value="{{ aluno.visitaSocialMotivo }}">
+        <label for="ficha-visitaSocialMotivo">Motivo Visita</label>
+              <input type="text" name="visitaSocialMotivo" value="{{ aluno.visitaSocialMotivo|default_if_none:'' }}" id="ficha-visitaSocialMotivo">
       </div>
     </div>
 
     <!-- Conselho Tutelar -->
     <div class="health-grid-item">
       <div class="input-group">
-        <label>Conselho Tutelar?</label>
-        <select name="conselhoTutelar" class="toggle-health">
-          <option value="NAO" {% if aluno.conselhoTutelar == "NAO" %}selected{% endif %}>Não</option>
-          <option value="SIM" {% if aluno.conselhoTutelar == "SIM" %}selected{% endif %}>Sim</option>
-        </select>
+        <label for="ficha-conselhoTutelar">Conselho Tutelar?</label>
+              <select name="conselhoTutelar" class="toggle-health" id="ficha-conselhoTutelar">
+                {% for valor, rotulo, selecionado in opcoes.conselhoTutelar %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
       </div>
       <div class="input-group conditional-input">
-        <label>Motivo Conselho</label>
-        <input type="text" name="conselhoTutelarMotivo" value="{{ aluno.conselhoTutelarMotivo }}">
+        <label for="ficha-conselhoTutelarMotivo">Motivo Conselho</label>
+              <input type="text" name="conselhoTutelarMotivo" value="{{ aluno.conselhoTutelarMotivo|default_if_none:'' }}" id="ficha-conselhoTutelarMotivo">
       </div>
     </div>
     <!-- Conselho Tutelar -->
     <div class="health-grid-item">
       <div class="input-group">
-        <label>Recebe atendimento domiciliar?</label>
-        <select name="atendimentoDomiciliar" class="toggle-health">
-          <option value="NAO" {% if aluno.atendimentoDomiciliar == "NAO" %}selected{% endif %}>Não</option>
-          <option value="SIM" {% if aluno.atendimentoDomiciliar == "SIM" %}selected{% endif %}>Sim</option>
-        </select>
+        <label for="ficha-atendimentoDomiciliar">Recebe atendimento domiciliar?</label>
+              <select name="atendimentoDomiciliar" class="toggle-health" id="ficha-atendimentoDomiciliar">
+                {% for valor, rotulo, selecionado in opcoes.atendimentoDomiciliar %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
       </div>
       <div class="input-group conditional-input">
-        <label>Motivo ?</label>
-        <input type="text" name="atendimentoDomiciliarMotivo" value="{{ aluno.atendimentoDomiciliarMotivo}}">
+        <label for="ficha-atendimentoDomiciliarMotivo">Motivo ?</label>
+              <input type="text" name="atendimentoDomiciliarMotivo" value="{{ aluno.atendimentoDomiciliarMotivo|default_if_none:'' }}" id="ficha-atendimentoDomiciliarMotivo">
       </div>
     </div>
 
     <!-- Transporte -->
     <div class="health-grid-item">
       <div class="input-group">
-        <label>Transporte Escolar?</label>
-        <select name="trasporteEscolar" class="toggle-health">
-          <option value="NAO" {% if aluno.trasporteEscolar == "NAO" %}selected{% endif %}>Não</option>
-          <option value="SIM" {% if aluno.trasporteEscolar == "SIM" %}selected{% endif %}>Sim</option>
-        </select>
+        <label for="ficha-trasporteEscolar">Transporte Escolar?</label>
+              <select name="trasporteEscolar" class="toggle-health" id="ficha-trasporteEscolar">
+                {% for valor, rotulo, selecionado in opcoes.trasporteEscolar %}
+                <option value="{{ valor }}"{% if selecionado %} selected{% endif %}>{{ rotulo }}</option>
+                {% endfor %}
+              </select>
       </div>
       <div class="input-group conditional-input">
-        <label>Motivo Transporte</label>
-        <input type="text" name="trasporteEscolarMotivo" value="{{ aluno.trasporteEscolarMotivo }}">
+        <label for="ficha-trasporteEscolarMotivo">Motivo Transporte</label>
+              <input type="text" name="trasporteEscolarMotivo" value="{{ aluno.trasporteEscolarMotivo|default_if_none:'' }}" id="ficha-trasporteEscolarMotivo">
       </div>
     </div>
 
   </div>
 </section>
         <div class="actions">
+          <button type="button" class="btn" id="voltar-etapa" hidden>Voltar</button>
+          <button type="button" class="btn btn-primary" id="proxima-etapa" hidden>Continuar</button>
           <button type="submit" class="btn btn-primary">Salvar Cadastro</button>
         </div>
       </form>
@@ -1211,10 +1125,6 @@ function validarCPF(cpf){
 
     return resto === parseInt(cpf.substring(10, 11));
 }
-function confirmarExclusao() {
-
-    return confirm("⚠️ Tem certeza que deseja apagar esta criança do banco de dados?\n\nEssa ação não pode ser desfeita.");
-};
 </script>
   </body>
 </html>

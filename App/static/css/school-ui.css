@@ -1140,11 +1140,15 @@ body:not(.document-app) table thead th {
   .sidebar.emeca-menu-ready .nav-item > svg {width:28px;height:28px;flex-basis:28px;padding:4px;}
   .sidebar.emeca-menu-ready.is-collapsed {padding:16px 10px!important;}
   .sidebar.emeca-menu-ready.is-collapsed .logo {justify-content:center;gap:0;}
-  .sidebar.emeca-menu-ready.is-collapsed :is(.logo__copy,.nav-section-label,.sidebar-subnav,.nav-item > span,.sidebar-toggle > span) {display:none!important;}
+  .sidebar.emeca-menu-ready.is-collapsed :is(.logo__copy,.nav-section-label,.nav-item > span,.sidebar-toggle > span) {display:none!important;}
   .sidebar.emeca-menu-ready.is-collapsed :is(.nav-item,button.nav-item) {justify-content:center!important;gap:0!important;padding:7px!important;font-size:0!important;}
 }
 @media screen and (max-width:1100px) {
   body:has(> .sidebar) {display:block;padding-left:0 !important;}
+  /* Antes do script adiado, manter a altura do cabeçalho e o menu acessível por rolagem. */
+  .sidebar:not(.emeca-menu-ready) {
+    height:60px; min-height:60px; overflow:auto; align-items:flex-start;
+  }
   .sidebar.emeca-menu-ready {
     min-height:60px;height:60px;overflow:visible!important;display:flex;flex-direction:row;align-items:center;
     justify-content:space-between;padding:8px 14px;box-shadow:none;z-index:1100;
@@ -1182,13 +1186,15 @@ body:not(.document-app) table thead th {
   border-inline-start: 1px solid #ffffff35;
   padding-inline-start: 7px;
 }
-.sidebar .declarations-subnav .sidebar-subitem { gap: 7px; padding: 7px; }
-.sidebar .declarations-subnav svg { width: 16px; height: 16px; flex: none; }
+.sidebar .sidebar-subitem { gap: 7px; padding: 7px; }
+.sidebar .sidebar-subitem svg { width: 16px; height: 16px; flex: none; }
 @media screen and (min-width: 1101px) {
   .sidebar.emeca-menu-ready.is-collapsed .declarations-arrow,
-  .sidebar.emeca-menu-ready.is-collapsed .declarations-subnav .sidebar-subitem > span { display: none; }
-  .sidebar.emeca-menu-ready.is-collapsed .declarations-subnav { margin: 3px 0; padding: 0; border: 0; }
-  .sidebar.emeca-menu-ready.is-collapsed .declarations-subnav .sidebar-subitem { justify-content: center; }
+  .sidebar.emeca-menu-ready.is-collapsed .sidebar-subitem > span { display: none; }
+  .sidebar.emeca-menu-ready.is-collapsed :is(.sidebar-subnav,.declarations-subnav) { margin: 3px 0; padding: 0; border: 0; }
+  .sidebar.emeca-menu-ready.is-collapsed .sidebar-subitem { justify-content: center; min-height:38px; }
+  .sidebar.emeca-menu-ready.is-collapsed .sidebar-subitem.active::before {left:1px;}
+  .sidebar.emeca-menu-ready.is-collapsed .sidebar-subitem svg {width:19px;height:19px}
 }
 
 @media print {

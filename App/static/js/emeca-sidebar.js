@@ -15,6 +15,25 @@
   const toggle = sidebar?.querySelector(".sidebar-toggle");
   const nav = sidebar?.querySelector(".sidebar-nav");
   if (!sidebar || !toggle || !nav) return;
+  const preference = "emeca.temaPainel";
+  const themeButtons = document.querySelectorAll("button[data-tema]");
+  function setTheme(dark) {
+    document.documentElement.dataset.tema = dark ? "escuro" : "claro";
+    themeButtons.forEach(button => button.setAttribute("aria-pressed", String(dark)));
+  }
+  function restoreTheme() {
+    try { setTheme(localStorage.getItem(preference) === "escuro"); } catch {}
+  }
+  restoreTheme();
+  themeButtons.forEach(button => button.addEventListener("click", () => {
+    setTheme(document.documentElement.dataset.tema !== "escuro");
+    try { localStorage.setItem(preference, document.documentElement.dataset.tema); } catch {}
+  }));
+  window.addEventListener("storage", event => {
+    if (event.key === preference || event.key === null) restoreTheme();
+  });
+  window.addEventListener("pageshow", event => { if (event.persisted) restoreTheme(); });
+
   const mobile = matchMedia("(max-width:1100px)");
   const key = "emeca.sidebar.collapsed";
   const logout = sidebar.querySelector(".sidebar-logout-form");

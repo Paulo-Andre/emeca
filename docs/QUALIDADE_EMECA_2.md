@@ -1,5 +1,13 @@
 # Qualidade EMECA 2.0
 
+## Verificação de 14/12/2026
+
+- SQLite em leitura com integrity_check e foreign_key_check. Verificação de 33 cópias SQLite e um snapshot adicional. MySQL com leitura transacional completa e validação dos 17 relacionamentos. Os dumps foram inspecionados sem restauração. A leitura não certifica a saúde física do SSD.
+- Chromium isolado com dados sintéticos, 21 testes aprovados incluindo uma varredura local em quatro larguras. Revisão de 84 capturas de telas e estados em 1366, 1024, 768 e 390 px. Impressões, modais, navegação recolhida, tema e edição por etapas cobertos.
+- Na matrícula, o nome do pai e a escola anterior compartilhavam uma chave. Corrigidos também o tipo de responsável e as descrições de laudo, alergia e benefício. O servidor rejeita campos repetidos e conserva valores legados. A correção não reconstitui dados de cadastros anteriores.
+- Histórico antigo em memória deduplicado, limitado a 500 linhas adicionais e com prazo contado desde a primeira página. A mídia só carrega por ação do operador e oferece nova tentativa em caso de falha. Três testes da política de histórico e o ensaio isolado de mídia sob demanda passaram na imagem do gateway.
+- A regressão diferencia contas institucionais de contas pessoais autorizadas. Revogação e confirmação do estado são verificadas antes da fila. A retomada da limpeza preserva o indicador de progresso. Sem desvinculação real, envio ou limpeza de contas na validação. Recuperação integral de anexos antigos permanece sem comprovação.
+
 ## Painel, componentes administrativos e portal em 12/12/2026
 
 A [PR #65](https://github.com/Paulo-Andre/emeca/pull/65) entrou em produção na revisão `fbb18dcc9c91`. Passaram a [integração Django](https://github.com/Paulo-Andre/emeca/actions/runs/49007574185), o [Chromium](https://github.com/Paulo-Andre/emeca/actions/runs/49007574236) e o [ensaio MySQL isolado](https://github.com/Paulo-Andre/emeca/actions/runs/49007574197).

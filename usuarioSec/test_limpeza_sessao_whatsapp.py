@@ -48,6 +48,7 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
 
     def _post(self, acao="finalizar_limpeza", extras=None):
         dados = {
+            "wa_session_id": self.old,
             "acao": acao,
             "confirmacao": {"desvincular": "DESVINCULAR",
                             "finalizar_limpeza": "APAGAR"}.get(acao, ""),
@@ -113,6 +114,50 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
             self.assertEqual(self._post(acao="finalizar_limpeza").status_code, 302)
         self.assertEqual(LimpezaWhatsApp.objects.filter(sessao=self.old).count(), 1)
         self.assertEqual(sessao_atual_id(), self.old)
+
+    @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
+    @patch("usuarioSec.whatsapp_views.obter_sessao", return_value={"data": {"status": "LOGGED_OUT"}})
+    @patch("usuarioSec.whatsapp_views.iniciar_sessao")
+    def test_conta_pessoal_exige_limpeza_antes_da_troca(self, iniciar, estado, config):
+        self._post(extras={"wa_session_id": ""})
+        self.assertFalse(limpeza_historico_pendente())
+        self.client.post(reverse("whatsapp_conectar"), {
+            "acao": "nova_sessao", "wa_session_id": self.old,
+        })
+        iniciar.assert_not_called()
+        self.assertEqual(sessao_atual_id(), self.old)
+
+    @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
+    @patch("usuarioSec.whatsapp_views.obter_sessao", side_effect=[
+        {"data": {"status": "CONNECTED"}}, {"data": {"status": "LOGGED_OUT"}},
+    ])
+    @patch("usuarioSec.whatsapp_views.desvincular_sessao", return_value={
+        "status": True, "data": {"status": "LOGGED_OUT", "authRevoked": True},
+    })
+    def test_revogacao_com_consentimento_enfileira_so_a_sessao_autorizada(self, logout, estado, config):
+        from .models import LimpezaWhatsApp
+        self._dados_exemplo()
+        self._post("desvincular", {"limpeza_apos_revogacao": "APAGAR"})
+        self.assertTrue(limpeza_historico_pendente())
+        self.assertTrue(LimpezaWhatsApp.objects.filter(sessao=self.old).exists())
+        self.assertTrue(ContatoAgendaWhatsApp.objects.filter(sessao=self.old).exists())
+        self.assertEqual(estado.call_count, 2)
+
+    @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
+    @patch("usuarioSec.whatsapp_views.obter_sessao", return_value={"data": {"status": "CONNECTED"}})
+    @patch("usuarioSec.whatsapp_views.desvincular_sessao", return_value={
+        "status": True, "data": {"status": "LOGGED_OUT", "authRevoked": True},
+    })
+    def test_sem_segunda_confirmacao_do_gateway_nao_limpa(self, logout, estado, config):
+        self._post("desvincular", {"limpeza_apos_revogacao": "APAGAR"})
+        self.assertEqual(estado.call_count, 2)
+        self.assertFalse(limpeza_historico_pendente())
+
+    def test_limite_tambem_no_gateway_legado(self):
+        from .whatsapp_gateway import obter_mensagens_chat
+        with patch("usuarioSec.whatsapp_gateway._request") as http:
+            obter_mensagens_chat(self.jid)
+            self.assertTrue(http.call_args.args[1].endswith("?limit=50"))
 
     def test_limpeza_nao_apaga_conta_diferente(self):
         from .models import EtiquetaConversaWhatsApp

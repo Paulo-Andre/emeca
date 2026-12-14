@@ -369,7 +369,7 @@ def listar_chats():
 def obter_mensagens_chat(jid):
     session_id = quote(sessao_atual_id(), safe="")
     jid_codificado = quote(jid, safe="")
-    return _request("GET", f"chat/{session_id}/{jid_codificado}")
+    return _request("GET", f"chat/{session_id}/{jid_codificado}?limit=50")
 
 
 def obter_pagina_armazenamento(jid, before="", before_id="", *, sessao_id=None):
