@@ -79,7 +79,7 @@
               </button>
             </form>
             <details class="wa-revogar">
-              <summary>Desvincular aparelho</summary>
+              <summary>Desvincular número</summary>
               <form method="post" action="{% url 'whatsapp_desconectar' %}"
               onsubmit="return confirm('Desvincular o aparelho atual? Após a confirmação do WhatsApp, a fila apagará permanentemente as mensagens, mídias e contatos locais desta conta. O celular não será apagado. Os comprovantes institucionais serão preservados.');">
               {% csrf_token %}
