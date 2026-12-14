@@ -57,15 +57,15 @@
       </a>
       {% if request.resolver_match.namespace == 'historico' %}
         <div class="sidebar-subnav" aria-label="Atalhos do Histórico Escolar">
-          <a class="sidebar-subitem{% if request.resolver_match.url_name == 'inicio' %} active{% endif %}" href="{% url 'historico:inicio' %}"><span>Painel</span></a>
-          <a class="sidebar-subitem{% if request.resolver_match.url_name == 'aluno_novo' %} active{% endif %}" href="{% url 'historico:aluno_novo' %}"><span>Novo aluno</span></a>
-          <a class="sidebar-subitem{% if request.resolver_match.url_name == 'relatorios' or request.resolver_match.url_name == 'relatorio_aluno' %} active{% endif %}" href="{% url 'historico:relatorios' %}"><span>Relatórios</span></a>
-          <a class="sidebar-subitem{% if request.resolver_match.url_name == 'integridade_dados' %} active{% endif %}" href="{% url 'historico:integridade_dados' %}"><span>Conferir dados</span></a>
+          <a class="sidebar-subitem{% if request.resolver_match.url_name == 'inicio' %} active{% endif %}" href="{% url 'historico:inicio' %}"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Painel</span></a>
+          <a class="sidebar-subitem{% if request.resolver_match.url_name == 'aluno_novo' %} active{% endif %}" href="{% url 'historico:aluno_novo' %}"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M19 8v6m-3-3h6"/></svg><span>Novo aluno</span></a>
+          <a class="sidebar-subitem{% if request.resolver_match.url_name == 'relatorios' or request.resolver_match.url_name == 'relatorio_aluno' %} active{% endif %}" href="{% url 'historico:relatorios' %}"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></svg><span>Relatórios</span></a>
+          <a class="sidebar-subitem{% if request.resolver_match.url_name == 'integridade_dados' %} active{% endif %}" href="{% url 'historico:integridade_dados' %}"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M19 4H5v16h14zM8 12l3 3 5-6"/></svg><span>Conferir dados</span></a>
           {% if acessos_emeca.administracao %}
-            <a class="sidebar-subitem{% if request.resolver_match.url_name == 'importar_lista_alunos' %} active{% endif %}" href="{% url 'historico:importar_lista_alunos' %}"><span>Atualizar lista</span></a>
-            <a class="sidebar-subitem{% if request.resolver_match.url_name == 'importar_notas_pdf' %} active{% endif %}" href="{% url 'historico:importar_notas_pdf' %}"><span>Importar notas</span></a>
+            <a class="sidebar-subitem{% if request.resolver_match.url_name == 'importar_lista_alunos' %} active{% endif %}" href="{% url 'historico:importar_lista_alunos' %}"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6m-5 4a8 8 0 0 0 14 3l3-3m0 6v-6h-6"/></svg><span>Atualizar lista</span></a>
+            <a class="sidebar-subitem{% if request.resolver_match.url_name == 'importar_notas_pdf' %} active{% endif %}" href="{% url 'historico:importar_notas_pdf' %}"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM12 8v9m-4-4 4 4 4-4"/></svg><span>Importar notas</span></a>
           {% endif %}
-          <a class="sidebar-subitem{% if request.resolver_match.url_name == 'dados_extras_anuais' %} active{% endif %}" href="{% url 'historico:dados_extras_anuais' %}"><span>Dados por ano</span></a>
+          <a class="sidebar-subitem{% if request.resolver_match.url_name == 'dados_extras_anuais' %} active{% endif %}" href="{% url 'historico:dados_extras_anuais' %}"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18v16H3zM7 3v5m10-5v5M3 11h18M7 16h2m4 0h2"/></svg><span>Dados por ano</span></a>
         </div>
       {% endif %}
     {% endif %}
@@ -76,8 +76,8 @@
       </a>
       {% if request.resolver_match.url_name == 'gestao_boletins' or 'gestao_boletim_' in request.resolver_match.url_name %}
         <div class="sidebar-subnav" aria-label="Atalhos de Boletins">
-          <a class="sidebar-subitem{% if request.resolver_match.url_name == 'gestao_boletim_importar' %} active{% endif %}" href="{% url 'site_publico:gestao_boletim_importar' %}"><span>Importar boletim</span></a>
-          <a class="sidebar-subitem{% if request.resolver_match.url_name != 'gestao_boletim_importar' %} active{% endif %}" href="{% url 'site_publico:gestao_boletins' %}"><span>Editar dados</span></a>
+          <a class="sidebar-subitem{% if request.resolver_match.url_name == 'gestao_boletim_importar' %} active{% endif %}" href="{% url 'site_publico:gestao_boletim_importar' %}"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6"/></svg><span>Importar boletim</span></a>
+          <a class="sidebar-subitem{% if request.resolver_match.url_name != 'gestao_boletim_importar' %} active{% endif %}" href="{% url 'site_publico:gestao_boletins' %}"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M11 4H4v16h16v-7M18 3l3 3-10 10-4 1 1-4z"/></svg><span>Editar dados</span></a>
         </div>
       {% endif %}
     {% endif %}
@@ -89,13 +89,13 @@
       {% if 'whatsapp' in request.resolver_match.url_name %}
         <div class="sidebar-subnav" aria-label="Atalhos do WhatsApp">
           <a class="sidebar-subitem{% if request.resolver_match.url_name == 'whatsapp' %} active{% endif %}" href="{% url 'whatsapp' %}">
-            <span>Envios</span>
+            <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 10l18-7-7 18-3-8zM11 13 21 3"/></svg><span>Envios</span>
           </a>
           <a class="sidebar-subitem{% if request.resolver_match.url_name == 'whatsapp_mensagens' %} active{% endif %}" href="{% url 'whatsapp_mensagens' %}">
-            <span>Mensagens</span>
+            <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 3h16v14H9l-5 4zM8 8h8m-8 4h5"/></svg><span>Mensagens</span>
           </a>
           <a class="sidebar-subitem{% if request.resolver_match.url_name == 'whatsapp_gerenciamento' %} active{% endif %}" href="{% url 'whatsapp_gerenciamento' %}">
-            <span>Gerenciamento</span>
+            <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h5m4 0h9M3 18h11m4 0h3M8 3h4v6H8zM14 15h4v6h-4z"/></svg><span>Gerenciamento</span>
           </a>
         </div>
       {% endif %}
@@ -118,6 +118,10 @@
       </a>
 
     {% endif %}
+    <button class="nav-item tema-menu" type="button" data-tema aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10Z"/></svg>
+      <span>Tema escuro</span>
+    </button>
   </nav>
 
   <form class="sidebar-logout-form" method="post" action="{% url 'sair' %}">
@@ -127,5 +131,5 @@
     </button>
   </form>
 </aside>
-<script src="{% static 'js/emeca-sidebar.js' %}?v=20261210-qualidade-01" defer></script>
+<script src="{% static 'js/emeca-sidebar.js' %}?v=20261214-01" defer></script>
 

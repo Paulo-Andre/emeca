@@ -1,3 +1,11 @@
 {% load static %}
-<link rel="stylesheet" href="{% static 'css/school-ui.css' %}?v=20261211-historico-01"{% if screen_only %} media="screen"{% endif %}>
+<link rel="stylesheet" href="{% static 'css/school-ui.css' %}?v=20261214-01"{% if screen_only %} media="screen"{% endif %}>
 <link rel="stylesheet" href="{% static 'css/administracao.css' %}?v=20261212-01" media="screen">
+{% if request.user.is_authenticated %}
+<script>
+  try {
+    if (localStorage.getItem("emeca.temaPainel") === "escuro") document.documentElement.dataset.tema = "escuro";
+  } catch {}
+</script>
+<link rel="stylesheet" href="{% static 'css/tema.css' %}?v=20261214-01" media="screen">
+{% endif %}

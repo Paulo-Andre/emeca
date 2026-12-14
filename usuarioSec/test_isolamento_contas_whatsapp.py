@@ -110,6 +110,8 @@ class IsolamentoContasWhatsAppTests(TestCase):
             sessao="emeca-legado"
         ).nao_lidas, 6)
 
+    # Contas institucionais não participam da limpeza obrigatória da conta pessoal.
+    @override_settings(WA_AKG_LIMPEZA_PESSOAL_SESSAO="")
     @patch("usuarioSec.whatsapp_views.enfileirar")
     @patch("usuarioSec.whatsapp_views.desvincular_sessao")
     @patch("usuarioSec.whatsapp_views.iniciar_sessao", return_value={"status": True})

@@ -114,7 +114,7 @@ def buscar_cadrasto(request):
 
 CAMPOS_EDICAO_MATRICULA = {
     "caixa_alta": (
-        "nomeDoAluno", "nacionaliadeAluno", "natularidadeAluno", "ufAluno", "sexoDoAluno",
+        "tipoResponsavel", "nomeDoAluno", "nacionaliadeAluno", "natularidadeAluno", "ufAluno", "sexoDoAluno",
         "racaCorDoAluno", "laudoAluno", "orgaoEmissorAluno", "recebeBeneficioAluno",
         "alergiaAluno", "temIrmaosEscola", "nomeIrmao", "escolaAnteriorAluno", "nomePai",
         "nacionalidadePai", "natularidadePai", "ufPai", "orgaoEmissorPai", "profissaoPai",
@@ -132,6 +132,7 @@ CAMPOS_EDICAO_MATRICULA = {
         "trasporteEscolarMotivo",
     ),
     "texto": (
+        "descricaoBeneficio", "descricaoAlergia", "descricaoLaudo",
         "cartaoSusDoAluno", "rgAluno", "numeroNisAluno", "rgPai", "telefonePai",
         "whatsappPai", "rgMae", "telefoneMae", "whatsappMae", "rgResponsavel",
         "telefoneResponsavel", "whatsappResponsavel", "cep", "telefoneEmergencia1",
@@ -148,15 +149,52 @@ CAMPOS_EDICAO_MATRICULA = {
 }
 
 
+_SIM_NAO = (("NAO", "Não"), ("SIM", "Sim"))
+_OPCOES_FICHA = {
+    **dict.fromkeys((
+        "temIrmaosEscola", "problemaSaude", "tratamentoSaude", "necessidadeEspecial",
+        "medicamento", "internado", "atendimentoEspecializado", "salaRecurso", "gestacao",
+        "cras", "visitaSocial", "conselhoTutelar", "atendimentoDomiciliar", "trasporteEscolar",
+    ), _SIM_NAO),
+    "tipoResponsavel": (("PAIS", "Pais"), ("OUTRO", "Outro")),
+    "estadoCivilPais": [(v, v) for v in (
+        "Solteiro(a)", "Casado(a)", "Divorciado(a)", "Separado(a)", "Viúvo(a)", "União estável",
+    )],
+    "situacaoCasa": [(v, v) for v in (
+        "Própria (quitada)", "Alugada", "Arrendada", "Cedida", "Cedida pelo empregador",
+        "Herdada", "Ocupada / Posse",
+    )],
+    "tipoDeParto": [(v, v) for v in (
+        "Parto normal (vaginal)", "Parto natural", "Parto cesáreo (cesariana)", "Parto induzido",
+        "Parto fórceps", "Parto com vácuo extrator", "Parto domiciliar",
+    )],
+}
+
+
+def _ficha(request, aluno, erros=None):
+    opcoes = {}
+    for nome, alternativas in _OPCOES_FICHA.items():
+        atual = getattr(aluno, nome) or ""
+        itens = [("", "Selecione", not atual)]
+        for valor, rotulo in alternativas:
+            itens.append((valor, rotulo, atual.casefold() == valor.casefold()))
+        if atual and not any(item[2] for item in itens):
+            itens.append((atual, atual, True))  # Preserva opções legadas.
+        opcoes[nome] = itens
+    return render(request, "edit_aluno.html", {
+        "aluno": aluno, "opcoes": opcoes, "erros": erros,
+    }, status=400 if erros else 200)
+
+
 @never_cache
 def edit_aluno(request, id):
     aluno = get_object_or_404(matricula, id=id)
     if request.method != "POST":
-        return render(request, "edit_aluno.html", {"aluno": aluno})
+        return _ficha(request, aluno)
 
     dados = request.POST.copy()
     if "responsavel" in dados:
-        dados["quemResponsavel"] = dados["responsavel"]
+        dados["tipoResponsavel"] = dados["responsavel"]
 
     alteracoes = {}
     erros = []
@@ -169,7 +207,18 @@ def edit_aluno(request, id):
                 continue
             campo = matricula._meta.get_field(nome)
             atual = getattr(aluno, nome)
+            if len(dados.getlist(nome)) != 1:
+                erros.append(f"Campo repetido na ficha: {campo.verbose_name}. Reabra a matrícula.")
+                continue
+            if dados[nome] == atual:
+                continue
             valor = dados[nome].strip()
+            if nome in _OPCOES_FICHA and valor:
+                if valor.casefold() == (atual or "").casefold():
+                    continue
+                if valor.casefold() not in {v.casefold() for v, _ in _OPCOES_FICHA[nome]}:
+                    erros.append(f"Escolha uma opção válida em {campo.verbose_name}.")
+                    continue
             if tipo == "caixa_alta":
                 valor = valor.upper()
             if valor == atual or (atual is None and not valor):
@@ -188,7 +237,7 @@ def edit_aluno(request, id):
     for nome, valor in alteracoes.items():
         setattr(aluno, nome, valor)
     if erros:
-        return render(request, "edit_aluno.html", {"aluno": aluno, "erros": erros}, status=400)
+        return _ficha(request, aluno, erros)
     if alteracoes:
         aluno.save(update_fields=alteracoes)
     messages.success(request, "Dados atualizados com sucesso!")

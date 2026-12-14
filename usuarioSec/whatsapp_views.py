@@ -482,6 +482,7 @@ def whatsapp(request):
         "pode_desconectar": _pode_desconectar_whatsapp(request.user),
         "limpeza_pendente": limpeza_pendente,
         "wa_sessao_id": sessao_id,
+        "limpeza_obrigatoria": _conta_pessoal(sessao_id),
         "delay_segundos": round(settings.WA_AKG_BROADCAST_DELAY_MS / 1000, 1),
     })
 
@@ -692,6 +693,9 @@ def whatsapp_conectar(request):
                     or request.POST.get("wa_session_id") != sessao_id):
                 messages.info(request, "Confirme uma nova sessão após desvincular o aparelho anterior.")
                 return redirect("whatsapp_gerenciamento")
+            if _conta_pessoal(sessao_id):
+                messages.warning(request, "Finalize a limpeza da conta pessoal antes de conectar outro número.")
+                return redirect("whatsapp_gerenciamento")
             criar_sessao_isolada(sessao_esperada=sessao_id)
         iniciar_sessao()
         messages.success(
@@ -701,6 +705,16 @@ def whatsapp_conectar(request):
     except (WhatsAppGatewayError, ValueError) as exc:
         messages.error(request, f"Não foi possível iniciar o WhatsApp: {exc}")
     return redirect("whatsapp")
+
+
+def _conta_pessoal(sessao_id):
+    return bool(sessao_id and sessao_id == settings.WA_AKG_LIMPEZA_PESSOAL_SESSAO)
+
+
+def _enfileirar_limpeza_confirmada(sessao_id):
+    with transaction.atomic():
+        marcar_limpeza_historico_pendente(sessao_id)
+        enfileirar(sessao_id)
 
 
 def _status_vinculo(resposta):
@@ -744,7 +758,12 @@ def whatsapp_desconectar(request):
         if limpeza_historico_pendente() and acao != "finalizar_limpeza":
             messages.info(request, "A limpeza já está pendente. Consulte seu estado em Gerenciamento.")
             return redirect(destino)
-        if acao == "finalizar_limpeza":
+        limpar_ao_sair = acao == "desvincular" and request.POST.get("limpeza_apos_revogacao") == "APAGAR"
+        if acao == "finalizar_limpeza" or limpar_ao_sair:
+            if (not sessao_id or request.POST.get("wa_session_id") != sessao_id
+                    or request.POST.get("confirmar_exclusao") != "APAGAR_HISTORICO"
+                    or sessao_atual_id() != sessao_id):
+                raise ValueError("Confirme a limpeza na página da sessão atual.")
             verificar_limpeza_pessoal(sessao_id)
         status = _status_vinculo(obter_sessao(sessao_id))
 
@@ -765,13 +784,18 @@ def whatsapp_desconectar(request):
                     or dados.get("status") != "LOGGED_OUT" or dados.get("authRevoked") is not True
                     or _status_vinculo(obter_sessao(sessao_id)) != "LOGGED_OUT"):
                 raise WhatsAppGatewayError("A revogação ainda não foi confirmada. Consulte o estado da conexão.")
+            if limpar_ao_sair:
+                _enfileirar_limpeza_confirmada(sessao_id)
+                messages.success(request, "Aparelho desvinculado. Acompanhe a limpeza local em Gerenciamento.")
+                return redirect("whatsapp_gerenciamento")
+            if _conta_pessoal(sessao_id):
+                messages.warning(request, "Aparelho desvinculado. Confirme a limpeza local em Gerenciamento antes de trocar de conta.")
+                return redirect(destino)
             messages.success(request, "Aparelho desvinculado. O histórico local foi preservado.")
         else:
             if status != "LOGGED_OUT":
                 raise WhatsAppGatewayError("Desvincule o aparelho antes de solicitar a limpeza local.")
-            with transaction.atomic():
-                marcar_limpeza_historico_pendente(sessao_id)
-                enfileirar(sessao_id)
+            _enfileirar_limpeza_confirmada(sessao_id)
             messages.success(request, "Limpeza local enfileirada. Acompanhe em Gerenciamento.")
     except (WhatsAppGatewayError, ValueError) as exc:
         logger.warning("Operação de conexão WhatsApp não confirmada: ação=%s HTTP=%s", acao, getattr(exc, "status_code", None))
@@ -2290,6 +2314,7 @@ def whatsapp_chat_api(request):
     else:
         mensagens = list(mensagens_por_id.values())
         mensagens.sort(key=lambda item: str(item.get("timestamp") or ""))
+        mensagens = mensagens[-50:]
     limite = _limite_exclusao_conversa_wa(request.user, aliases)
     if limite is not None:
         mensagens = [
@@ -3402,7 +3427,8 @@ def whatsapp_gerenciamento(request):
         "config_sistema": {},
     }
     dados["pode_limpar_wa"] = False
-    if dados["pode_desconectar"] and settings.WA_AKG_LIMPEZA_PESSOAL_SESSAO == dados["wa_sessao_id"]:
+    dados["limpeza_obrigatoria"] = _conta_pessoal(dados["wa_sessao_id"])
+    if dados["pode_desconectar"] and dados["limpeza_obrigatoria"]:
         try:
             verificar_limpeza_pessoal(dados["wa_sessao_id"])
             dados["pode_limpar_wa"] = True

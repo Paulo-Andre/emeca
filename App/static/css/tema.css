@@ -1,0 +1,96 @@
+/* A folha é carregada apenas para tela. Documentos conservam o papel claro. */
+.sidebar .tema-menu {
+  appearance:none; width:100%; background:transparent; border:none;
+  color:var(--school-nav-text); text-align:left; cursor:pointer;
+}
+.sidebar .tema-menu[aria-pressed=true] {background:#ffffff1a;color:#ffe093}
+html[data-tema="escuro"]:has(body > .sidebar) {background:#0f1e31}
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) {
+  --school-bg:#0f1e31; --school-surface:#182b42; --school-surface-soft:#203750;
+  --school-text:#edf5ff; --school-muted:#bbcfe3; --school-border:#3d566f;
+  --users-white:var(--school-surface); --users-line:var(--school-border);
+  --users-ink:var(--school-text); --users-muted:var(--school-muted);
+  --bg:var(--school-bg); --text:var(--school-text); --border:var(--school-border); --muted:var(--school-muted);
+  --link:#99d4ff; --school-danger:#ffb5b0; --school-danger-soft:#542936;
+  --school-warning:#ffdc8f; --school-warning-soft:#483b26; --school-success:#99e3c1;
+  background:var(--school-bg); color:var(--school-text);
+}
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) :is(main,dialog,.document-workspace__topbar,.editor-toolbar) {
+  color-scheme:dark;
+  --wa-ink:#edf5ff; --wa-muted:#bbcfe3; --wa-line:#3d566f;
+  --wa-brand-soft:#294865; --wa-green-soft:#14483f;
+  --school-selection:#284867; --school-accent-soft:#18453f;
+  --school-primary-strong:#cee7ff;
+  color:var(--school-text);
+}
+html[data-tema="escuro"] body > main:not(.painel) {background:var(--school-bg)}
+/* Componentes dos módulos antigos têm cores literais e estilos inline. */
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) :is(main,dialog,.editor-toolbar) :is(
+  h1,h2,h3,h4,legend,label,th,td,dt,dd,strong,summary,.section-header,.users-email-preview,
+  .wa-chat-item-row strong,.wa-message-text,.wa-metric b,.status-line,.field-block,.form-container
+) {color:var(--school-text)}
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) :is(main:not(.painel),dialog) :is(
+  p,small,.helper,.status,.hint,.users-muted,.users-empty,.consulta-vazia,.manager-kicker,
+  .wa-chat-preview,.wa-chat-item-trailing time,.wa-message-meta,.wa-message-meta span,.message-meta,.disabled-note
+) {color:var(--school-muted)}
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) :is(
+  .site-manager-main .manager-section,.card,.results-container,.declaration-search-card,.section-card,
+  .student-modal-actions,.student-phone-group,.modal-content,dialog,.users-form,.users-form header,
+  .users-form footer,.users-panel,.users-stats>div,.users-permission,.users-actions-menu,
+  .actions,.de-edit-card,.de-edit-phone,.de-edit-actions,.account-card,.importar-card,.importar-modo,
+  .historico-search-card,.historico-summary,.historico-empty,.metric-card,.year-config-card,
+  .manager-hero,.page-status-card,.manager-form-card,.manager-card,.manager-empty,.manager-table,.bulletin-manager-period,
+  .content-manager-card,.bulletin-import-help,.manager-form-actions,.bulletin-manager-intro,
+  .connection-card,.wa-manager-card,.wa-metric,.mode-content,.check-grid label,.content-option>span,
+  .wa-inbox-shell,.wa-chat-list-panel,.wa-chat-list,.wa-chat-item,.wa-empty-list,.wa-conversation-panel,
+  .wa-chat-list-head,.wa-message,.wa-conversation-head,.wa-conversation-empty,.wa-chat-header,.wa-message-searchbar,.wa-composer,.wa-panel,.wa-menu,
+  .document-workspace__topbar,.editor-toolbar
+) {
+  background:var(--school-surface); color:var(--school-text); border-color:var(--school-border);box-shadow:none;
+}
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) :is(main,dialog) :is(
+  table,tbody,tr,td,.form-container,.form-row,.wa-chat-item:not(.active)
+) {background-color:transparent;border-color:var(--school-border)}
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) :is(main,dialog,.editor-toolbar) :is(
+  th,tbody tr:hover,.btn-secondary,.btn-cancelar,.btn-decl,.btn:not(.btn-primary):not(.btn-danger),
+  .header-icon,.historico-page-header__icon,.site-manager-header__icon,.student-phone-group,
+  .users-button:not(.primary),.users-icon,.users-select-all button,.users-chip,.periodo-filtros a:not([aria-current]),
+  .manager-btn--secondary,.manager-back,.manager-badge,.bulletin-auto-extract,.year-badge,
+  .year-config-card__header,.wa-chat-filter,.wa-icon-button,.wa-chat-search,.wa-chat-list-head,
+  .wa-message-day,.wa-empty-icon,.wa-message-more,.de-edit-back,.de-edit-add,.importar-upload-area
+) {background:var(--school-surface-soft);color:var(--link);border-color:var(--school-border)}
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) :is(main,dialog) :is(
+  input:not([type=checkbox],[type=radio],[type=color],[type=hidden],[type=submit],[type=button]),select,textarea,option
+) {background:#102237;color:#eef6ff;border-color:#65829e;caret-color:white}
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) :is(main,dialog) ::placeholder {color:#a5bad1;opacity:1}
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) :is(main,dialog) :is(input,textarea,select,a,summary,button):focus-visible {outline-color:#ffd575}
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) :is(main,dialog) :is(
+  .importar-modo:has(:checked),.mode-option:has(:checked) .mode-content,.content-option:has(:checked) span,
+  .users-permission:has(:checked),.wa-chat-list .wa-chat-item.active,.wa-chat-item:hover,.wa-chat-filter.active,.metric-card.integridade-ativo
+) {background:#254e73;border-color:#87c7ff;color:white}
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) :is(main,dialog) :is(
+  .btn-add-student,.btn-edit-student,.users-chip.active,.wa-message.outgoing,.btn-edit
+) {background:#12483f;color:#aeffda;border-color:#388973}
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) :is(main,dialog) :is(
+  .wa-manager-warning,.send-warning,.bulletin-import-warning,.historico-attention,.users-confirm
+) {background:#453823;color:#ffe09e;border-color:#986d30}
+html[data-tema="escuro"] body:not(.document-app):has(> .sidebar) :is(main,dialog) :is(
+  .errorlist,.users-messages .error,.manager-field-error,.history-error,.alert-danger,.btn-del,.btn-delete
+) {background:#532937;color:#ffc6c3;border-color:#98505a}
+html[data-tema="escuro"] body .wa-inbox-shell .wa-message-thread {background:#102337}
+html[data-tema="escuro"] body .wa-chat-item.has-unread .wa-chat-preview {color:white}
+
+html[data-tema="escuro"] body:not(.document-app) main :is(
+  .importar-upload-text,.importar-file-name,.historico-summary__link,.historico-attention a,
+  .historico-attention__copy span,.manager-section__heading a,.manager-hero .manager-kicker,
+  .wa-inbox-eyebrow,.wa-empty-eyebrow,.wa-empty-tip,.wa-conversation-empty p,.wa-conversation-empty h3,
+  .importar-card h3,.integridade-painel a:not(.btn-primary)
+) {color:#b2dcff}
+html[data-tema="escuro"] body main :is(.bulletin-auto-extract__grid span,.bulletin-manager-intro__legend span,
+  .bulletin-manager-period__icon,.fechar,.manager-hero,.page-status-card,.importar-upload-icon,.wa-conversation-empty) {
+  background:#213952;color:#eff7ff;border-color:#48627b;
+}
+html[data-tema="escuro"] body main .wa-inbox-shell.is-disabled {opacity:1}
+html[data-tema="escuro"] body:not(.document-app) main .btn-send span {color:white}
+html[data-tema="escuro"] #modalAluno .fechar {background:#284968;color:#f4f9ff}
+html[data-tema="escuro"] body:not(.document-app) .importar-card h3 {color:#efefef!important}

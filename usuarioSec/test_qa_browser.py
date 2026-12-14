@@ -195,6 +195,56 @@ class QANavegadorWhatsAppTests(StaticLiveServerTestCase):
             navegador.close()
             motor.stop()
 
+    def test_historico_tem_prazo_fixo_e_midia_permite_nova_tentativa(self):
+        motor, navegador, contexto, pagina, erros = self.abrir(1366, 768)
+        pedidos, downloads = [], []
+
+        def responder(route):
+            indice = len(pedidos)
+            pedidos.append(route.request.url)
+            chave = f"msg{indice}"
+            linha = {"id": chave, "keyId": chave, "fromMe": True,
+                     "timestamp": f"2026-01-01T12:0{5-indice}:00Z",
+                     "type": "TEXT" if indice else "IMAGE", "content": chave}
+            route.fulfill(json={"ok": True, "mensagens": [linha, linha],
+                                "storage": {"before": linha["timestamp"],
+                                            "beforeId": chave, "hasMore": True}})
+
+        def falhar(route):
+            downloads.append(route.request.url)
+            route.fulfill(status=404)
+
+        try:
+            self.fake_api(pagina)
+            pagina.route("**/whatsapp/chat-api/**", responder)
+            pagina.route("**/whatsapp/midia/**", falhar)
+            with self.iniciar_fake_gateway():
+                pagina.goto(self.live_server_url + reverse("whatsapp_mensagens"))
+                pagina.locator("#chatList .wa-chat-item").first.click()
+                carregar = pagina.get_by_role("button", name="Carregar mídia")
+                carregar.wait_for(timeout=4000)
+                self.assertEqual((len(pedidos), len(downloads)), (1, 0))
+                pagina.locator("#olderMessages").click()
+                pagina.locator('[data-message-id="msg1"]').first.wait_for(timeout=4000)
+                prazo = pagina.evaluate("historyExpires")
+                self.assertEqual(pagina.evaluate("olderRows.length"), 1)
+                pagina.locator("#olderMessages").click()
+                pagina.locator('[data-message-id="msg2"]').first.wait_for(timeout=4000)
+                self.assertEqual(pagina.evaluate("historyExpires"), prazo)
+                pagina.evaluate("historyExpires = Date.now()-1; document.dispatchEvent(new Event('visibilitychange'))")
+                self.assertEqual(pagina.evaluate("olderRows.length"), 0)
+                self.assertEqual(len(downloads), 0)
+                carregar.click(timeout=3000)
+                retry = pagina.get_by_role("button", name="Tentar carregar mídia novamente")
+                retry.click(timeout=3000)
+                retry.wait_for(timeout=3000)
+                self.assertEqual(len(downloads), 2)
+                self.assertEqual(erros, [])
+        finally:
+            contexto.close()
+            navegador.close()
+            motor.stop()
+
     def test_desktop_conversas_filtros_e_anexos_sem_erro_js(self):
         motor, navegador, contexto, pagina, erros = self.abrir(1440, 900)
         try:
@@ -335,6 +385,94 @@ class QANavegadorLayoutTests(StaticLiveServerTestCase):
         contexto.route("https://**/*", lambda route: route.abort())
         pagina = contexto.new_page()
         return pagina
+
+    @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=False)
+    def test_tema_acompanha_menu_e_preserva_documentos(self, gateway):
+        pagina = self.abrir(1366, 768)
+        self.navegar(pagina, "secretaria_inicio")
+        pagina.locator("#tema-painel").click()
+        Path("qa_screens").mkdir(exist_ok=True)
+        for rota in ("dashboard", "telaDeclaracao", "historico:inicio", "site_publico:gestao_boletins",
+                     "site_publico:gestao_site", "whatsapp", "gerenciar_acessos"):
+            self.navegar(pagina, rota)
+            self.assertEqual(pagina.locator("body").evaluate("e=>getComputedStyle(e).backgroundColor"),
+                             "rgb(15, 30, 49)", rota)
+            self.assertEqual(pagina.locator(".sidebar [data-tema]").get_attribute("aria-pressed"), "true")
+            pagina.screenshot(path=f"qa_screens/tema-{rota.split(':')[-1]}.png")
+        pagina.locator("#novo-usuario").click()
+        self.assertEqual(pagina.locator("#conta-dialog").evaluate("e=>getComputedStyle(e).colorScheme"), "dark")
+        pagina.keyboard.press("Escape")
+        self.navegar(pagina, "historico:historico", [self.aluno.codigo])
+        self.assertNotEqual(pagina.locator(".document-sheet").evaluate("e=>getComputedStyle(e).colorScheme"), "dark")
+        pagina.emulate_media(media="print")
+        self.assertFalse(pagina.locator(".sidebar").is_visible())
+        self.assertNotEqual(pagina.locator(".document-sheet").evaluate("e=>getComputedStyle(e).colorScheme"), "dark")
+        pagina.emulate_media(media="screen")
+        pagina.goto(self.live_server_url + "/")
+        self.assertNotEqual(pagina.locator("html").get_attribute("data-tema"), "escuro")
+        pagina.set_viewport_size({"width": 390, "height": 844})
+        self.navegar(pagina, "dashboard")
+        pagina.locator(".sidebar-toggle").click()
+        pagina.locator(".sidebar [data-tema]").click()
+        self.navegar(pagina, "secretaria_inicio")
+        self.assertEqual(pagina.locator("#tema-painel").get_attribute("aria-pressed"), "false")
+
+    @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=False)
+    def test_icones_submenus_recolhidos(self, gateway):
+        pagina = self.abrir(1366, 768)
+        self.navegar(pagina, "dashboard")
+        pagina.locator(".sidebar-toggle").click()
+        Path("qa_screens").mkdir(exist_ok=True)
+        for rota in ("historico:inicio", "site_publico:gestao_boletins", "whatsapp", "telaDeclaracao"):
+            self.navegar(pagina, rota)
+            links = pagina.locator(".sidebar-subnav .sidebar-subitem, details[open] .sidebar-subitem")
+            self.assertGreater(links.count(), 1)
+            for link in links.all():
+                self.assertTrue(link.is_visible(), rota)
+                self.assertTrue(link.get_attribute("aria-label"))
+                self.assertTrue(link.locator("svg").is_visible())
+                self.assertFalse(link.locator("span").is_visible())
+            pagina.screenshot(path=f"qa_screens/icones-{rota.split(':')[-1]}.png")
+
+    def test_matricula_em_etapas(self):
+        from cadastro.models import matricula
+        aluno = matricula.objects.create(nomeDoAluno="ALUNO DE TESTE", nomePai="PAI DE TESTE",
+                                         situacaoCasa="CEDIDA", tipoResponsavel="OUTRO", descricaoLaudo="Texto inicial")
+        pagina = self.abrir(390, 844)
+        self.navegar(pagina, "edit_aluno", [aluno.pk])
+        Path("qa_screens").mkdir(exist_ok=True)
+        self.assertEqual(pagina.locator("[name=nomePai]").count(), 1)
+        self.assertEqual(pagina.locator("input[value=None]").count(), 0)
+        self.assertEqual(pagina.locator("[data-etapa]").count(), 5)
+        pagina.locator("[name=escolaAnteriorAluno]").fill("Escola de teste")
+        pagina.locator("[name=nomeDoAluno]").fill("")
+        pagina.locator("#proxima-etapa").click()
+        self.assertTrue(pagina.locator("[name=nomeDoAluno]").is_visible())
+        pagina.locator("[name=nomeDoAluno]").fill("ALUNO DE TESTE")
+        pagina.locator("#proxima-etapa").click()
+        self.assertTrue(pagina.locator("[name=nomePai]").is_visible())
+        pagina.locator("#voltar-etapa").click()
+        self.assertEqual(pagina.locator("[name=escolaAnteriorAluno]").input_value(), "Escola de teste")
+        pagina.locator("[data-etapa]").nth(2).click()
+        self.assertEqual(pagina.locator("#selectResp").input_value(), "OUTRO")
+        pagina.locator("#selectResp").select_option("PAIS")
+        pagina.locator("[data-etapa]").nth(3).click()
+        pagina.screenshot(path="qa_screens/etapas-390.png")
+        pagina.set_viewport_size({"width": 1366, "height": 768})
+        pagina.locator("#proxima-etapa").click()
+        pagina.screenshot(path="qa_screens/etapas-1366.png")
+        pagina.locator("#revisar-ficha").click()
+        self.assertEqual(pagina.locator(".section-card:visible").count(), 8)
+        pagina.locator(".actions [type=submit]").click()
+        pagina.wait_for_url(self.live_server_url + reverse("dashboard"))
+        self.doCleanups()  # Encerra o loop do Playwright antes do ORM síncrono.
+        aluno.refresh_from_db()
+        self.assertEqual(aluno.nomePai, "PAI DE TESTE")
+        self.assertEqual(aluno.escolaAnteriorAluno, "ESCOLA DE TESTE")
+        self.assertEqual(aluno.tipoResponsavel, "PAIS")
+        self.assertEqual(aluno.descricaoLaudo, "Texto inicial")
+        self.assertEqual(aluno.internado, "")
+        self.assertEqual(aluno.situacaoCasa, "CEDIDA")
 
     def test_painel_tema_navegacao_e_destaques(self):
         pagina = self.abrir(1366, 768)

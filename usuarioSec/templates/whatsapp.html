@@ -79,11 +79,16 @@
               </button>
             </form>
             <form method="post" action="{% url 'whatsapp_desconectar' %}"
-              onsubmit="return confirm('Desvincular o aparelho atual? O histórico local será preservado.');">
+              onsubmit="return confirm('Desvincular o aparelho atual? {% if limpeza_obrigatoria %}Após a confirmação do WhatsApp, a fila apagará permanentemente as mensagens, mídias e contatos locais desta conta pessoal. O celular não será apagado.{% else %}O histórico local será preservado.{% endif %}');">
               {% csrf_token %}
           <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
               <input type="hidden" name="acao" value="desvincular">
               <input type="hidden" name="confirmacao" value="DESVINCULAR">
+          {% if limpeza_obrigatoria %}
+            <input type="hidden" name="confirmar_exclusao" value="APAGAR_HISTORICO">
+            <label><input type="checkbox" required name="limpeza_apos_revogacao" value="APAGAR">
+              Autorizo apagar definitivamente os dados locais desta conta pessoal após desvincular.</label>
+          {% endif %}
               <button class="btn-secondary wa-disconnect-btn" type="submit"
                 title="Revogar o vínculo com o aparelho atual">
                 <i data-lucide="log-out"></i> Desvincular número
@@ -95,7 +100,11 @@
             <form method="post" action="{% url 'whatsapp_conectar' %}">
               {% csrf_token %}
               <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
-              <button class="btn-primary" name="acao" value="nova_sessao">Conectar novo número</button>
+              {% if limpeza_obrigatoria %}
+            <p role="status">A troca de conta exige a conclusão da limpeza local em Gerenciamento.</p>
+          {% else %}
+            <button class="btn-primary" name="acao" value="nova_sessao">Conectar novo número</button>
+          {% endif %}
             </form>
             <a class="btn-secondary" href="{% url 'whatsapp_gerenciamento' %}">Gerenciar sessão anterior</a>
           {% elif gateway_status != "LOGGED_OUT" %}

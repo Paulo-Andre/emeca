@@ -46,6 +46,27 @@ class MatriculaQualidadeTests(TestCase):
         self.assertContains(segunda, "Lote sintético 30")
         self.assertNotContains(segunda, "Lote sintético 00")
 
+    def test_edicao_salva_descricoes_e_tipo_sem_sobrescrever_responsavel_legado(self):
+        self.aluno.quemResponsavel = "Responsável anterior"
+        self.aluno.save()
+        campos = dict(descricaoBeneficio="Benefício", descricaoAlergia="Alergia",
+                      descricaoLaudo="Laudo", tipoResponsavel="OUTRO")
+        r = self.client.post(reverse("edit_aluno", args=[self.aluno.pk]),
+                             dict(nomeDoAluno=self.aluno.nomeDoAluno, **campos))
+        self.assertRedirects(r, reverse("dashboard"))
+        self.aluno.refresh_from_db()
+        for nome, valor in campos.items():
+            self.assertEqual(getattr(self.aluno, nome), valor)
+        self.assertEqual(self.aluno.quemResponsavel, "Responsável anterior")
+
+    def test_edicao_rejeita_valor_duplicado_e_tipo_desconhecido(self):
+        for invalido in ({"nomePai": ["origem", "pai"]}, {"tipoResponsavel": "desconhecido"}):
+            r = self.client.post(reverse("edit_aluno", args=[self.aluno.pk]),
+                                 dict(nomeDoAluno="Rascunho", **invalido))
+            self.assertEqual(r.status_code, 400)
+        self.aluno.refresh_from_db()
+        self.assertEqual(self.aluno.nomeDoAluno, "Aluno sintético")
+
     def test_edicao_incompleta_preserva_campos_ausentes(self):
         resposta = self.client.post(reverse("edit_aluno", args=[self.aluno.pk]), {"nomeDoAluno": "Nome revisto"})
         self.assertRedirects(resposta, reverse("dashboard"))
