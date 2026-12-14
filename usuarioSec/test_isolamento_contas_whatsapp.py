@@ -110,7 +110,6 @@ class IsolamentoContasWhatsAppTests(TestCase):
             sessao="emeca-legado"
         ).nao_lidas, 6)
 
-    # Contas institucionais não participam da limpeza obrigatória da conta pessoal.
     @override_settings(WA_AKG_LIMPEZA_PESSOAL_SESSAO="")
     @patch("usuarioSec.whatsapp_views.enfileirar")
     @patch("usuarioSec.whatsapp_views.desvincular_sessao")
@@ -118,7 +117,7 @@ class IsolamentoContasWhatsAppTests(TestCase):
     @patch("usuarioSec.whatsapp_views.obter_sessao",
            return_value={"data": {"status": "LOGGED_OUT"}})
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
-    def test_nova_sessao_nao_revoga_ou_apaga_a_anterior(
+    def test_nao_pula_limpeza_nem_apaga_a_anterior_sem_confirmacao(
         self, _configurado, _sessao, iniciar, logout, apagar
     ):
         response = self.client.post(reverse("whatsapp_conectar"), {
@@ -127,8 +126,8 @@ class IsolamentoContasWhatsAppTests(TestCase):
         self.assertEqual(response.status_code, 302)
         logout.assert_not_called()
         apagar.assert_not_called()
-        self.assertNotEqual(sessao_atual_id(), "emeca-legado")
-        iniciar.assert_called_once_with()
+        self.assertEqual(sessao_atual_id(), "emeca-legado")
+        iniciar.assert_not_called()
 
     @patch("usuarioSec.whatsapp_views.desvincular_sessao")
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)

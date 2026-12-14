@@ -127,17 +127,27 @@ def desvincular_sessao(sessao_id=None):
     return _request("POST", f"sessions/{session_id}/logout", {})
 
 
+def conferir_fila_sessao(sid):
+    resposta = _request("GET", f"sessions/{quote(sid, safe='')}/history-batch")
+    dados = resposta.get("data") if isinstance(resposta, dict) else None
+    if (not isinstance(dados, dict) or resposta.get("status") is not True
+            or dados.get("sessionId") != sid or dados.get("cleanupProtocol") != 2
+            or dados.get("batchSize") != 500):
+        raise WhatsAppGatewayError("Atualize o gateway antes de desvincular. Protocolo incompatível.", 409)
+
+
 def executar_lote_historico(sid, offset):
     resposta = _request("POST", f"sessions/{quote(sid, safe='')}/history-batch",
-                        {"protocol": 1, "offset": offset})
+                        {"protocol": 2, "offset": offset, "confirmSession": sid})
     data = resposta.get("data") if isinstance(resposta, dict) else None
     if (not isinstance(data, dict) or resposta.get("status") is not True
-            or type(data.get("protocol")) is not int or data["protocol"] != 1
+            or type(data.get("protocol")) is not int or data["protocol"] != 2
             or data.get("sessionId") != sid or type(data.get("total")) is not int
             or type(data.get("removed")) is not int or type(data.get("done")) is not bool
             or not offset <= data["removed"] <= min(data["total"], offset + 500)
-            or data["done"] != (data["removed"] == data["total"])
-            or (not data["done"] and data["removed"] == offset)):
+            or data["done"] != (data["removed"] == data["total"] and data.get("filesPending") is not True)
+            or (not data["done"] and data["removed"] == offset and not (
+                data.get("filesPending") is True and offset == data["total"]))):
         raise WhatsAppGatewayError("Checkpoint de limpeza inválido.", 409)
     return data
 
@@ -798,6 +808,11 @@ def baixar_midia_por_caminho(media_url):
     filename = media_url[len(prefixo):].strip("/")
     if not filename or "/" in filename or "\\" in filename or ".." in filename:
         raise WhatsAppGatewayError("Nome de mídia inválido.", 400)
+
+    # Não aceitar caminhos de outra conta nem prefixos ambíguos (ex.: A e A-B).
+    dono, sep, parte = filename.rpartition("-")
+    if not sep or not parte or dono != sessao_atual_id():
+        raise WhatsAppGatewayError("Mídia indisponível nesta sessão.", 403)
 
     base_url = settings.WA_AKG_BASE_URL.rstrip("/")
     # WA_AKG_BASE_URL termina em /api. A rota de mídia também vive sob /api.

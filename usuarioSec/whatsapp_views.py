@@ -30,11 +30,11 @@ logger = logging.getLogger(__name__)
 from .access_control import usuario_tem_modulo
 from .security_rate_limit import chave_limite
 from .sessao_whatsapp import (
-    sessao_atual_id, criar_sessao_isolada,
+    sessao_atual_id,
     limpeza_historico_pendente, marcar_limpeza_historico_pendente,
 )
 from .agenda_android import AgendaImportError, MAX_VCF_BYTES, processar_agenda_vcf
-from .limpeza_historico_whatsapp import enfileirar, verificar_limpeza_pessoal
+from .limpeza_historico_whatsapp import enfileirar, verificar_limpeza_sessao
 from .models import LimpezaWhatsApp
 from .anexos_boletim_whatsapp import salvar_anexo, mensagem_com_anexo, apagar_anexo
 from .models import (
@@ -86,7 +86,7 @@ from .whatsapp_gateway import (
     gerenciar_chat,
     iniciar_sessao,
     pausar_sessao,
-    desvincular_sessao,
+    conferir_fila_sessao, desvincular_sessao,
     listar_agendamentos,
     listar_chats,
     listar_chats_pagina,
@@ -482,7 +482,6 @@ def whatsapp(request):
         "pode_desconectar": _pode_desconectar_whatsapp(request.user),
         "limpeza_pendente": limpeza_pendente,
         "wa_sessao_id": sessao_id,
-        "limpeza_obrigatoria": _conta_pessoal(sessao_id),
         "delay_segundos": round(settings.WA_AKG_BROADCAST_DELAY_MS / 1000, 1),
     })
 
@@ -689,14 +688,8 @@ def whatsapp_conectar(request):
         if estado == "LOGGED_OUT" or request.POST.get("acao") == "nova_sessao":
             if not _pode_desconectar_whatsapp(request.user):
                 return HttpResponseForbidden("Somente administradores podem iniciar outra conta.")
-            if (estado != "LOGGED_OUT" or request.POST.get("acao") != "nova_sessao"
-                    or request.POST.get("wa_session_id") != sessao_id):
-                messages.info(request, "Confirme uma nova sessão após desvincular o aparelho anterior.")
-                return redirect("whatsapp_gerenciamento")
-            if _conta_pessoal(sessao_id):
-                messages.warning(request, "Finalize a limpeza da conta pessoal antes de conectar outro número.")
-                return redirect("whatsapp_gerenciamento")
-            criar_sessao_isolada(sessao_esperada=sessao_id)
+            messages.warning(request, "Conclua a limpeza local antes de conectar outra conta.")
+            return redirect("whatsapp_gerenciamento")
         iniciar_sessao()
         messages.success(
             request,
@@ -705,10 +698,6 @@ def whatsapp_conectar(request):
     except (WhatsAppGatewayError, ValueError) as exc:
         messages.error(request, f"Não foi possível iniciar o WhatsApp: {exc}")
     return redirect("whatsapp")
-
-
-def _conta_pessoal(sessao_id):
-    return bool(sessao_id and sessao_id == settings.WA_AKG_LIMPEZA_PESSOAL_SESSAO)
 
 
 def _enfileirar_limpeza_confirmada(sessao_id):
@@ -758,13 +747,13 @@ def whatsapp_desconectar(request):
         if limpeza_historico_pendente() and acao != "finalizar_limpeza":
             messages.info(request, "A limpeza já está pendente. Consulte seu estado em Gerenciamento.")
             return redirect(destino)
-        limpar_ao_sair = acao == "desvincular" and request.POST.get("limpeza_apos_revogacao") == "APAGAR"
-        if acao == "finalizar_limpeza" or limpar_ao_sair:
+        if acao in {"desvincular", "finalizar_limpeza"}:
             if (not sessao_id or request.POST.get("wa_session_id") != sessao_id
                     or request.POST.get("confirmar_exclusao") != "APAGAR_HISTORICO"
-                    or sessao_atual_id() != sessao_id):
-                raise ValueError("Confirme a limpeza na página da sessão atual.")
-            verificar_limpeza_pessoal(sessao_id)
+                    or (acao == "desvincular" and request.POST.get("limpeza_apos_revogacao") != "APAGAR")):
+                raise ValueError("Confirme a limpeza dos dados locais da sessão atual.")
+            verificar_limpeza_sessao(sessao_id)
+            conferir_fila_sessao(sessao_id)
         status = _status_vinculo(obter_sessao(sessao_id))
 
         if acao == "pausar":
@@ -784,19 +773,12 @@ def whatsapp_desconectar(request):
                     or dados.get("status") != "LOGGED_OUT" or dados.get("authRevoked") is not True
                     or _status_vinculo(obter_sessao(sessao_id)) != "LOGGED_OUT"):
                 raise WhatsAppGatewayError("A revogação ainda não foi confirmada. Consulte o estado da conexão.")
-            if limpar_ao_sair:
-                _enfileirar_limpeza_confirmada(sessao_id)
-                messages.success(request, "Aparelho desvinculado. Acompanhe a limpeza local em Gerenciamento.")
-                return redirect("whatsapp_gerenciamento")
-            if _conta_pessoal(sessao_id):
-                messages.warning(request, "Aparelho desvinculado. Confirme a limpeza local em Gerenciamento antes de trocar de conta.")
-                return redirect(destino)
-            messages.success(request, "Aparelho desvinculado. O histórico local foi preservado.")
-        else:
-            if status != "LOGGED_OUT":
-                raise WhatsAppGatewayError("Desvincule o aparelho antes de solicitar a limpeza local.")
+        elif status != "LOGGED_OUT":
+            raise WhatsAppGatewayError("Desvincule o aparelho antes de solicitar a limpeza local.")
+        if acao != "pausar":
             _enfileirar_limpeza_confirmada(sessao_id)
             messages.success(request, "Limpeza local enfileirada. Acompanhe em Gerenciamento.")
+            return redirect("whatsapp_gerenciamento")
     except (WhatsAppGatewayError, ValueError) as exc:
         logger.warning("Operação de conexão WhatsApp não confirmada: ação=%s HTTP=%s", acao, getattr(exc, "status_code", None))
         messages.error(request, str(exc))
@@ -3212,18 +3194,23 @@ def whatsapp_etiquetas_atualizar_api(request):
 def whatsapp_midia_recebida(request, message_id):
     if _validar_sessao_cliente(request) is not None:
         return HttpResponse(status=409)
+    if limpeza_historico_pendente():
+        return HttpResponse(status=409)
+    sid = sessao_atual_id()
     try:
         media_url = (request.GET.get("media") or "").strip()
         if media_url:
             conteudo, content_type, disposition = baixar_midia_por_caminho(media_url)
         else:
             conteudo, content_type, disposition = baixar_midia_mensagem(message_id)
+        if sid != sessao_atual_id() or limpeza_historico_pendente():
+            return HttpResponse(status=409)
         resposta = HttpResponse(conteudo, content_type=content_type)
         if content_type.startswith(("image/", "video/", "audio/")):
             resposta["Content-Disposition"] = "inline"
         elif disposition:
             resposta["Content-Disposition"] = disposition
-        resposta["Cache-Control"] = "private, max-age=300"
+        resposta["Cache-Control"] = "private, no-store"
         return resposta
     except WhatsAppGatewayError as exc:
         return JsonResponse(
@@ -3427,13 +3414,12 @@ def whatsapp_gerenciamento(request):
         "config_sistema": {},
     }
     dados["pode_limpar_wa"] = False
-    dados["limpeza_obrigatoria"] = _conta_pessoal(dados["wa_sessao_id"])
-    if dados["pode_desconectar"] and dados["limpeza_obrigatoria"]:
+    if dados["pode_desconectar"]:
         try:
-            verificar_limpeza_pessoal(dados["wa_sessao_id"])
+            verificar_limpeza_sessao(dados["wa_sessao_id"])
             dados["pode_limpar_wa"] = True
-        except ValueError:
-            pass
+        except ValueError as exc:
+            dados["bloqueio_limpeza"] = str(exc)
     if gateway_configurado() and not dados["limpeza_pendente"]:
         try:
             sessao = obter_sessao()
@@ -3576,7 +3562,7 @@ def whatsapp_limpeza(request):
             return JsonResponse({"erro": "Operação inválida."}, status=409)
         if acao == "retomar":
             try:
-                verificar_limpeza_pessoal(sid)
+                verificar_limpeza_sessao(sid)
             except ValueError as exc:
                 return JsonResponse({"erro": str(exc)}, status=409)
         LimpezaWhatsApp.objects.filter(pk=sid, concluida=False).update(pausada=acao == "pausar", aviso="")

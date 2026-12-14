@@ -17,18 +17,24 @@ from .whatsapp_gateway import executar_lote_historico, WhatsAppGatewayError
 logger = logging.getLogger(__name__)
 
 
-def verificar_limpeza_pessoal(sessao):
-    if not sessao or sessao != settings.WA_AKG_LIMPEZA_PESSOAL_SESSAO:
-        raise ValueError("A limpeza depende de autorização expressa para esta sessão pessoal.")
-    if EnvioBoletimWhatsApp.objects.filter(sessao__in=[sessao, ""]).exists():
-        raise ValueError("Há registros institucionais nesta sessão ou sem identificação de origem.")
+def verificar_limpeza_sessao(sessao):
+    from .sessao_whatsapp import sessao_atual_id
+    if not sessao or sessao != sessao_atual_id():
+        raise ValueError("A sessão mudou. Reabra o gerenciamento.")
+    if EnvioBoletimWhatsApp.objects.filter(status__in=["PENDENTE", "PROCESSANDO"]).exists():
+        raise ValueError("Conclua os envios institucionais antes de desvincular.")
+    # Os envios e itens institucionais ficam nas suas tabelas escolares.
+    # Nunca incluí-los na lista de modelos transitórios de lote_local.
 
 
 def enfileirar(sessao):
-    verificar_limpeza_pessoal(sessao)
+    verificar_limpeza_sessao(sessao)
     if not SessaoWhatsAppAtiva.objects.filter(sessao_id=sessao, limpeza_pendente=True).exists():
         raise ValueError("A sessão não está em limpeza.")
-    return LimpezaWhatsApp.objects.get_or_create(sessao=sessao)[0]
+    job, _ = LimpezaWhatsApp.objects.get_or_create(sessao=sessao, defaults={"protocolo": 2})
+    if job.concluida or job.protocolo != 2:
+        raise ValueError("Fila anterior incompatível. Revise o inventário antes de continuar.")
+    return job
 
 
 @transaction.atomic
@@ -36,7 +42,7 @@ def lote_local(job):
     ativa = SessaoWhatsAppAtiva.objects.select_for_update().get(chave="secretaria")
     if ativa.sessao_id != job.sessao or not ativa.limpeza_pendente:
         raise ValueError("Sessão alterada durante a limpeza.")
-    verificar_limpeza_pessoal(job.sessao)
+    verificar_limpeza_sessao(job.sessao)
     modelos = (LeituraChatWhatsApp, IdentidadeContatoWhatsApp,
                ContatoAgendaWhatsApp, EstadoConversaWhatsApp, EtiquetaConversaWhatsApp,
                MensagemOcultaWhatsApp, ConversaExcluidaWhatsApp, GrupoOcultoWhatsApp)
@@ -70,9 +76,9 @@ def processar_lote():
         if not job:
             return False
         try:
-            verificar_limpeza_pessoal(sid)
-            if EnvioBoletimWhatsApp.objects.filter(status__in=["PENDENTE", "PROCESSANDO"]).exists():
-                raise ValueError("Há envios pendentes. Revise a fila antes de retomar.")
+            verificar_limpeza_sessao(sid)
+            if job.protocolo != 2:
+                raise ValueError("Fila legada. Revisão administrativa necessária.")
             if job.remota_concluida:
                 lote_local(job)
             else:

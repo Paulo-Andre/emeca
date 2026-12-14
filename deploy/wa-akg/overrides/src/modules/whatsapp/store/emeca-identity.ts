@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
-import type { WASocket } from "@whiskeysockets/baileys";
+import { proto, type WASocket } from "@whiskeysockets/baileys";
 
 const isLid = (jid: unknown): jid is string =>
     typeof jid === "string" && /^[0-9]+(?:[:][0-9]+)?@lid$/.test(jid);
@@ -16,9 +16,9 @@ type ContactLike = Record<string, any>;
 export function bindEmecaContactIdentity(sock: WASocket, sessionId: string): void {
     async function sessionDbId(): Promise<string | null> {
         const session = await prisma.session.findUnique({
-            where: { sessionId }, select: { id: true }
+            where: { sessionId }, select: { id: true, status: true }
         });
-        return session?.id || null;
+        return session?.status === "LOGGED_OUT" ? null : session?.id || null;
     }
 
     async function persistPair(lid: string, pn: string): Promise<void> {
@@ -268,6 +268,7 @@ export function bindEmecaContactIdentity(sock: WASocket, sessionId: string): voi
         quietly(syncBatch(contacts as ContactLike[], "contacts.update"), "contacts.update");
     });
     sock.ev.on("messaging-history.set", history => {
+        if (history.syncType === proto.HistorySync.HistorySyncType.ON_DEMAND) return;
         const entries = [
             ...((history.contacts || []) as ContactLike[]),
             ...((history.chats || []) as ContactLike[])

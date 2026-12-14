@@ -64,11 +64,11 @@ class VinculoPrioridadeTests(TestCase):
     ])
     @patch("usuarioSec.whatsapp_views.desvincular_sessao",
            return_value={"status": True, "data": {"status": "LOGGED_OUT", "authRevoked": True}})
-    def test_logout_sem_exclusao(self, logout, estado, config):
+    def test_logout_sem_consentimento_recusado(self, logout, estado, config):
         self.client.post(reverse("whatsapp_desconectar"),
             {"acao": "desvincular", "confirmacao": "DESVINCULAR", "wa_session_id": "wa-fixture"})
-        logout.assert_called_once_with("wa-fixture")
-        self.assertEqual(estado.call_count, 2)
+        logout.assert_not_called()
+        estado.assert_not_called()
         self.assertTrue(ContatoAgendaWhatsApp.objects.filter(pk=self.contato.pk).exists())
         self.assertFalse(LimpezaWhatsApp.objects.exists())
 
@@ -77,8 +77,11 @@ class VinculoPrioridadeTests(TestCase):
     @patch("usuarioSec.whatsapp_views.desvincular_sessao",
            return_value={"status": True, "data": {"status": "LOGGED_OUT", "authRevoked": True}})
     def test_desvinculacao_sem_confirmacao_do_estado_retorna_erro(self, logout, estado, config):
-        resposta = self.client.post(reverse("whatsapp_desconectar"),
-            {"acao": "desvincular", "confirmacao": "DESVINCULAR"})
+        with patch("usuarioSec.whatsapp_views.conferir_fila_sessao"):
+            resposta = self.client.post(reverse("whatsapp_desconectar"), {
+                "acao": "desvincular", "confirmacao": "DESVINCULAR", "wa_session_id": "wa-fixture",
+                "limpeza_apos_revogacao": "APAGAR", "confirmar_exclusao": "APAGAR_HISTORICO",
+            })
         avisos = [str(aviso) for aviso in resposta.wsgi_request._messages]
         self.assertIn("A revogação ainda não foi confirmada. Consulte o estado da conexão.", avisos)
         self.assertFalse(LimpezaWhatsApp.objects.exists())
@@ -86,8 +89,8 @@ class VinculoPrioridadeTests(TestCase):
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
     @patch("usuarioSec.whatsapp_views.obter_sessao", return_value={"data": {"status": "LOGGED_OUT"}})
     @patch("usuarioSec.whatsapp_views.iniciar_sessao")
-    def test_novo_numero_usa_sessao_independente(self, iniciar, estado, config):
+    def test_novo_numero_bloqueado_antes_da_limpeza(self, iniciar, estado, config):
         self.client.post(reverse("whatsapp_conectar"), {"acao": "nova_sessao", "wa_session_id": "wa-fixture"})
-        iniciar.assert_called_once()
-        self.assertNotEqual(sessao_atual_id(), "wa-fixture")
+        iniciar.assert_not_called()
+        self.assertEqual(sessao_atual_id(), "wa-fixture")
         self.assertTrue(ContatoAgendaWhatsApp.objects.filter(pk=self.contato.pk, sessao="wa-fixture").exists())

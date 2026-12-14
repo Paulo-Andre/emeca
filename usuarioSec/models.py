@@ -400,6 +400,8 @@ class GrupoOcultoWhatsApp(models.Model):
 
 
 class LimpezaWhatsApp(models.Model):
+    # A autorização para um lote antigo não autoriza apagar mídias ou metadados.
+    protocolo = models.PositiveSmallIntegerField(default=1)
     sessao = models.CharField(primary_key=True, max_length=120)
     pausada = models.BooleanField(default=False)
     total = models.PositiveBigIntegerField(default=0)

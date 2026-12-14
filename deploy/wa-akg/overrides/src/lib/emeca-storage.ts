@@ -31,7 +31,7 @@ export function deferredFilename(session: string, filename: string) {
         /^[a-f0-9]{64}\.[a-z0-9]{2,5}$/.test(filename.slice(session.length + 1));
 }
 
-export async function storeDeferredMedia(message: WAMessage, session: string) {
+function prepareMedia(message: WAMessage, session: string) {
     if (!validSession(session) || !message.key.id) return null;
     const content = normalizeMessageContent(message.message);
     const kind = kinds.find(item => content?.[`${item}Message`]);
@@ -47,6 +47,46 @@ export async function storeDeferredMedia(message: WAMessage, session: string) {
         key: message.key,
         sha256: media.fileSha256?.length === 32 ? Buffer.from(media.fileSha256).toString('hex') : undefined,
     };
+    return {filename, descriptor};
+}
+
+// As páginas remotas não criam descritores nem cópias no sistema de arquivos.
+type Temporary = {session:string; descriptor:Descriptor; expires:number; timer:NodeJS.Timeout};
+const volatile = globalThis as typeof globalThis & {
+    emecaTemporaryMedia?: Map<string,Temporary>;
+    emecaHistoryCleanup?: Map<string,Set<()=>void>>;
+};
+const temporary = volatile.emecaTemporaryMedia ??= new Map<string,Temporary>();
+const cleanups = volatile.emecaHistoryCleanup ??= new Map<string,Set<()=>void>>();
+
+export function watchHistory(session:string, dispose:()=>void) {
+    const set = cleanups.get(session) ?? new Set<()=>void>();
+    set.add(dispose);
+    cleanups.set(session,set);
+    return () => {
+        set.delete(dispose);
+        if(!set.size) cleanups.delete(session);
+    };
+}
+
+export function rememberMedia(message:WAMessage, session:string, expires:number) {
+    const item=prepareMedia(message,session);
+    if(!item || !item.descriptor.sha256 || expires<=Date.now()) return null;
+    const {filename,descriptor}=item;
+    const existing=temporary.get(filename);
+    if(!existing) {
+        if(temporary.size>=500) return null;
+        const timer=setTimeout(()=>{temporary.delete(filename);evict(filename)},expires-Date.now());
+        timer.unref();
+        temporary.set(filename,{session,descriptor,expires,timer});
+    }
+    return '/api/media/'+filename;
+}
+
+export async function storeDeferredMedia(message: WAMessage, session: string) {
+    const item=prepareMedia(message,session);
+    if(!item) return null;
+    const {filename,descriptor}=item;
     await saveDescriptor(session, filename, descriptor);
     return '/api/media/' + filename;
 }
@@ -108,10 +148,25 @@ export function mediaCacheStats(session: string) {
     return { files, bytes };
 }
 
+export function mediaBusy(session:string) {
+    return Array.from(pending.keys()).some(filename=>deferredFilename(session,filename));
+}
+
 export function clearMediaCache(session: string) {
     const result = mediaCacheStats(session);
     for (const [filename, entry] of cache) if (entry.session === session) evict(filename);
     return result;
+}
+
+export function endMediaSession(session:string) {
+    clearMediaCache(session);
+    for(const dispose of cleanups.get(session) ?? []) dispose();
+    for(const [name,item] of temporary) if(item.session===session) {
+        clearTimeout(item.timer);
+        temporary.delete(name);
+    }
+    for(const key of memory.renewals.keys()) if(deferredFilename(session,key)) memory.renewals.delete(key);
+    memory.renewalStats.delete(session);
 }
 
 async function readBytes(descriptor: Descriptor, open: typeof download) {
@@ -188,9 +243,11 @@ export async function restoreDeferredMedia(session: string, filename: string, da
 }
 
 async function fetchDeferredMedia(session: string, filename: string, open: typeof download, renew?: Renew) {
+    const temp=temporary.get(filename);
+    if(temp && (temp.session!==session || temp.expires<=Date.now())) return null;
     let raw;
     try {
-        raw = await readFile(path.join(directory(session), filename + '.json'), 'utf8');
+        raw = temp ? JSON.stringify(temp.descriptor) : await readFile(path.join(directory(session), filename + '.json'), 'utf8');
     } catch (error) {
         if (missing(error)) return null;
         throw error;
@@ -208,7 +265,8 @@ async function fetchDeferredMedia(session: string, filename: string, open: typeo
             if (!directPath || directPath === descriptor.directPath || !validPath(directPath)) throw error;
             const refreshed = { ...descriptor, directPath };
             data = await readBytes(refreshed, open);
-            await saveDescriptor(session, filename, refreshed);
+            if(temp) temp.descriptor=refreshed;
+            else await saveDescriptor(session, filename, refreshed);
             recordRenewal(session, true);
         } catch (renewalError) {
             recordRenewal(session, false);
@@ -221,7 +279,8 @@ async function fetchDeferredMedia(session: string, filename: string, open: typeo
         if (oldest.done) break;
         evict(oldest.value);
     }
-    const duration = CACHE_SECONDS * 1000;
+    const duration = temp ? temp.expires-Date.now() : CACHE_SECONDS * 1000;
+    if(duration<=0 || (temp && temporary.get(filename)!==temp)) return null;
     const timer = setTimeout(() => evict(filename), duration);
     timer.unref();
     cache.set(filename, { session, data, until: Date.now() + duration, timer });

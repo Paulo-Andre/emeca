@@ -28,28 +28,28 @@ async function main() {
     });
     if (mysql) prisma = new (fromWA("@prisma/client").PrismaClient)();
     globalThis.waFixture = {
-        prisma, waManager: {getInstance: () => socket}, canAccessSession: () => access,
+        mediaBusy:()=>false, endMediaSession:()=>{}, prisma, waManager: {getInstance: () => socket}, canAccessSession: () => access,
         getAuthenticatedUser: () => user, NextResponse: {json: (body, options = {}) => ({body, status: options.status || 200})},
     };
     const {GET, POST} = require(bundle);
     const sid = "qa-old";
     const params = {params: Promise.resolve({sessionId: sid})};
-    const post = (offset, more = {}) => POST({json: async () => ({protocol: 1, offset, ...more})}, params);
+    const post = (offset, more = {}) => POST({json: async () => ({protocol: 2, confirmSession:sid, offset, ...more})}, params);
     user = null;
     assert.equal((await post(0)).status, 401);
-    user = {id: "qa", role: "STAFF"};
+    user = {id: "qa", role: "STAFF", authMethod:"apiKey"};
     assert.equal((await post(0)).status, 403);
     user.role = "SUPERADMIN";
     access = false;
     assert.equal((await post(0)).status, 403);
     access = true;
-    delete process.env.WA_AKG_LIMPEZA_PESSOAL_SESSAO;
+    user.authMethod="session";
     assert.equal((await post(0)).status, 403);
-    process.env.WA_AKG_LIMPEZA_PESSOAL_SESSAO = "qa-other";
-    assert.equal((await post(0)).status, 403);
-    process.env.WA_AKG_LIMPEZA_PESSOAL_SESSAO = sid;
+    user.authMethod="apiKey";
+    assert.equal((await post(0,{confirmSession:"qa-other"})).status,403);
+    assert.equal((await post(0,{protocol:1})).status,403);
     assert.equal((await post(-1)).status, 400);
-    assert.equal((await post(0, {protocol: 2})).status, 400);
+    assert.equal((await post(0, {offset:0.5})).status, 400);
     assert.equal((await GET({}, {params: Promise.resolve({sessionId: "../qa"})})).status, 400);
     console.log("API: autenticação, permissão, sessão, protocolo e posição validados.");
     if (!mysql) return;
@@ -76,22 +76,34 @@ async function main() {
     await prisma.authState.create({data: {sessionId: sid, key: "qa", value: "{}"}});
     assert.equal((await post(0)).status, 425);
     await prisma.authState.deleteMany({where: {sessionId: sid}});
-    // A limpeza de registros não deve tocar no sistema de arquivos: uma
-    // referência externa pode existir em um esquema antigo não enumerado.
-    await fs.unlink("data/media/" + media);
-    await fs.mkdir("data/media/" + media);
-    await fs.writeFile("data/media/" + media + "/preservar", "fixture");
+    const descriptors="data/emeca-media/"+sid;
+    await fs.mkdir(descriptors,{recursive:true});
+    const descriptor=descriptors+"/"+sid+"-"+"a".repeat(64)+".jpg.json";
+    await fs.writeFile(descriptor,"fixture");
+    const label=await prisma.label.create({data:{sessionId:sid,name:"fixture",color:1}});
+    await prisma.chatLabel.create({data:{labelId:label.id,chatJid:"fixture"}});
+    const log=await prisma.broadcastLog.create({data:{sessionId:sid,total:0,message:"fixture",status:"completed"}});
     const concurrent = await Promise.all([post(0), post(0)]);
     for (const res of concurrent) assert.equal(res.body.data.removed, 500);
     assert.equal((await post(0)).body.data.removed, 500);
     assert.equal((await post(500)).body.data.removed, 501);
-    assert.equal((await post(501)).body.data.done, true);
+    assert.equal((await post(501)).body.data.removed,502);
+    assert.equal((await post(502)).body.data.removed,503);
+    // Uma referência de outra conta bloqueia a conclusão e preserva o arquivo.
+    assert.equal((await post(503)).status,409);
+    assert.equal(await fs.readFile("data/media/"+shared,"utf8"),"fixture");
+    await fs.rename("data/media/"+shared,"data/media/qa-other-shared.jpg");
+    assert.equal((await post(503)).body.data.done,true);
+    assert.equal((await post(503)).body.data.done,true);
+    await assert.rejects(fs.stat(descriptor),{code:"ENOENT"});
+    await assert.rejects(fs.stat("data/media/"+media),{code:"ENOENT"});
+    assert.equal(await prisma.label.count({where:{sessionId:sid}}),0);
+    assert.equal(await prisma.broadcastLog.count({where:{id:log.id}}),1);
     assert.equal(await prisma.message.count({where: {sessionId: old.id}}), 0);
     assert.equal(await prisma.contact.count({where: {sessionId: old.id}}), 0);
     assert.equal(await prisma.message.count({where: {sessionId: other.id}}), 1);
     assert.equal(await prisma.contact.count({where: {sessionId: other.id}}), 1);
-    assert.equal(await fs.readFile("data/media/" + shared, "utf8"), "fixture");
-    assert.equal(await fs.readFile("data/media/" + media + "/preservar", "utf8"), "fixture");
+    assert.equal(await fs.readFile("data/media/qa-other-shared.jpg","utf8"),"fixture");
     console.log("MySQL: 501 mensagens, contato, concorrência, replay e isolamento de mídia validados.");
 }
 main().catch(error => {console.error(error); process.exitCode = 1;}).finally(async () => prisma?.$disconnect());

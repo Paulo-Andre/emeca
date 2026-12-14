@@ -10,7 +10,7 @@
   <script src="{% static 'js/icones-emeca.js' %}?v=20261212-01"></script>
   <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
   {% include 'includes/school_styles.html' %}
-  <link rel="stylesheet" href="{% static 'css/whatsapp.css' %}?v=20261024-turmas-boletim-pdf-01">
+  <link rel="stylesheet" href="{% static 'css/whatsapp.css' %}?v=20261214-02">
 </head>
 <body>
   {% include 'includes/sidebar.html' %}
@@ -78,33 +78,30 @@
                 <i data-lucide="pause-circle"></i> Pausar
               </button>
             </form>
-            <form method="post" action="{% url 'whatsapp_desconectar' %}"
-              onsubmit="return confirm('Desvincular o aparelho atual? {% if limpeza_obrigatoria %}Após a confirmação do WhatsApp, a fila apagará permanentemente as mensagens, mídias e contatos locais desta conta pessoal. O celular não será apagado.{% else %}O histórico local será preservado.{% endif %}');">
+            <details class="wa-revogar">
+              <summary>Desvincular aparelho</summary>
+              <form method="post" action="{% url 'whatsapp_desconectar' %}"
+              onsubmit="return confirm('Desvincular o aparelho atual? Após a confirmação do WhatsApp, a fila apagará permanentemente as mensagens, mídias e contatos locais desta conta. O celular não será apagado. Os comprovantes institucionais serão preservados.');">
               {% csrf_token %}
           <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
               <input type="hidden" name="acao" value="desvincular">
               <input type="hidden" name="confirmacao" value="DESVINCULAR">
-          {% if limpeza_obrigatoria %}
-            <input type="hidden" name="confirmar_exclusao" value="APAGAR_HISTORICO">
+          <input type="hidden" name="confirmar_exclusao" value="APAGAR_HISTORICO">
             <label><input type="checkbox" required name="limpeza_apos_revogacao" value="APAGAR">
-              Autorizo apagar definitivamente os dados locais desta conta pessoal após desvincular.</label>
-          {% endif %}
+              Autorizo apagar definitivamente os dados locais desta conta após desvincular. Os comprovantes escolares serão mantidos.</label>
               <button class="btn-secondary wa-disconnect-btn" type="submit"
                 title="Revogar o vínculo com o aparelho atual">
-                <i data-lucide="log-out"></i> Desvincular número
+                <i data-lucide="log-out"></i> Confirmar desvinculação
               </button>
             </form>
+            </details>
           {% endif %}
         {% else %}
           {% if gateway_status == "LOGGED_OUT" and pode_desconectar and not limpeza_pendente %}
             <form method="post" action="{% url 'whatsapp_conectar' %}">
               {% csrf_token %}
               <input type="hidden" name="wa_session_id" value="{{ wa_sessao_id }}">
-              {% if limpeza_obrigatoria %}
-            <p role="status">A troca de conta exige a conclusão da limpeza local em Gerenciamento.</p>
-          {% else %}
-            <button class="btn-primary" name="acao" value="nova_sessao">Conectar novo número</button>
-          {% endif %}
+              <p role="status">A troca de conta exige a conclusão da limpeza local em Gerenciamento.</p>
             </form>
             <a class="btn-secondary" href="{% url 'whatsapp_gerenciamento' %}">Gerenciar sessão anterior</a>
           {% elif gateway_status != "LOGGED_OUT" %}

@@ -602,6 +602,12 @@ def corrigir_gravacao_mensagens_emeca(value: str) -> str:
         '        }\n'
         '        dbSessionId = currentStoreSession.id;'
     )
+    anterior = seguro
+    seguro = seguro.replace("select: { id: true }", "select: { id: true, status: true }").replace(
+        "if (!currentStoreSession ||", 'if (!currentStoreSession || currentStoreSession.status === "LOGGED_OUT" ||'
+    )
+    if value.count(anterior) == 2:
+        value = value.replace(anterior, seguro)
     # Exactly two message consumers: messages.upsert and messaging-history.set.
     # The contacts listener must keep its existing behavior.
     if seguro in value:
@@ -726,6 +732,7 @@ def prepare(source: pathlib.Path, patch_dir: pathlib.Path):
             b"blob " + str(len(old)).encode() + b"\0" + old
         ).hexdigest()
         approved_prior_versions = {
+            "2679ba4d7e5b5b3407ac338bdab900a05c5efebf",
             "3e44cfba9b5ea22bdbab55cdd6bbe7342244cb58",
             "0ce64f8730400cbdc52c2c47d56001d05f7f0397",
             "62e2800a7d6a4a527894ee186d9165f0e6d18c87",
@@ -966,8 +973,10 @@ def prepare(source: pathlib.Path, patch_dir: pathlib.Path):
     batch_target = purge_route_target.parent.parent / "history-batch/route.ts"
     batch_overlay = purge_route_overlay.parent.parent / "history-batch/route.ts"
     if (batch_target.exists() and batch_target.read_bytes() != batch_overlay.read_bytes()
-            and hashlib.sha256(batch_target.read_bytes()).hexdigest() !=
-            "cc03c55dc97dc82f2ca78c75fc84cab776930987d2fc505dc006fd0dc775ddcc"):
+            and hashlib.sha256(batch_target.read_bytes()).hexdigest() not in {
+                "cc03c55dc97dc82f2ca78c75fc84cab776930987d2fc505dc006fd0dc775ddcc",
+                "6d697e85446ec9579ed113162664262b691f2c7fcc4cc4631acb0c600f330d65",
+            }):
         raise RuntimeError("Endpoint history-batch personalizado. Revise antes de atualizar.")
     edits[batch_target] = batch_overlay.read_text(encoding="utf-8")
     for original, patch in [
@@ -1007,7 +1016,8 @@ def prepare(source: pathlib.Path, patch_dir: pathlib.Path):
     history_overlay = patch_dir / "overrides" / history_rel
     if history_overlay.is_file():
         history_target = source / history_rel
-        if history_target.exists() and history_target.read_bytes() != history_overlay.read_bytes():
+        if (history_target.exists() and history_target.read_bytes() != history_overlay.read_bytes()
+                and hashlib.sha256(history_target.read_bytes()).hexdigest() != "67753c34b88c42ed4fe16d6b4c043f3d7cbcdf177c4e01309b522f8673378def"):
             raise RuntimeError("Rota storage-history personalizada; revisão manual necessária.")
         edits[history_target] = history_overlay.read_text(encoding="utf-8")
     from aplicar_armazenamento import changes as storage_changes
