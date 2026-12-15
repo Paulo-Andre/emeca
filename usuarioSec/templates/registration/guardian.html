@@ -1,0 +1,72 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guardian · EMECA</title>
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+  {% include 'includes/school_styles.html' %}
+  <link rel="stylesheet" href="{% static 'css/painel.css' %}?v=20261214-01" media="screen">
+  <link rel="stylesheet" href="{% static 'css/guardian.css' %}" media="screen">
+  <script src="{% static 'js/guardian.js' %}" defer></script>
+</head>
+<body class="secretaria-dashboard painel-secretaria">
+{% include 'includes/sidebar.html' %}
+<main class="painel guard">
+  <header class="painel-barra">
+    <div><h1>Guardian</h1><p>Saúde e energia do servidor</p></div>
+    <a class="refresh" href="{% url 'guardian' %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>Atualizar</a>
+  </header>
+  <p id="guardian-stale" role="status" hidden>Leitura vencida. Atualize para consultar o estado atual.</p>
+  {% if g %}
+  {% with m=g.metrics s=g.reference.smart %}
+  <section class="summary" data-at="{{ g.updated|date:'U' }}" data-interval="{{ g.interval }}">
+    <div><h2>{% if g.open_count %}{{ g.open_count }} alerta{{ g.open_count|pluralize }} em aberto{% elif s.warning %}Atenção ao armazenamento{% elif not s or s.stale %}SMART requer atualização{% else %}Sondas sem alertas{% endif %}</h2>
+    <p>Leitura de {{ g.updated|date:"d/m/Y H:i:s" }} · Coleta a cada {{ g.interval }} s</p></div>
+    <span>Servidor ligado há {{ g.uptime }} h</span>
+  </section>
+  <div class="meters">
+    <section><h2>Disponibilidade web</h2><strong>{{ g.availability }}%</strong>
+      <p>{{ g.success }} de {{ g.samples }} sondas desde {{ g.start|date:"d/m H:i" }}</p></section>
+    <section><h2>Potência da CPU</h2><strong>{% if m.power != None %}{{ m.power }} W{% else %}—{% endif %}</strong>
+      <p>{% if m.power != None %}Média em {{ m.period }} s · RAPL{% else %}Sem amostra válida{% endif %}</p></section>
+    <section><h2>Temperatura da CPU</h2><strong>{% if m.temperature != None %}{{ m.temperature }} °C{% else %}—{% endif %}</strong>
+      <p>Uso da CPU · {% if m.cpu != None %}{{ m.cpu }}%{% else %}—{% endif %}</p></section>
+    <section><h2>Disco livre</h2><strong>{{ m.free }} GiB</strong><p>Memória em uso · {{ m.ram }}%</p></section>
+  </div>
+  <div class="details">
+    <section><h2>Serviços</h2>
+      <div>Secretaria <b class="{% if m.web %}ok{% else %}warn{% endif %}">{% if m.web %}Respondendo{% else %}Verificar{% endif %}</b></div>
+      <div>Gateway WhatsApp <b class="{% if m.gateway %}ok{% else %}warn{% endif %}">{% if m.gateway %}Respondendo{% else %}Verificar{% endif %}</b></div>
+      <p>As sondas medem respostas HTTP. A vinculação do telefone é verificada no WhatsApp.</p>
+    </section>
+    <section><h2>Guardian EcoPower</h2>
+      <div>Monitoramento <b>{% if g.reverted %}Economia suspensa{% elif g.interval == 90 %}Econômico{% else %}Normal{% endif %}</b></div>
+      <div>Referência da CPU <b>{% if g.reference.watts %}{{ g.reference.watts }} W em {{ g.reference.seconds|floatformat:0 }} s{% else %}Indisponível{% endif %}</b></div>
+      <p>O intervalo volta a 30 s se houver instabilidade. O consumo na tomada exige medição externa.</p>
+    </section>
+    <section><h2>Armazenamento</h2>
+      <div>Erros EXT4 <b>{{ m.ext4|default_if_none:"—" }}</b></div>
+      <div>Contador de E/S <b>{{ m.io|default_if_none:"—" }}</b></div>
+      {% if s %}<div>SMART global <b class="{% if s.warning %}warn{% endif %}">{% if s.passed %}Passou{% else %}Falhou{% endif %}{% if s.warning %} · Revisar{% endif %}</b></div>
+      <p>Leitura manual de {{ s.date|date:"d/m/Y H:i" }}{% if s.temperature %} · {{ s.temperature }} °C{% endif %}{% if s.stale %} · Desatualizada{% endif %}</p>
+      <details><summary>Atributos SMART</summary>
+      <div>Realocações (5) <b>{{ s.attrs.5 }}</b></div><div>Eventos (196) <b>{{ s.attrs.196 }}</b></div>
+      <div>Pendentes (197) <b>{{ s.attrs.197 }}</b></div><div>Não corrigíveis (198) <b>{{ s.attrs.198 }}</b></div>
+      <div>CRC (199) <b>{{ s.attrs.199 }}</b></div><p>Valores brutos sujeitos à interpretação do fabricante.</p></details>
+      {% else %}<p>Leitura SMART indisponível</p>{% endif %}
+    </section>
+    <section><h2>Incidentes</h2>
+      <ol>{% for e in g.events %}<li><b>{{ e.label }}</b><p>{{ e.opened|date:"d/m H:i" }} · {% if e.closed %}Resolvido em {{ e.closed|date:"d/m H:i" }}{% else %}Em aberto{% endif %}</p></li>
+      {% empty %}<li>Nenhum incidente registrado pelas sondas.</li>{% endfor %}</ol>
+      <p>Até 32 eventos recentes. O SMART é uma leitura separada.</p>
+    </section>
+  </div>
+  {% endwith %}
+  {% else %}
+  <section class="summary"><div><h2>Telemetria indisponível</h2><p>Não há leitura recente válida. Verifique o coletor Guardian.</p></div></section>
+  {% endif %}
+</main>
+</body>
+</html>

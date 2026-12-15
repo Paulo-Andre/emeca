@@ -11,6 +11,7 @@ services:
     volumes:
       - emeca_data:/data
       - /srv/backups/emeca:/backups
+      - guardian_runtime:/run/guardian:ro
     networks:
       - default
       - emeca_private
@@ -33,7 +34,44 @@ services:
       - default
       - emeca_private
 
+  guardian:
+    profiles: [guardian]
+    build: ./deploy/guardian
+    restart: unless-stopped
+    entrypoint: ["python", "-B", "/collector.py"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 48m
+    cpus: 0.10
+    pids_limit: 20
+    environment:
+      ECOPOWER: ${GUARDIAN_ECOPOWER:-1}
+      PORTAL_HOST: ${GUARDIAN_PORTAL_HOST:-edupa.com.br}
+    volumes:
+      - guardian_runtime:/run/guardian
+      - guardian_events:/var/lib/guardian
+      - type: bind
+        source: /sys/devices/virtual/powercap/intel-rapl
+        target: /rapl
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [emeca_private]
+    logging:
+      driver: local
+      options:
+        max-size: "1m"
+        max-file: "2"
+
 volumes:
+  guardian_events:
+  guardian_runtime:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=1m,nosuid,nodev,noexec,mode=0755
   emeca_data:
 
 networks:

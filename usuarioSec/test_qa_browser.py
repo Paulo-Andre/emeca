@@ -394,6 +394,39 @@ class QANavegadorLayoutTests(StaticLiveServerTestCase):
         pagina = contexto.new_page()
         return pagina
 
+    def test_guardian(self):
+        import time
+        now = int(time.time())
+        data = dict(at=now, since=now-600, hold=0, interval=90, samples=10, success=10,
+                    metrics=dict(web=True, gateway=True, uptime=36000, cpu=12, ram=40,
+                                 temperature=42, free=32, power=6, period=90, ext4=0, io=1),
+                    reference=dict(watts=6, seconds=60, smart=dict(
+                        at=now, passed=True, warning=True, temperature=45,
+                        attrs={"5": 1, "196": 1, "197": 0, "198": 0, "199": 1})),
+                    events=[dict(key="web", start=now-90, end=now-60)])
+        pagina = self.abrir(1366, 820)
+        Path("qa_screens").mkdir(exist_ok=True)
+        with patch("usuarioSec.guardian.STATE") as state:
+            state.stat.return_value.st_size = 1024
+            state.read_bytes.return_value = json.dumps(data).encode()
+            self.navegar(pagina, "guardian")
+            pagina.locator(".guard summary").click()
+            for width in (1366, 768, 390):
+                pagina.set_viewport_size({"width": width, "height": 844})
+                if width == 390:
+                    pagina.evaluate("document.documentElement.dataset.tema = 'escuro'")
+                self.assertIn("Realocações", pagina.locator(".guard").inner_text())
+                self.assertTrue(pagina.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                pagina.evaluate("window.scrollTo(0, 0)")
+                pagina.wait_for_function("document.querySelector('.sidebar').getBoundingClientRect().top <= 1")
+                self.assertTrue(pagina.evaluate("""() => {
+                    const rect = selector => document.querySelector(selector).getBoundingClientRect()
+                    const top = rect('.sidebar'), header = rect('.guard h1')
+                    return top.right <= header.left || top.bottom <= header.top
+                }"""))
+                pagina.screenshot(path=f"qa_screens/guardian-{width}.png", full_page=True,
+                                  animations="disabled")
+
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=False)
     def test_tema_acompanha_menu_e_preserva_documentos(self, gateway):
         pagina = self.abrir(1366, 768)

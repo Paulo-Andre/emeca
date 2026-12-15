@@ -1,0 +1,30 @@
+.guard .refresh,.guard .summary,.guard .details div {display:flex; align-items:center; justify-content:space-between; gap:10px}
+.guard .refresh {padding:10px 14px; border:1px solid var(--risco); border-radius:9px; background:var(--papel); color:var(--azul); font-weight:600}
+.guard .meters,.guard .details {display:grid; gap:16px; grid-template-columns:repeat(4,minmax(0,1fr))}
+.guard .details {grid-template-columns:repeat(2,minmax(0,1fr))}
+.guard section {background:var(--papel); border:1px solid var(--risco); border-radius:15px; padding:clamp(16px,1.6vw,24px)}
+.guard h2 {font-size:16px; font-weight:650}
+.guard p,.guard li {font-size:14px; line-height:1.45; color:var(--suave); margin:6px 0 0}
+.guard .summary {background:#103760; color:#fff; flex-wrap:wrap}
+.guard .summary h2 {font-size:20px}
+.guard .summary p {color:#d1e5ff}
+.guard .summary span {background:#214d79; padding:7px 11px; border-radius:8px}
+.guard .meters h2 {font-size:14px; color:var(--suave)}
+.guard .meters strong {display:block; font-size:clamp(24px,2vw,32px); letter-spacing:-.03em; color:var(--azul); margin-top:10px}
+.guard .details div,.guard li {padding:12px 0; border-bottom:1px solid var(--risco)}
+.guard .details div b {text-align:right}
+.guard .details p {margin-top:12px}
+.guard ol {padding:0; list-style:none; max-height:240px; overflow:auto}
+.guard summary {cursor:pointer; color:var(--azul); font-weight:600; margin-top:12px}
+.guard b:is(.ok,.warn) {padding:4px 8px; border-radius:7px}
+.guard .ok {color:#116448; background:#e2f6ed}
+.guard .warn {color:#794300; background:#fff0cb}
+@media(max-width:1160px){.guard .meters {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.guard .details {grid-template-columns:minmax(0,1fr)}}
+@media(max-width:540px){
+  .guard .meters {gap:10px}
+  .guard .meters section {padding:13px}
+  .guard .meters h2 {min-height:2.5em}
+  .guard .meters p {font-size:13px}
+  .guard .refresh {padding:9px; gap:4px}
+}

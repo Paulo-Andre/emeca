@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import path, include
 from .gestao_usuarios import cadastro_conta, gerenciar_acessos, TrocaSenhaObrigatoria
 from .import views
+from .guardian import guardian
 from .importacao_cpfs_web import importar_cpfs 
 from . import whatsapp_views
 from .retencao_whatsapp import inventario_retencao
@@ -10,6 +11,7 @@ from django.shortcuts import redirect
 
 
 urlpatterns = [
+    path("guardian/", guardian, name="guardian"),
     path("whatsapp/limpeza/", whatsapp_views.whatsapp_limpeza, name="whatsapp_limpeza"),
     path("whatsapp/armazenamento/inventario/", inventario_retencao, name="whatsapp_inventario_retencao"),
     path('', lambda request: redirect('dashboard/')),  # 👈 AQUI
