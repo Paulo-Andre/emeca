@@ -370,7 +370,9 @@ def main():
     RUNTIME.mkdir(mode=0o700, parents=True, exist_ok=True)
     DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (RUNTIME/"lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # Os timers podem coincidir. Aguarde a publicação atômica do outro ciclo.
+        # TimeoutStartSec do systemd limita inclusive a espera pelo lock.
+        fcntl.flock(lock, fcntl.LOCK_EX)
         if sys.argv[1:] == ["restore"]:
             restore()
             return 0

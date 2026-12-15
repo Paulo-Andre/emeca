@@ -232,3 +232,29 @@ class GuardTests(TestCase):
             with self.assertRaises(ValueError):
                 boot.entry(broken, "7.0-generic")
 
+    def test_safety_during_active_cycle(self):
+        import fcntl
+        import threading
+        with mock.patch.object(g, "RUNTIME", self.root), mock.patch.object(g, "DATA", self.root), \
+                mock.patch.object(g.sys, "argv", ["guardian.py", "safety"]), \
+                mock.patch.object(g, "restore") as rollback, (self.root/"lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            def finish():
+                g.energy.store(self.root/"state.json", {"at":g.time.time()})
+                fcntl.flock(lock, fcntl.LOCK_UN)
+            worker = threading.Timer(0.08, finish)
+            worker.start()
+            try:
+                self.assertEqual(g.main(), 0)
+            finally:
+                worker.join()
+            rollback.assert_not_called()
+
+    def test_safety_restores_expired_lease(self):
+        with mock.patch.object(g, "RUNTIME", self.root), mock.patch.object(g, "DATA", self.root), \
+                mock.patch.object(g.sys, "argv", ["guardian.py", "safety"]), \
+                mock.patch.object(g, "restore") as rollback:
+            g.energy.store(self.root/"state.json", {"at":g.time.time()-200})
+            self.assertEqual(g.main(), 0)
+            rollback.assert_called_once()
+
