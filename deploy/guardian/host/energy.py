@@ -1,4 +1,6 @@
 """Transações reversíveis de energia. Restrito a caminhos selecionados pelo host."""
+import errno
+import time
 import json
 from pathlib import Path
 import re
@@ -30,12 +32,50 @@ def select(state, cpu, temperature, battery):
     return "PERFORMANCE" if cpu >= 65 else "BALANCED"
 
 
+# A gravação de scaling_max_freq atualiza uma solicitação de QoS. A política
+# efetiva pode continuar mostrando o valor anterior até o trabalho do kernel.
+SETTLE = 1.0
+
+
+def confirm(path, previous, desired):
+    deadline = time.monotonic() + SETTLE
+    seen = False
+    while True:
+        current = path.read_text().strip()
+        if current not in (previous, desired):
+            raise OSError(errno.EBUSY, "mudança externa")
+        if current == desired and seen:
+            return True
+        seen = current == desired
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.015)
+
+
 def write(path, value):
-    old = path.read_text().strip()
-    path.write_text(value)
-    if path.read_text().strip() != value:
+    stage = "read"
+    try:
+        old = path.read_text().strip()
+        if old == value:
+            return
+        stage = "write"
+        path.write_text(value)
+        stage = "confirm"
+        if confirm(path, old, value):
+            return
+        # Mesmo se a leitura ainda mostrar o limite antigo, cancelar o pedido
+        # pendente. Nunca desfazer um terceiro valor definido por outro agente.
+        stage = "rollback"
+        if path.read_text().strip() not in (old, value):
+            raise OSError(errno.EBUSY, "mudança externa")
         path.write_text(old)
-        raise OSError("valor recusado")
+        if not confirm(path, value, old):
+            raise OSError(errno.ETIMEDOUT, "reversão não confirmada")
+        stage = "confirm"
+        raise OSError(errno.ETIMEDOUT, "limite não confirmado")
+    except OSError as exc:
+        print("guardian-energy", stage, "errno", exc.errno, flush=True)
+        raise
 
 
 def restore(ledger):
