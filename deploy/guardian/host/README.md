@@ -35,7 +35,7 @@ por terceiros para rodar um processo privilegiado. O instalador recusa sobrescri
   caso de falha própria, com limite de tentativas. Logs operacionais pelo journal.
 - `options.json` contém a lista explícita `recover`. Vazia por padrão. No
   usuário, a opção de instalação `--recover` inclui somente web, worker e
-  coletor do projeto EMECA. O gateway e o banco requerem inclusão separada.
+  coletor do projeto EMECA. O gateway e o banco estão fora da recuperação automática.
   Uma partida só é considerada após três observações da mesma saída com erro,
   nova conferência de identidade e estado, intervalo mínimo de 15 minutos e
   máximo de duas tentativas por hora. Não usar códigos de saída como única
@@ -91,3 +91,46 @@ respectivo escopo, aguardar a passagem atual e executar o script instalado
 `guardian.py restore` com a mesma identidade. Verificar cotas e frequências.
 No escopo de sistema usar systemctl sem --user e verificar /run/emeca-guardian.
 A desativação não elimina backups, registros ou configurações.
+
+## Atualização com delegação de perfil
+
+A unidade administrativa usa ProtectSystem=strict. Para evitar confundir a
+proteção da unidade com uma remontagem do host, o supervisor confere o ponto
+de montagem raiz do PID 1, o dispositivo, o EXT4 e as duas listas de flags.
+Se a leitura falhar ou a identidade divergir, mantém o bloqueio de segurança.
+
+Para uma instalação administrativa anterior compatível, após validar a revisão,
+execute como operador autorizado a partir da raiz do projeto:
+
+```sh
+sudo /usr/bin/python3 -IB deploy/guardian/host/upgrade.py --delegate "$(id -un)"
+```
+
+O atualizador confere os hashes do código e guarda cópias privadas. Não altera
+sudoers. O comando de reversão usa os mesmos argumentos mais `--rollback`.
+Não executar o instalador inicial sobre a instalação existente. A mudança
+entra em vigor no ciclo seguinte. Um bloqueio de segurança anterior ainda
+pode manter RESTORE por dez minutos.
+
+A delegação só reconhece o UID autorizado. Um pedido consiste em um arquivo
+regular vazio 0600, sem links adicionais, em /run/lock. O serviço faz lstat
+apenas de nomes fixos. Não lê conteúdo, não invoca comandos do operador e não
+grava no diretório de pedidos. O pedido mais recente expira em 180 segundos.
+Exemplo de uso pelo operador sem sudo:
+
+```sh
+python3 -B deploy/guardian/host/delegate.py BALANCED
+```
+
+Opções aceitas: AUTO, RESTORE, ECO, BALANCED e PERFORMANCE. O limite térmico,
+o estado da bateria, a manutenção e a suspensão por instabilidade prevalecem.
+O retorno à política automática ocorre após o prazo ou com AUTO. A delegação
+não concede partidas, comandos Docker, edição de configuração ou gestão de
+usuários. Não instalar credenciais no diretório de pedidos.
+
+As partidas automáticas do escopo de usuário ficam limitadas ao projeto
+Compose emeca. Nem gateway nem MySQL podem ser incluídos por lista. A saída
+precisa de evidência recente de falha no histórico de eventos do Docker.
+Ausência de evidência, saída voluntária, OOM, stop, kill ou troca de
+identidade impedem a partida. Para manutenção planejada continue usando o
+marcador maintenance. O status é conferido novamente depois da partida.

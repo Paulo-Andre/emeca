@@ -231,6 +231,54 @@ def ssh_listening():
                for line in path.read_text().splitlines()[1:])
 
 
+def host_rw(mountinfo, device):
+    """O PID 1 vê o host. A raiz da unidade é somente leitura por construção."""
+    roots = [line.split() for line in mountinfo.splitlines()
+             if len(line.split()) > 5 and line.split()[4] == "/"]
+    if len(roots) != 1:
+        return False
+    fields = roots[0]
+    if fields[2] != device or fields[-3] != "ext4" or fields[-4] != "-":
+        return False
+    return all("rw" in flags.split(",") and "ro" not in flags.split(",")
+               for flags in (fields[5], fields[-1]))
+
+
+def root_writable():
+    try:
+        if not ROOT:
+            return not (os.statvfs("/").f_flag & os.ST_RDONLY)
+        device = os.stat("/").st_dev
+        return host_rw(Path("/proc/1/mountinfo").read_text(),
+                       f"{os.major(device)}:{os.minor(device)}")
+    except (OSError, UnicodeError):
+        return False
+
+
+def crash_evidence(record):
+    """Sem histórico do Docker não presumir que a parada foi acidental."""
+    from datetime import datetime
+    try:
+        stamp = int(datetime.fromisoformat(record["finished"]).timestamp())
+    except (ValueError, OverflowError, OSError, KeyError):
+        return False
+    events = run("docker", "events", "--filter", "type=container",
+                 "--filter", "container="+record["id"], "--format", "{{.Action}}",
+                 "--since", str(stamp-120), "--until", str(stamp+30))
+    if not events:
+        return False
+    actions = events.splitlines()
+    return (actions[-1] == "die" and
+            not set(actions).intersection({"stop", "kill", "oom", "pause", "destroy", "restart"}))
+
+
+def recovered(key, original):
+    current = inspect().get(key)
+    return bool(current and current["id"] == original["id"] and
+                current["status"] == "running" and current["health"] not in ("unhealthy", "starting"))
+
+
+
 def check_host(state, now, options):
     alarms = set()
     statuses = (run("systemctl", "is-active", *UNITS) or "").splitlines()
@@ -247,7 +295,7 @@ def check_host(state, now, options):
         alarms.add("boot")
     if ROOT and run("grub-script-check", "/boot/grub/grub.cfg") is None:
         alarms.add("grub")
-    if (os.statvfs("/").f_flag & os.ST_RDONLY or
+    if (not root_writable() or
             shutil.disk_usage("/").free < 5*1024**3 or
             any(int(p.read_text()) for p in Path("/sys/fs/ext4").glob("*/errors_count"))):
         alarms.add("storage")
@@ -300,10 +348,13 @@ def cycle(options, force_backup=False):
             record = records.get(key)
             if not record or record["status"] != "running" or record["health"] == "unhealthy":
                 alarms.add(key)
-            if record and failed(key, record) and safe and key in changes:
+            if (record and failed(key, record) and safe and key in changes and
+                    record["project"] == "emeca" and record["restart"] == "unless-stopped"):
                 if allowed(attempts, key, record["id"]+record["finished"], now):
-                    if start(key, record, True):
-                        actions.append("start-"+key)
+                    if crash_evidence(record) and start(key, record, True):
+                        actions.append(("recovered-" if recovered(key, record) else "check-")+key)
+                    else:
+                        actions.append("blocked-"+key)
             elif key in attempts:
                 attempts[key]["streak"] = 0
         last = energy.read(DATA/"backup.json", {}).get("at", 0)
@@ -320,6 +371,10 @@ def cycle(options, force_backup=False):
             alarms.add("backup")
     if alarms - {"ups-battery"} or maintenance or now-state.get("at", now) > 180:
         state["hold"] = now+600
+    if ROOT and options.get("delegate_uid"):
+        import delegate
+        requested = delegate.read(options["delegate_uid"], time.time())
+        mode = delegate.limit(mode, requested, temperature, supply in {"battery", "critical"})
     if state.get("hold", 0) > now:
         mode = "RESTORE"
     ledger = (RUNTIME if ROOT else DATA)/"power.json"
@@ -335,7 +390,7 @@ def cycle(options, force_backup=False):
     elif options.get("docker_power") or energy.read(ledger, {}):
         if not options.get("docker_power"):
             mode = "RESTORE"
-        if mode == "BALANCED" and now-state.get("changed", 0) < 300:
+        if mode == "BALANCED" and state.get("mode") == "PERFORMANCE" and now-state.get("changed", 0) < 300:
             mode = state.get("mode", mode)
         if not docker_power(records, mode, ledger):
             alarms.add("docker-power")
