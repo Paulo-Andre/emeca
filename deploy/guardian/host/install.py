@@ -29,8 +29,8 @@ RuntimeDirectoryPreserve=yes
         yield name+".service", f"""[Unit]
 Description=EMECA Guardian {action or 'supervisor'}
 After=local-fs.target
-StartLimitIntervalSec=600
-StartLimitBurst=4
+StartLimitIntervalSec=300
+StartLimitBurst=6
 
 [Service]
 Type=oneshot
