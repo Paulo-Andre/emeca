@@ -64,6 +64,8 @@ jobs:
           python3 -m unittest discover -s deploy/wa-akg -p 'test_*.py' -v
           python3 -m unittest discover -s scripts -p 'test_patcher_scheduler.py' -v
           python3 -m unittest discover -s scripts -p 'test_validacao_backups_lote.py' -v
+          python3 -B -m unittest discover -s deploy/guardian/host -v
+          python3 -B deploy/guardian/host/install.py system
 
       - name: Instalar dependências Python
         run: pip install -r requirements.txt
