@@ -1,10 +1,13 @@
 """Snapshot local sem exclusão. Executado por stdin na aplicação, sem depender do Django."""
+from contextlib import closing
 import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import sys
 import sqlite3
 import tempfile
 
@@ -34,11 +37,11 @@ def inventory(media):
 def database(db):
     if not db.is_file() or db.is_symlink() or db.stat().st_size > 48*MIB:
         raise ValueError("origem")
-    with sqlite3.connect(db.as_uri()+"?mode=ro", uri=True, timeout=5) as source:
+    with closing(sqlite3.connect(db.as_uri()+"?mode=ro", uri=True, timeout=5)) as source:
         if source.execute("pragma page_count").fetchone()[0] * source.execute(
                 "pragma page_size").fetchone()[0] > 48*MIB:
             raise ValueError("limite")
-        with sqlite3.connect(":memory:") as mem:
+        with closing(sqlite3.connect(":memory:")) as mem:
             source.backup(mem, pages=128, sleep=0.05)
             if mem.execute("pragma integrity_check").fetchall() != [("ok",)] or \
                     mem.execute("pragma foreign_key_check").fetchone():
@@ -51,12 +54,14 @@ def verify(folder, manifest):
         raise ValueError("destino")
     if json.loads((folder/"manifest.json").read_bytes()) != manifest:
         raise ValueError("manifesto")
-    if digest((folder/"school.sqlite3").read_bytes()) != manifest["db"]:
+    db = folder/"school.sqlite3"
+    if db.is_symlink() or not db.is_file() or db.stat().st_size > 48*MIB:
+        raise ValueError("arquivo SQLite inválido")
+    if digest(db.read_bytes()) != manifest["db"]:
         raise ValueError("checksum SQLite")
     if inventory(folder/"media") != manifest["media"]:
         raise ValueError("checksum mídia")
-    with sqlite3.connect((folder/"school.sqlite3").as_uri()+"?mode=ro&immutable=1",
-                         uri=True) as copy:
+    with closing(sqlite3.connect(db.as_uri()+"?mode=ro&immutable=1", uri=True)) as copy:
         if copy.execute("pragma quick_check").fetchone() != ("ok",):
             raise ValueError("reabertura")
 
@@ -115,11 +120,44 @@ def backup(db, media, target):
         return "created"
 
 
+def verify_latest(target):
+    """Restauração de ensaio em memória, sem abrir a base ativa."""
+    if target.is_symlink() or not target.is_dir() or target.stat().st_mode & 0o077:
+        raise ValueError("diretório inválido")
+    copies = [p for p in target.iterdir() if re.fullmatch("[0-9a-f]{64}", p.name)]
+    if not copies:
+        raise ValueError("sem cópia")
+    if any(p.is_symlink() or not p.is_dir() for p in copies):
+        raise ValueError("diretório suspeito")
+    folder = max(copies, key=lambda p:p.stat().st_mtime_ns)
+    path = folder/"manifest.json"
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 4*MIB:
+        raise ValueError("manifesto inválido")
+    encoded = path.read_bytes()
+    if digest(encoded) != folder.name:
+        raise ValueError("identidade da cópia")
+    manifest = json.loads(encoded)
+    verify(folder, manifest)
+    uri = (folder/"school.sqlite3").as_uri()+"?mode=ro&immutable=1"
+    with closing(sqlite3.connect(uri, uri=True)) as src, closing(sqlite3.connect(":memory:")) as dest:
+        src.backup(dest)
+        if dest.execute("pragma integrity_check").fetchall() != [("ok",)] or \
+                dest.execute("pragma foreign_key_check").fetchone():
+            raise ValueError("cópia inconsistente")
+    return "verified"
+
+
+
 if __name__ == "__main__":
     os.umask(0o077)
     try:
-        print(backup(Path("/data/emeca.sqlite3"), Path("/data/media"),
-                     Path("/backups/guardian")))
+        target = Path("/backups/guardian")
+        if sys.argv[1:] == ["verify"]:
+            print(verify_latest(target))
+        elif sys.argv[1:] in ([], ["backup"]):
+            print(backup(Path("/data/emeca.sqlite3"), Path("/data/media"), target))
+        else:
+            raise ValueError("ação inválida")
     except (OSError, sqlite3.Error, ValueError) as exc:
         print(type(exc).__name__)
         raise SystemExit(1)

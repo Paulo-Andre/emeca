@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 import sqlite3
 from pathlib import Path
@@ -111,7 +112,7 @@ class GuardTests(TestCase):
     @mock.patch.object(snapshot.shutil, "disk_usage", return_value=mock.Mock(free=10*1024**3))
     def test_consistent_backup_and_dedup(self, disk):
         db = self.root/"data.sqlite3"
-        with sqlite3.connect(db) as c:
+        with closing(sqlite3.connect(db)) as c:
             c.execute("pragma journal_mode=wal")
             c.execute("create table alunos(id integer primary key)")
             c.execute("insert into alunos values (10)")
@@ -133,7 +134,7 @@ class GuardTests(TestCase):
 
     def test_fk_violation_blocks_backup(self):
         db = self.root/"issue"
-        with sqlite3.connect(db) as c:
+        with closing(sqlite3.connect(db)) as c:
             c.executescript("create table p(id integer primary key); create table c(pid references p); insert into c values (1);")
         with self.assertRaises(ValueError):
             snapshot.backup(db, self.root/"media", self.root/"copies")
