@@ -134,3 +134,27 @@ precisa de evidência recente de falha no histórico de eventos do Docker.
 Ausência de evidência, saída voluntária, OOM, stop, kill ou troca de
 identidade impedem a partida. Para manutenção planejada continue usando o
 marcador maintenance. O status é conferido novamente depois da partida.
+
+## Operação local com permissões do usuário
+
+O operador pode usar a cópia privada instalada em
+`~/.local/lib/emeca-guardian/ops.py` ou o atalho `~/.local/bin/emeca-guardian`
+quando disponível. Não instalar como setuid nem conceder regras sudo.
+A ferramenta usa a identidade existente do operador local com acesso ao Docker.
+Não conceder o grupo docker a outros usuários para executar esses comandos.
+
+- `status` mostra o pedido de perfil, limites e frequências atuais dos núcleos,
+  perfil do coletor, alertas locais e a lista de contêineres recuperáveis.
+  Um pedido de perfil não comprova que foi aplicado. Conferir os tetos reais.
+- `profile ECO`, `profile BALANCED`, `profile PERFORMANCE`, `profile RESTORE` e
+  `profile AUTO` usam o mecanismo temporário da PR 73. O serviço administrativo
+  continua responsável pela validação. Perfis de operação exigem leitura
+  recente sem alertas locais. AUTO e RESTORE continuam acessíveis para recuo.
+- `verify` verifica a cópia concluída criada mais recentemente. Valida o hash
+  do manifesto, o banco, as mídias e reabre a cópia em memória para testar
+  integridade e chaves estrangeiras. Não abre o banco ativo.
+- `backup` cria ou revalida uma cópia por conteúdo, sem executar as funções
+  de recuperação ou de energia. Não muda a programação do backup automático.
+
+A verificação local não substitui uma cópia em mídia independente. Não há
+ações para restaurar sobre a escola, excluir arquivos ou reiniciar serviços.

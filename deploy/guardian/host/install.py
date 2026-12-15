@@ -105,6 +105,9 @@ def main():
             directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         for name in FILES:
             shutil.copyfile(SOURCE/name, code/name)
+        if not system:
+            shutil.copyfile(SOURCE/"ops.py", code/"ops.py")
+            (code/"ops.py").chmod(0o700)
         (folder/"options.json").write_text(json.dumps(config, indent=2)+"\n")
         for name, file in files.items():
             shutil.copyfile(file, manager/name)
