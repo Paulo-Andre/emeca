@@ -1,4 +1,4 @@
-function getCookie(name: string): string {
+export function getCookie(name: string): string {
   const prefix = name + "=";
   const item = document.cookie
     .split("; ")

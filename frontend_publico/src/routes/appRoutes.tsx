@@ -1,5 +1,5 @@
 import { Routes, Route ,Navigate} from "react-router-dom";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { estadoInicial } from "../components/useState_SalvandoDados/salvandoDadosUseState";
 
 
@@ -14,6 +14,8 @@ import MatriculaFim from "../pages/matriculaFim";
 import DuvidasMatricula from "../pages/duvidasMatricula";
 export default function AppRoutes() {
   const [dado, setDados] = useState(estadoInicial);
+  // A etapa é desmontada ao avançar. Manter as edições manuais enquanto a ficha estiver aberta.
+  const editados = useRef(new Set<string>());
 
   return (
     <Routes>
@@ -42,7 +44,7 @@ export default function AppRoutes() {
 
       <Route
         path="/Endereco"
-        element={<DadosEndereco dado={dado} setDados={setDados} />}
+        element={<DadosEndereco dado={dado} setDados={setDados} editados={editados} />}
       />
 
       <Route
