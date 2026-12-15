@@ -9,7 +9,7 @@ import tempfile
 
 SOURCE = Path(__file__).resolve().parent
 NAME = "emeca-guardian"
-FILES = ("guardian.py", "energy.py", "snapshot.py", "boot.py")
+FILES = ("guardian.py", "energy.py", "snapshot.py", "boot.py", "delegate.py")
 
 
 def units(code, system):
