@@ -158,3 +158,25 @@ Não conceder o grupo docker a outros usuários para executar esses comandos.
 
 A verificação local não substitui uma cópia em mídia independente. Não há
 ações para restaurar sobre a escola, excluir arquivos ou reiniciar serviços.
+
+## Confirmação dos limites físicos
+
+Em um supervisor já atualizado para a PR 73, o próprio delegado pode aplicar
+a correção pontual com autenticação administrativa, a partir da raiz da versão
+validada. Não criar uma regra de sudo para scripts em diretórios do usuário.
+
+```sh
+git diff --quiet HEAD -- deploy/guardian/host && sudo /usr/bin/python3 -IB deploy/guardian/host/upgrade_cpu.py
+```
+
+O instalador confere os hashes, preserva as opções, serializa pelo lock do
+supervisor e troca somente energy.py. Para reversão usar o mesmo comando com
+`--rollback`. O timer aplica o código na próxima passagem, sem reiniciar o host.
+
+A confirmação aguarda o kernel por até um segundo por controle e verifica duas
+leituras. O diário diferencia as etapas de leitura, gravação, confirmação e
+reversão por nome e errno. Em caso de valor de terceiros, o Guardian interrompe
+a alteração. Na validação, cruzar o perfil no diário de emeca-guardian.service
+com os limites de todos os núcleos em `emeca-guardian status`. A frequência
+instantânea pode ficar abaixo do limite. Não deduzir consumo em watts desse
+valor. Respeitar a janela de segurança após alarmes e encerrar com AUTO.
