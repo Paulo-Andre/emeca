@@ -258,3 +258,25 @@ class GuardTests(TestCase):
             self.assertEqual(g.main(), 0)
             rollback.assert_called_once()
 
+    def test_rate_limit_accepts_normal_timer_and_initial_start(self):
+        import configparser
+        import install
+        for system in [False, True]:
+            files = dict(install.units(Path("/opt/example"), system))
+            for name, text in files.items():
+                if not name.endswith(".timer"):
+                    continue
+                unit = configparser.ConfigParser()
+                unit.read_string(files[name.replace(".timer", ".service")])
+                timer = configparser.ConfigParser()
+                timer.read_string(text)
+                window = unit.getint("Unit", "StartLimitIntervalSec")
+                burst = unit.getint("Unit", "StartLimitBurst")
+                step = int(timer.get("Timer", "OnUnitInactiveSec").removesuffix("s"))
+                delay = int(timer.get("Timer", "OnActiveSec").removesuffix("s"))
+                retry = int(unit.get("Service", "RestartSec").removesuffix("s"))
+                self.assertLess(burst * retry, window)
+                starts = [0] + list(range(delay, 3600, step))
+                self.assertLessEqual(max(sum(t-window < s <= t for s in starts)
+                                         for t in starts), burst, name)
+
