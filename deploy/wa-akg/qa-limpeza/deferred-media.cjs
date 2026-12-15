@@ -12,6 +12,17 @@ const { pathToFileURL } = require('node:url');
         process.chdir(root);
         const storage = await import(pathToFileURL(path.resolve(original, process.argv[2])));
         const sid = 'emeca-fixture';
+        const data = Buffer.from('attachment fixture');
+        const transient = {key:{id:'temporary'},message:{imageMessage:{
+            directPath:'/v/temporary', mediaKey:Buffer.alloc(32,5),
+            fileSha256:createHash('sha256').update(data).digest()
+        }}};
+        const temporary=storage.rememberMedia(transient,sid,Date.now()+900000).split('/').pop();
+        assert.deepEqual(await fs.readdir(root),[]);
+        assert.deepEqual(await storage.readDeferredMedia(sid,temporary,async()=>[data]),data);
+        assert.deepEqual(await fs.readdir(root),[]);
+        storage.endMediaSession(sid);
+        assert.equal(await storage.readDeferredMedia(sid,temporary),null);
         const msg = { key: { id: 'key-123' }, message: { documentMessage: {
             mimetype: 'application/pdf', directPath: '/v/t62/test.enc?fixture=1',
             mediaKey: Buffer.alloc(32), fileLength: 4,

@@ -65,8 +65,10 @@ def changes(source, overrides, edits=None):
         if (!fileBuffer) {
             return NextResponse.json({ status: false, error: "Mídia não encontrada" }, { status: 404 });
         }''', 'carregar mídia mediante abertura')
+    value = value.replace("'Cache-Control': `private, max-age=${CACHE_SECONDS}`,",
+                          "'Cache-Control': 'private, max-age=3600',")
     value = substitute(value, "'Cache-Control': 'private, max-age=3600',",
-        "'Cache-Control': `private, max-age=${CACHE_SECONDS}`,", 'TTL da mídia')
+        "'Cache-Control': 'private, no-store',", 'não gravar mídia no cache do navegador')
     value = substitute(value, 'return new NextResponse(fileBuffer, {',
         'return new NextResponse(new Uint8Array(fileBuffer), {', 'enviar bytes da mídia')
     base_import = 'import { CACHE_SECONDS, deferredFilename, readDeferredMedia } from "@/lib/emeca-storage";'
@@ -84,6 +86,7 @@ def changes(source, overrides, edits=None):
             anterior = sha256(target.read_bytes()).hexdigest()
             homologados = {
                 OVERLAYS[0]: {
+                    "70a28e255b433e5981a568965373a50a622e71c4b71c7d0c0776adafd323855b",
                     "d2cfad0c133909e8d76425509d649962c79d2f6b354620857581cb823179abd8",
                     "0943f10d8120a00603e019fadb8c6d9b0d77153f36d86c824fd479849a98d5b7",
                     "82b58a77e43fb5329ad25560332be3877c9d4ed9859eeec28ba26b538ea5d952",

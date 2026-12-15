@@ -30,6 +30,8 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
         self.client.force_login(self.admin)
         self.url = reverse("whatsapp_desconectar")
         self.old = sessao_atual_id()
+        if self._testMethodName != "test_gateway_legado_nao_revoga":
+            self.enterContext(patch("usuarioSec.whatsapp_views.conferir_fila_sessao"))
         self.jid = "5538999991234@s.whatsapp.net"
 
     def _dados_exemplo(self):
@@ -74,8 +76,8 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
     @patch("usuarioSec.whatsapp_views.desvincular_sessao")
     @patch("usuarioSec.whatsapp_views.obter_sessao", return_value={"data": {"status": "LOGGED_OUT"}})
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
-    def test_confirmacao_sem_autorizacao_da_sessao_nao_enfileira_limpeza(self, _config, _status, logout):
-        self.assertEqual(self._post().status_code, 302)
+    def test_confirmacao_de_outra_sessao_nao_enfileira_limpeza(self, _config, _status, logout):
+        self.assertEqual(self._post(extras={"wa_session_id":"outra"}).status_code, 302)
         logout.assert_not_called()
         self.assertFalse(limpeza_historico_pendente())
 
@@ -159,6 +161,33 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
             obter_mensagens_chat(self.jid)
             self.assertTrue(http.call_args.args[1].endswith("?limit=50"))
 
+    @override_settings(WA_AKG_LIMPEZA_PESSOAL_SESSAO="")
+    @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
+    @patch("usuarioSec.whatsapp_views.obter_sessao", return_value={"data": {"status": "LOGGED_OUT"}})
+    @patch("usuarioSec.whatsapp_views.iniciar_sessao")
+    def test_conta_institucional_tambem_deve_limpar(self, iniciar, estado, config):
+        self.client.post(reverse("whatsapp_conectar"), {"acao":"nova_sessao", "wa_session_id":self.old})
+        iniciar.assert_not_called()
+        self.assertEqual(sessao_atual_id(), self.old)
+
+    @override_settings(WA_AKG_LIMPEZA_PESSOAL_SESSAO="")
+    @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
+    @patch("usuarioSec.whatsapp_views.obter_sessao", return_value={"data":{"status":"CONNECTED"}})
+    @patch("usuarioSec.whatsapp_views.desvincular_sessao")
+    def test_sem_consentimento_nao_revoga(self, logout, estado, config):
+        self._post("desvincular")
+        logout.assert_not_called()
+        self.assertFalse(limpeza_historico_pendente())
+
+    @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
+    @patch("usuarioSec.whatsapp_views.obter_sessao", return_value={"data":{"status":"CONNECTED"}})
+    @patch("usuarioSec.whatsapp_views.desvincular_sessao")
+    @patch("usuarioSec.whatsapp_gateway._request", return_value={"status":True, "data":{"protocol":1}})
+    def test_gateway_legado_nao_revoga(self, http, logout, estado, config):
+        self._post("desvincular", {"limpeza_apos_revogacao":"APAGAR"})
+        logout.assert_not_called()
+        self.assertFalse(limpeza_historico_pendente())
+
     def test_limpeza_nao_apaga_conta_diferente(self):
         from .models import EtiquetaConversaWhatsApp
         self._dados_exemplo()
@@ -204,7 +233,7 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
     def test_worker_repete_posicao_apos_timeout_e_bloqueia_sessao_errada(self, gateway):
         SessaoWhatsAppAtiva.objects.create(sessao_id=self.old, limpeza_pendente=True)
         job = enfileirar(self.old)
-        data = {"protocol": 1, "sessionId": self.old, "total": 501, "removed": 500, "done": False}
+        data = {"protocol": 2, "sessionId": self.old, "total": 501, "removed": 500, "done": False}
         gateway.side_effect = [WhatsAppGatewayError("Timeout"), {"status": True, "data": data},
                                {"status": True, "data": dict(data, sessionId="outra", done=True)}]
         self.assertFalse(processar_lote())
@@ -215,6 +244,35 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
         self.assertTrue(job.pausada)
         self.assertEqual(job.removidos, 500)
         self.assertTrue(limpeza_historico_pendente())
+
+    def test_fila_legada_nao_ganha_autorizacao_nova(self):
+        from .models import LimpezaWhatsApp
+        SessaoWhatsAppAtiva.objects.create(sessao_id=self.old, limpeza_pendente=True)
+        job = LimpezaWhatsApp.objects.create(sessao=self.old)
+        with patch("usuarioSec.limpeza_historico_whatsapp.executar_lote_historico") as lote:
+            self.assertFalse(processar_lote())
+        lote.assert_not_called()
+        job.refresh_from_db()
+        self.assertTrue(job.pausada)
+
+    @patch("usuarioSec.whatsapp_gateway.urlopen")
+    def test_arquivo_de_sessao_com_prefixo_parecido_e_bloqueado(self, urlopen):
+        from .whatsapp_gateway import baixar_midia_por_caminho
+        with self.assertRaises(WhatsAppGatewayError):
+            baixar_midia_por_caminho("/api/media/" + self.old + "-outra-teste.jpg")
+        urlopen.assert_not_called()
+
+    @patch("usuarioSec.whatsapp_gateway._request")
+    def test_arquivos_pendentes_impedem_troca_apos_ultimo_lote_sql(self, gateway):
+        from .whatsapp_gateway import executar_lote_historico
+        gateway.return_value = {"status": True, "data": {
+            "protocol": 2, "sessionId": self.old, "total": 500,
+            "removed": 500, "done": False, "filesPending": True,
+        }}
+        self.assertFalse(executar_lote_historico(self.old, 500)["done"])
+        gateway.return_value["data"].pop("filesPending")
+        with self.assertRaises(WhatsAppGatewayError):
+            executar_lote_historico(self.old, 500)
 
     def test_worker_concorrente_e_bloqueado_antes_da_api(self):
         import fcntl
@@ -239,11 +297,18 @@ class LimpezaHistoricoWhatsAppTests(TestCase):
         ItemEnvioBoletimWhatsApp.objects.create(envio=envio, boletim=boletim, jid="qa")
         SessaoWhatsAppAtiva.objects.create(sessao_id=self.old, limpeza_pendente=True)
         from .models import LimpezaWhatsApp
-        LimpezaWhatsApp.objects.create(sessao=self.old)
-        with patch("usuarioSec.limpeza_historico_whatsapp.executar_lote_historico",
-                   return_value={"total": 1, "removed": 1, "done": True}) as remoto:
-            self.assertFalse(processar_lote())
-        remoto.assert_not_called()
+        with self.settings(WA_AKG_LIMPEZA_PESSOAL_SESSAO=""):
+            self._dados_exemplo()
+            job = enfileirar(self.old)
+            with patch("usuarioSec.limpeza_historico_whatsapp.executar_lote_historico",
+                       return_value={"total": 1, "removed": 1, "done": True}) as remoto:
+                for _ in range(12):
+                    if not processar_lote():
+                        break
+            remoto.assert_called_once_with(self.old, 0)
+            job.refresh_from_db()
+            self.assertTrue(job.concluida)
+            self.assertFalse(ContatoAgendaWhatsApp.objects.filter(sessao=self.old).exists())
         self.assertTrue(EnvioBoletimWhatsApp.objects.filter(pk=envio.pk).exists())
         self.assertTrue(ItemEnvioBoletimWhatsApp.objects.filter(envio=envio).exists())
         boletim.refresh_from_db()

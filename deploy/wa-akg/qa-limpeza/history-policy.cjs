@@ -27,15 +27,15 @@ test("history metadata events can run without importing the full archive", () =>
 
 test("initial and recent history admit only messages within the local window", () => {
     for (const type of [history.INITIAL_BOOTSTRAP, history.RECENT]) {
-        assert.deepEqual(messagesForLocalHistory([old, cutoff, recent, { key: {} }], type, null, now),
+        assert.deepEqual(messagesForLocalHistory([old, cutoff, recent, recent, { key: {} }], type, null, now),
             [cutoff, recent]);
     }
 });
 
-test("requested history can return older records, up to one page", () => {
+test("on-demand messages never enter the automatic MySQL writer", () => {
     const batch = Array.from({ length: 120 }, (_, index) => ({
         ...old, key: { id: String(index) },
     }));
     assert.deepEqual(messagesForLocalHistory(batch, history.ON_DEMAND, null, now), []);
-    assert.deepEqual(messagesForLocalHistory(batch, history.ON_DEMAND, "request-fixture", now), batch.slice(0, 50));
+    assert.deepEqual(messagesForLocalHistory(batch, history.ON_DEMAND, "request-fixture", now), []);
 });

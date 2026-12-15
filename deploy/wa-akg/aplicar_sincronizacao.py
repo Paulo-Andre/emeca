@@ -1,4 +1,5 @@
 from pathlib import Path
+from hashlib import sha256
 
 from aplicar_correcoes import substitute
 
@@ -31,7 +32,26 @@ def changes(source, overrides, edits):
         "fileUrl = await storeDeferredMedia(msg, sessionId);",
         "armazenar mídias recebidas como descritores",
     )
+    # Não reprocessar a agenda nem gravar contatos de uma resposta sob demanda.
+    value = substitute(value,
+        "        const messages = messagesForLocalHistory(received ?? [], syncType, peerDataRequestSessionId);",
+        "        const messages = messagesForLocalHistory(received ?? [], syncType, peerDataRequestSessionId);\n"
+        "        if (!messages.length) return;",
+        "ignorar lotes sem mensagens elegíveis",
+    )
     edits[store] = value
+
+    contacts = source / "src/modules/whatsapp/store/contacts.ts"
+    if contacts in edits:
+        source_text = edits[contacts]
+        if 'import { proto } from "@whiskeysockets/baileys";' not in source_text:
+            source_text = 'import { proto } from "@whiskeysockets/baileys";\n' + source_text
+        edits[contacts] = substitute(
+            source_text, "async ({ chats, contacts, messages, isLatest }) => {",
+            "async ({ chats, contacts, messages, isLatest, syncType }) => {\n"
+            "        if (syncType === proto.HistorySync.HistorySyncType.ON_DEMAND) return;",
+            "não sincronizar contatos em pedidos de histórico",
+        )
 
     actions = source / "src/app/api/sessions/[sessionId]/[action]/route.ts"
     route = edits.get(actions) or actions.read_text()
@@ -75,7 +95,8 @@ def changes(source, overrides, edits):
     relative = Path("src/lib/emeca-history-policy.ts")
     overlay = (overrides / relative).read_text()
     target = source / relative
-    if target.exists() and target.read_text() != overlay:
+    if (target.exists() and target.read_text() != overlay and
+            sha256(target.read_bytes()).hexdigest() != "2b5d18a98cc114ac3ce38198f442ab2b909da5d3a6359bde7892af86b1fd0b9c"):
         raise RuntimeError("A política de sincronização contém alterações locais.")
     edits[target] = overlay
     return edits

@@ -1041,6 +1041,7 @@ class WhatsAppRecursosAvancadosTests(TestCase):
         self.assertEqual(response["Content-Type"], "image/jpeg")
         self.assertEqual(response["Content-Disposition"], "inline")
         self.assertEqual(response.content, b"imagem-sintetica")
+        self.assertIn("no-store", response["Cache-Control"])
 
     @patch("usuarioSec.whatsapp_views.salvar_config_sistema")
     def test_configuracao_fuso_horario(self, salvar_mock):
@@ -1504,7 +1505,7 @@ class WhatsAppDesconexaoTests(TestCase):
     @patch("usuarioSec.whatsapp_views.obter_sessao",
            side_effect=[{"data": {"status": "CONNECTED"}}, {"data": {"status": "LOGGED_OUT"}}])
     @patch("usuarioSec.whatsapp_views.gateway_configurado", return_value=True)
-    def test_desvinculacao_confirmada(self, _config, _sessao, desvincular, limpar):
+    def test_desvinculacao_sem_id_explicito_rejeitada(self, _config, _sessao, desvincular, limpar):
         from .sessao_whatsapp import sessao_atual_id
         sessao_anterior = sessao_atual_id()
         result = self.client.post(self.url, {
@@ -1515,7 +1516,7 @@ class WhatsAppDesconexaoTests(TestCase):
         self.assertRedirects(
             result, reverse("whatsapp_mensagens"), fetch_redirect_response=False
         )
-        desvincular.assert_called_once_with(sessao_anterior)
+        desvincular.assert_not_called()
         limpar.assert_not_called()
         self.assertEqual(sessao_atual_id(), sessao_anterior)
 

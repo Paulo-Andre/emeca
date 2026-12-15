@@ -15,7 +15,7 @@ class NextResponse {
   constructor(body,options={}) {this.body=body;this.status=options.status||200;}
   static json(body,options) {return new NextResponse(body,options);}
 }
-globalThis.storageFixture={proto:{HistorySync:{HistorySyncType:{ON_DEMAND:6}}},prisma,NextResponse,waManager:{getInstance:()=>socket},getAuthenticatedUser:()=>user,canAccessSession:()=>access};
+globalThis.storageFixture={normalizeMessageContent:m=>m,watchHistory:()=>()=>{},rememberMedia:()=>null,proto:{HistorySync:{HistorySyncType:{ON_DEMAND:6}}},prisma,NextResponse,waManager:{getInstance:()=>socket},getAuthenticatedUser:()=>user,canAccessSession:()=>access};
 (async()=>{
  const tmp=await fs.mkdtemp(path.join(os.tmpdir(),"wa-storage-"));
  try{
@@ -54,8 +54,14 @@ globalThis.storageFixture={proto:{HistorySync:{HistorySyncType:{ON_DEMAND:6}}},p
   const cursor={before:time.toISOString(),beforeId:"storage-000"};
   ev.emit("messaging-history.set",{syncType:6,peerDataRequestSessionId:"wrong",messages:[{key:{id:"wrong",remoteJid:jid},messageTimestamp:time.getTime()/1000-1}]});
   assert.equal((await get(cursor)).body.meta.recovery.received,0);
-  ev.emit("messaging-history.set",{syncType:6,peerDataRequestSessionId:"accepted-only",messages:[{key:{id:"newly-recovered",remoteJid:jid},messageTimestamp:time.getTime()/1000-1},{key:{id:"other",remoteJid:other},messageTimestamp:time.getTime()/1000-1}]});
-  const evidence=(await get(cursor)).body.meta.recovery;
+  ev.emit("messaging-history.set",{syncType:6,peerDataRequestSessionId:"accepted-only",messages:[{key:{id:"newly-recovered",remoteJid:jid},message:{conversation:"synthetic content"},messageTimestamp:time.getTime()/1000-1},{key:{id:"other",remoteJid:other},messageTimestamp:time.getTime()/1000-1}]});
+  const page=(await get(cursor)).body;
+  assert.equal(page.data.length,1);
+  assert.equal(page.data[0].content,"synthetic content");
+  assert.equal(page.data[0].keyId,"newly-recovered");
+  assert.equal(page.data[0].timestamp.getTime(),time.getTime()-1000);
+  assert.equal(await prisma.message.count({where:{sessionId:session.id}}),106);
+  const evidence=page.meta.recovery;
   assert.equal(evidence.received,1);assert.equal(evidence.persisted,0);assert.equal(evidence.recoveryVerified,false);
   await prisma.message.create({data:{...row("newly-recovered",jid),timestamp:new Date(time.getTime()-1000)}});
   const stored=(await get(cursor)).body.meta.recovery;
