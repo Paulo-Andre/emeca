@@ -60,6 +60,9 @@ def cadastrar(request):
                 )
             
 
+            # Os registros antigos já trazem o número no campo rua.
+            endereco = ", ".join(parte for campo in ("rua", "numero", "complemento")
+                                 if (parte := dados.get(campo, "").strip()))
             nova_matricula = matricula(
 
                 # ================= ALUNO =================
@@ -131,7 +134,7 @@ def cadastrar(request):
                 whatsappResponsavel=dados.get('whatsappResponsavel'),
 
                 # ================= ENDEREÇO =================
-                rua=dados.get('rua', '').strip().upper(),
+                rua=endereco.upper(),
                 bairro=dados.get('bairro', '').strip().upper(),
                 cidade=dados.get('cidade', '').strip().upper(),
                 estado=dados.get('estado', '').strip().upper(),

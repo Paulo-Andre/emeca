@@ -533,3 +533,15 @@ form > .section-title:first-child {
   opacity: .65;
   cursor: wait;
 }
+
+.endereco-matricula #aviso-cep:not(:empty) {
+  margin-top: 6px;
+  color: #364d42;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.endereco-matricula .form-actions {
+  position: static;
+  box-shadow: none;
+}

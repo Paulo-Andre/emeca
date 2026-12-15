@@ -5,7 +5,7 @@
 {% load static %}
 <title>Ficha de Matrícula</title>
 
-<link rel="stylesheet" href="{% static 'css/matricula-impressao.css' %}?v=20261211-01">
+<link rel="stylesheet" href="{% static 'css/matricula-impressao.css' %}?v=20261215-01">
 
 </head>
 
@@ -57,14 +57,15 @@
 </tr>
 
 <tr class="linha-descritiva">
-<td colspan="3">POSSUI ALGUM TIPO DE ALERGIA?<div class="field">
+<td colspan="{% if aluno.descricaoAlergia|length > 140 or aluno.descricaoLaudo|length > 140 %}6{% else %}3{% endif %}">POSSUI ALGUM TIPO DE ALERGIA?<div class="field">
     {% if aluno.alergiaAluno == "SIM" %}
      Sim{% if aluno.descricaoAlergia %} - {{ aluno.descricaoAlergia|linebreaksbr }}{% endif %}
     {% elif aluno.alergiaAluno == "NAO" %}
       Não
     {% endif %}
   </div> </td>
-<td colspan="3">POSSUI LAUDO? ESPECIFIQUE O LAUDO:<div class="field">
+{% if aluno.descricaoAlergia|length > 140 or aluno.descricaoLaudo|length > 140 %}</tr><tr class="linha-descritiva">{% endif %}
+<td colspan="{% if aluno.descricaoAlergia|length > 140 or aluno.descricaoLaudo|length > 140 %}6{% else %}3{% endif %}">POSSUI LAUDO? ESPECIFIQUE O LAUDO:<div class="field">
     {% if aluno.laudoAluno == "SIM" %}
      Sim{% if aluno.descricaoLaudo %} - {{ aluno.descricaoLaudo|linebreaksbr }}{% endif %}
     {% elif aluno.laudoAluno == "NAO" %}
@@ -74,7 +75,7 @@
 </tr>
 
 <tr class="linha-descritiva">
-<td colspan="2">
+<td colspan="{% if aluno.descricaoBeneficio|length > 140 or aluno.nomeIrmao|length > 140 %}6{% else %}2{% endif %}">
   BENEFÍCIOS SOCIAIS:
   <div class="field">
     {% if aluno.recebeBeneficioAluno == "SIM" %}
@@ -84,7 +85,8 @@
     {% endif %}
   </div>
 </td>
-<td colspan="4">IRMÃO NA ESCOLA:<div class="field">
+{% if aluno.descricaoBeneficio|length > 140 or aluno.nomeIrmao|length > 140 %}</tr><tr class="linha-descritiva">{% endif %}
+<td colspan="{% if aluno.descricaoBeneficio|length > 140 or aluno.nomeIrmao|length > 140 %}6{% else %}4{% endif %}">IRMÃO NA ESCOLA:<div class="field">
   
 {% if aluno.temIrmaosEscola == "SIM" %}
     {{ aluno.nomeIrmao|default:"Sim" }}
@@ -176,13 +178,13 @@
 </tr>
 
 <tr>
-<td colspan="3">RUA:<div class="field">{{aluno.rua }}</div></td>
+<td colspan="3">RUA, NÚMERO E COMPLEMENTO:<div class="field">{{ aluno.rua }}</div></td>
 <td colspan="2">BAIRRO:<div class="field">{{ aluno.bairro }}</div></td>
 <td colspan="1">CEP:<div class="field">{{ aluno.cep }}</div></td>
 </tr>
 
 <tr>
-<td colspan="3">CIDADE:<div class="field">{{ aluno.cidade }}</div></td>
+<td colspan="3">CIDADE / UF:<div class="field">{{ aluno.cidade }}{% if aluno.estado %}{% if aluno.cidade %} / {% endif %}{{ aluno.estado }}{% endif %}</div></td>
 <td colspan="3">TIPO DE MORADIA:<div class="field">{{aluno.situacaoCasa }}</div></td>
 </tr>
 <tr class="section">
@@ -237,10 +239,10 @@
 <tr class="preenchimento">
 <td colspan="2">MATRÍCULA RENOVADA PARA O ANO DE:</td>
 <td colspan="1"  >DATA:</td>
-<td colspan="3" >SITUAÇÃO FINAL:<br>(&nbsp;&nbsp;&nbsp;)APROVADO ( &nbsp;&nbsp;)REPROVADO (&nbsp;&nbsp;)EVADIDO ( &nbsp;&nbsp;)AP.-PROGRESSÃO PARCIAL</td>
+<td colspan="3" >SITUAÇÃO FINAL:<br>(&nbsp;&nbsp;&nbsp;)APROVADO ( &nbsp;&nbsp;)REPROVADO (&nbsp;&nbsp;)EVADIDO<br>( &nbsp;&nbsp;)AP.-PROGRESSÃO PARCIAL</td>
 </tr>
 
-<tr class="preenchimento">
+<tr class="assinaturas">
 <td colspan="3">ASSINATURA RESPONSÁVEL:</td>
 <td colspan="3">FUNCIONÁRIO / MATR: </td>
 </tr>
@@ -254,10 +256,10 @@
 <tr class="preenchimento">
 <td colspan="2">MATRÍCULA RENOVADA PARA O ANO DE:</td>
 <td colspan="1"  >DATA:</td>
-<td colspan="3" >SITUAÇÃO FINAL:<br>(&nbsp;&nbsp;&nbsp;)APROVADO ( &nbsp;&nbsp;)REPROVADO (&nbsp;&nbsp;)EVADIDO ( &nbsp;&nbsp;)AP.-PROGRESSÃO PARCIAL</td>
+<td colspan="3" >SITUAÇÃO FINAL:<br>(&nbsp;&nbsp;&nbsp;)APROVADO ( &nbsp;&nbsp;)REPROVADO (&nbsp;&nbsp;)EVADIDO<br>( &nbsp;&nbsp;)AP.-PROGRESSÃO PARCIAL</td>
 </tr>
 
-<tr class="preenchimento">
+<tr class="assinaturas">
 <td colspan="3">ASSINATURA RESPONSÁVEL:</td>
 <td colspan="3">FUNCIONÁRIO / MATR: </td>
 </tr>
@@ -271,10 +273,10 @@
 <tr class="preenchimento">
 <td colspan="2">MATRÍCULA RENOVADA PARA O ANO DE:</td>
 <td colspan="1"  >DATA:</td>
-<td colspan="3" >SITUAÇÃO FINAL:<br>(&nbsp;&nbsp;&nbsp;)APROVADO ( &nbsp;&nbsp;)REPROVADO (&nbsp;&nbsp;)EVADIDO ( &nbsp;&nbsp;)AP.-PROGRESSÃO PARCIAL</td>
+<td colspan="3" >SITUAÇÃO FINAL:<br>(&nbsp;&nbsp;&nbsp;)APROVADO ( &nbsp;&nbsp;)REPROVADO (&nbsp;&nbsp;)EVADIDO<br>( &nbsp;&nbsp;)AP.-PROGRESSÃO PARCIAL</td>
 </tr>
 
-<tr class="preenchimento">
+<tr class="assinaturas">
 <td colspan="3">ASSINATURA RESPONSÁVEL:</td>
 <td colspan="3">FUNCIONÁRIO / MATR: </td>
 </tr>
@@ -288,10 +290,10 @@
 <tr class="preenchimento">
 <td colspan="2">MATRÍCULA RENOVADA PARA O ANO DE:</td>
 <td colspan="1"  >DATA:</td>
-<td colspan="3" >SITUAÇÃO FINAL:<br>(&nbsp;&nbsp;&nbsp;)APROVADO ( &nbsp;&nbsp;)REPROVADO (&nbsp;&nbsp;)EVADIDO ( &nbsp;&nbsp;)AP.-PROGRESSÃO PARCIAL</td>
+<td colspan="3" >SITUAÇÃO FINAL:<br>(&nbsp;&nbsp;&nbsp;)APROVADO ( &nbsp;&nbsp;)REPROVADO (&nbsp;&nbsp;)EVADIDO<br>( &nbsp;&nbsp;)AP.-PROGRESSÃO PARCIAL</td>
 </tr>
 
-<tr class="preenchimento">
+<tr class="assinaturas">
 <td colspan="3">ASSINATURA RESPONSÁVEL:</td>
 <td colspan="3">FUNCIONÁRIO / MATR: </td>
 </tr>

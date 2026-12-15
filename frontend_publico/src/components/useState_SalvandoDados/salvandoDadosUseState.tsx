@@ -80,6 +80,8 @@ export type SetDados = {
 
   // ENDEREÇO
   rua: string;
+  numero: string;
+  complemento: string;
   bairro: string;
   cidade: string;
   estado: string;
@@ -205,6 +207,8 @@ export const estadoInicial: SetDados = {
   nomeEmergencia3: "",
 
   rua: "",
+  numero: "",
+  complemento: "",
   bairro: "",
   cidade: "",
   estado: "",

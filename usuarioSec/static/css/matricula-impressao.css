@@ -7,7 +7,7 @@ body {
   margin: 0;
   background: #eef0f3;
   color: #000;
-  font: 7.75pt/1.18 Arial, Helvetica, sans-serif;
+  font: 8.25pt/1.13 Arial, Helvetica, sans-serif;
 }
 
 .ficha {
@@ -37,7 +37,7 @@ body {
 .ficha .field {
   min-block-size: 1em;
   margin-top: .22mm;
-  font-size: 9.25pt;
+  font-size: 9.5pt;
   line-height: 1.13;
 }
 
@@ -69,23 +69,27 @@ body {
 }
 
 .ficha .preenchimento td {
-  padding-bottom: 3mm;
+  padding-bottom: 4.2mm;
 }
 
 .ficha .renovacao .preenchimento td {
-  padding-bottom: 2.1mm;
+  padding-bottom: 1mm;
 }
 
 .ficha .assinaturas td {
-  padding-bottom: 9mm;
+  padding-bottom: 12mm;
+}
+
+.ficha .renovacao .assinaturas td {
+  padding-bottom: 5.5mm;
 }
 
 .observacoes-espaco {
-  min-block-size: 26mm;
+  min-block-size: 28mm;
 }
 
 .ficha .termo {
-  font-size: 11.5pt;
+  font-size: 12.5pt;
   line-height: 1.45;
 }
 
@@ -95,13 +99,13 @@ body {
 }
 
 .termo h2 {
-  margin: 9mm 0 7mm;
+  margin: 14mm 0 12mm;
   text-align: center;
   font-size: 16pt;
 }
 
 .termo p {
-  margin: 4mm 0;
+  margin: 7mm 0;
 }
 
 .campo-manual {
@@ -114,17 +118,17 @@ body {
 .linha-manual {
   flex: 1 0 36mm;
   min-width: 0;
-  min-block-size: 5mm;
+  min-block-size: 8mm;
   border-bottom: 1px solid #000;
 }
 
 .termo .termo-data {
-  margin-top: 8mm;
+  margin-top: 14mm;
 }
 
 .termo-assinatura {
   width: min(112mm, 100%);
-  margin: 14mm auto 0;
+  margin: 22mm auto 0;
   text-align: center;
 }
 
@@ -134,7 +138,7 @@ body {
 
 .termo-assinatura p {
   margin: 2mm 0 0;
-  font-size: 10pt;
+  font-size: 11pt;
 }
 
 .imprimir-ficha {
@@ -173,6 +177,12 @@ body {
 
   .ficha-parte + .ficha-parte {
     break-before: page;
+  }
+
+  /* Em tabelas, height é um mínimo. As linhas crescem com o conteúdo.
+     Deixar 3 mm de folga para bordas e arredondamentos do Chromium. */
+  .ficha-parte > table {
+    height: 278mm;
   }
 
   .ficha thead {
