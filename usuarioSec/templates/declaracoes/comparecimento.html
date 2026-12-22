@@ -278,7 +278,7 @@ no período das <strong><u>{{ horarioin|time:"H:i" }} às {{ horariofim|time:"H:
 
     <!-- RODAPÉ -->
     <div class="footer">
-        Montes Claros, {{ data_atual|date:"d \\d\\e F \\d\\e Y" }}
+        Montes Claros, {{ data_emissao|default:data_atual|date:"d \\d\\e F \\d\\e Y" }}
     </div>
 
     <!-- ASSINATURA -->

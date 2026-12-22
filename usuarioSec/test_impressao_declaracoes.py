@@ -4,10 +4,15 @@ from unittest.mock import patch
 
 from django.test import RequestFactory, TestCase
 
-from usuarioSec.views import imprimirDeclaracao
+from usuarioSec.views import imprimirDeclaracao, normalizar_serie
 
 
 class ImpressaoDeclaracoesTestes(TestCase):
+    def test_normaliza_series_sem_repetir_ordinal_ou_ano(self):
+        for entrada in ("3", "3º", "3°", "3º ano", "3° ano", "Terceiro ano", "3º A", "5º Girassol"):
+            with self.subTest(entrada=entrada):
+                self.assertEqual(normalizar_serie(entrada), "3º ano" if entrada.startswith(("3", "Terceiro")) else "5º ano")
+
     def setUp(self):
         self.factory = RequestFactory()
         self.dados = {
@@ -33,7 +38,31 @@ class ImpressaoDeclaracoesTestes(TestCase):
         self.assertEqual(renderizar.call_args.args[1], "declaracoes/transferencia.html")
         contexto = renderizar.call_args.args[2]
         self.assertEqual(contexto["nome"], "ALUNO FICTICIO")
-        self.assertEqual(contexto["serie"], "5")
+        self.assertEqual(contexto["serie"], "5º ano")
+        self.assertEqual(contexto["serie_formatada"], "5º ano")
+        self.assertEqual(contexto["serie_apta"], "6º ano")
+        self.assertEqual(contexto["ano_ingresso"], "")
+
+    @patch("usuarioSec.views.render")
+    def test_emissao_usa_campos_manualmente_editados_sem_persistir(self, renderizar):
+        dados = {**self.dados, "serie": "5º Girassol", "ano": "2022", "serieApta": "3° ano",
+                 "anoIngresso": "2023", "situacao": "Retido", "observacoes": "Texto manual"}
+        request = self.factory.post("/imprimirDeclaracao/1/", {"dados": json.dumps(dados)})
+        imprimirDeclaracao(request, 1)
+        contexto = renderizar.call_args.args[2]
+        self.assertEqual(contexto["serie"], "5º ano")
+        self.assertEqual(contexto["serie_apta"], "3º ano")
+        self.assertEqual(contexto["ano"], "2022")
+        self.assertEqual(contexto["ano_ingresso"], "2023")
+        self.assertEqual(contexto["situacao"], "Retido")
+        self.assertEqual(contexto["observacoes"], "Texto manual")
+
+    def test_campos_obrigatorios_ausentes_exibem_erro_especifico(self):
+        resposta = imprimirDeclaracao(self.factory.post("/imprimirDeclaracao/1/", {
+            "dados": json.dumps({"tipo": "Transferência", "nome": "Teste"})
+        }), 1)
+        self.assertEqual(resposta.status_code, 400)
+        self.assertIn("série cursada", json.loads(resposta.content)["mensagem"])
 
     @patch("usuarioSec.views.render")
     def test_json_antigo_continua_compativel(self, renderizar):
