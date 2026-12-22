@@ -2,7 +2,7 @@
 
 Por padrão apenas simula. Usa nome integral normalizado + nascimento
 coincidentes e únicos NOS DOIS LADOS. CPFs inválidos ou conflitantes bloqueiam
-o registro. AC=responsável, AD=aluno, AB=mãe; AE não é importada.
+o registro. O comando legado não altera o CPF do pai.
 """
 import hashlib
 import json
@@ -30,14 +30,7 @@ from usuarioSec.models import declaracao
 from site_publico.boletim_importacao import normalizar_nome
 
 
-# Índices baseados em zero; regras confirmadas pela Secretaria.
-COLUNAS_CPF = {"cpfMae": 27, "cpfResponsavel": 28, "cpfDoAluno": 29}
-CABECALHOS_ESPERADOS = {
-    27: "CPF DA MAE",
-    28: "CPF",
-    29: "CPF",
-    30: "CPF DO PAI",
-}
+COLUNAS_CPF = {"cpfMae": "cpf_mae", "cpfResponsavel": "cpf_responsavel", "cpfDoAluno": "cpf_aluno"}
 
 
 def _cpf_da_celula(valor):
@@ -57,7 +50,7 @@ def _identidade(nome, nascimento):
     return (normalizar_nome(nome), nascimento)
 
 
-def _ler_planilha(caminho, contagem):
+def _ler_planilha(caminho, contagem, legado=False):
     caminho = Path(caminho)
     if not caminho.is_file() or caminho.suffix.lower() not in {".xls", ".xlsx"}:
         raise CommandError("Planilha inexistente ou formato não permitido (.xls/.xlsx).")
@@ -70,21 +63,19 @@ def _ler_planilha(caminho, contagem):
         )
     except Exception as exc:
         raise CommandError("Não foi possível ler o Excel.") from exc
-    if df.empty or len(df.index) > 10000 or len(df.columns) < 31:
+    if df.empty or len(df.index) > 10000:
         raise CommandError("Estrutura ou tamanho da planilha incompatível.")
     try:
         header_idx = encontrar_linha_cabecalho(df)
         headers = [normalizar_cabecalho(v) for v in df.iloc[header_idx]]
-        mapa = mapear_colunas(headers)
+        mapa = mapear_colunas(headers, legado=legado)
     except Exception as exc:
         raise CommandError("Não foi possível localizar cabeçalho confiável.") from exc
-    for indice, esperado in CABECALHOS_ESPERADOS.items():
-        if headers[indice] != esperado:
-            raise CommandError(
-                f"Cabeçalho inesperado na coluna {indice+1}; operação cancelada."
-            )
-    if mapa["nascimento"] is None:
-        raise CommandError("Coluna de nascimento obrigatória não encontrada.")
+    conhecidos = {mapa[c] for c in (*COLUNAS_CPF.values(), "cpf_pai")}
+    if any("CPF" in h.split() and i not in conhecidos for i, h in enumerate(headers)):
+        raise CommandError("CPF ambíguo. Identifique o titular no importador de declarações.")
+    if all(mapa[c] is None for c in COLUNAS_CPF.values()):
+        raise CommandError("Nenhum CPF de aluno, mãe ou responsável identificado.")
     fonte = defaultdict(list)
     for _, row in df.iloc[header_idx + 1:].iterrows():
         nome = texto_celula(row.iloc[mapa["nome"]])
@@ -101,8 +92,9 @@ def _ler_planilha(caminho, contagem):
             contagem["linhas_sem_identidade"] += 1
             continue
         valores, invalido = {}, False
-        for campo, coluna in COLUNAS_CPF.items():
-            valores[campo], erro = _cpf_da_celula(row.iloc[coluna])
+        for campo, chave in COLUNAS_CPF.items():
+            coluna = mapa[chave]
+            valores[campo], erro = _cpf_da_celula(row.iloc[coluna] if coluna is not None else None)
             invalido = invalido or erro
         fonte[identidade].append((valores, invalido))
     return fonte, hashlib.sha256(caminho.read_bytes()).hexdigest()
@@ -149,7 +141,7 @@ def _preparar_plano(fonte, hash_arquivo, contagem):
 
         aluno_doc = re.sub(r"\D", "", valores["cpfDoAluno"])
         if aluno_doc and any(
-            re.sub(r"\\D", "", valores[campo]) == aluno_doc
+            re.sub(r"\D", "", valores[campo]) == aluno_doc
             for campo in ("cpfMae", "cpfResponsavel") if valores[campo]
         ):
             contagem["cpf_aluno_igual_responsavel"] += 1
@@ -253,13 +245,14 @@ def _validar_backup_existente(caminho):
 
 class Command(BaseCommand):
     help = (
-        "Simula reconciliação de CPFs AB(mãe), AC(responsável), AD(aluno), "
+        "Simula reconciliação dos CPFs da mãe, responsável e aluno "
         "por nome e nascimento únicos. --aplicar exige o hash da simulação."
     )
 
     def add_arguments(self, parser):
         parser.add_argument("arquivo")
         parser.add_argument("--aplicar", action="store_true")
+        parser.add_argument("--layout-oficial", action="store_true", help="Confirma a sequência de CPFs do modelo antigo (mãe, responsável, aluno, pai).")
         parser.add_argument("--plano-id", default="")
         parser.add_argument("--backup-existente", default="")
 
@@ -269,7 +262,7 @@ class Command(BaseCommand):
         if options["aplicar"] and not re.fullmatch(r"[0-9a-f]{64}", options["plano_id"]):
             raise CommandError("Para aplicar, informe --plano-id obtido na prévia.")
         contagem = Counter()
-        fonte, hash_arquivo = _ler_planilha(options["arquivo"], contagem)
+        fonte, hash_arquivo = _ler_planilha(options["arquivo"], contagem, options["layout_oficial"])
         alteracoes, plano = _preparar_plano(fonte, hash_arquivo, contagem)
         self.stdout.write("===== PRÉVIA DA RECONCILIAÇÃO (SEM DADOS PESSOAIS) =====")
         for chave in (

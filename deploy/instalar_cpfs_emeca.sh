@@ -10,7 +10,7 @@ cd /srv/projetos/emeca
 ARQUIVO="/srv/backups/emeca/conferencia-boletins/declaracoes-cpfs-oficial.xls"
 ARQUIVO_CONTAINER="/backups/conferencia-boletins/declaracoes-cpfs-oficial.xls"
 DIR_BACKUP="/srv/backups/emeca/conferencia-boletins"
-COMANDO="python manage.py reconciliar_cpfs_declaracoes"
+COMANDO="python manage.py reconciliar_cpfs_declaracoes --layout-oficial"
 
 info() { printf '\n[EMECA] %s\n' "$*"; }
 abortar() { echo "[EMECA] ERRO: $*" >&2; exit 1; }

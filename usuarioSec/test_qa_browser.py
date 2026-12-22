@@ -103,6 +103,33 @@ class QANavegadorWhatsAppTests(StaticLiveServerTestCase):
         diretorio.mkdir(exist_ok=True)
         pagina.screenshot(path=str(diretorio / nome), full_page=False)
 
+    def test_importador_com_correspondencia_manual(self):
+        for largura, altura in [(1366, 768), (390, 844)]:
+            motor, navegador, contexto, pagina, falhas = self.abrir(largura, altura)
+            try:
+                pagina.set_default_timeout(7000)
+                pagina.goto(self.live_server_url + reverse("importar_alunos"))
+                pagina.locator("#arquivo").set_input_files({
+                    "name": "exemplo.csv", "mimeType": "text/csv",
+                    "buffer": "Filiação 1;Nome;Nasc.;Turma\nAna;Lívia Teste;04/03/2017;Turma A".encode(),
+                })
+                pagina.locator("#botaoImportacao").click()
+                pagina.locator('[name="col_0"]').select_option("mae")
+                self.salvar_tela(pagina, f"colunas-{largura}.png")
+                self.assertLessEqual(pagina.evaluate("document.documentElement.scrollWidth"), largura)
+                pagina.locator('[value="mapear"]').click()
+                pagina.locator('[value="confirmar"]').wait_for()
+                self.assertIn("Ana", pagina.locator(".lote article.aplicar").inner_text())
+                self.salvar_tela(pagina, f"previa-{largura}.png")
+                self.assertLessEqual(pagina.evaluate("document.documentElement.scrollWidth"), largura)
+                pagina.locator('[value="cancelar"]').click()
+                pagina.locator("#arquivo").wait_for()
+                self.assertFalse(falhas)
+            finally:
+                contexto.close()
+                navegador.close()
+                motor.stop()
+
     def test_modal_importacao_e_armazenamento_em_cinco_resolucoes(self):
         email = "endereco-longo-de-exemplo-para-conferencia@escola.example.invalid"
         get_user_model().objects.create_user("conta-visual", email=email)
