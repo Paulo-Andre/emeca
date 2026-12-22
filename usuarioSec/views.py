@@ -347,8 +347,13 @@ def salvar_declaracao(request, id):
 
     aluno = get_object_or_404(declaracao, id=id)
 
+    # Este botão altera explicitamente o cadastro. A emissão usa os valores
+    # enviados à impressão e nunca os grava neste modelo.
     aluno.nomeDoAluno = (data.get("nome") or "").strip()
-    aluno.dataNascimentoAluno = data.get("nasc") or None
+    try:
+        aluno.dataNascimentoAluno = datetime.strptime(data.get("nasc"), "%Y-%m-%d").date() if data.get("nasc") else None
+    except (ValueError, TypeError):
+        return JsonResponse({"status": "erro", "mensagem": "Data de nascimento inválida."}, status=400)
     aluno.natularidadeAluno = (data.get("naturalidade") or "").strip()
     aluno.turmaDoAluno = (data.get("serie") or "").strip()
     aluno.nomeMae = (data.get("mae") or "").strip()
@@ -393,16 +398,38 @@ def imprimirDeclaracao(request, id):
     inicio = converter("horarioin", "%H:%M")
     fim = converter("horariofim", "%H:%M")
 
+    serie_cursada = normalizar_serie(data.get("serie"))
+    serie_apta = normalizar_serie(data.get("serieApta") or data.get("anoCursa"))
+    ano_letivo = normalizar_ano(data.get("ano"))
+    ano_ingresso = normalizar_ano(data.get("anoIngresso"))
+    situacao = str(data.get("situacao") or "Matriculado").strip().title()
+    situacoes = {"Matriculado", "Cursando", "Cursou", "Concluiu", "Aprovado", "Retido", "Apto a cursar", "Transferido"}
+    if situacao not in situacoes:
+        return JsonResponse({"status": "erro", "mensagem": "Situação escolar inválida."}, status=400)
+    obrigatorios = [("nome", "nome completo")]
+    if tipo in {"Escolaridade", "Empresa", "Bolsa Família", "Transferência"}:
+        obrigatorios.extend([("serie", "série cursada"), ("ano", "ano letivo")])
+    faltantes = [rotulo for chave, rotulo in obrigatorios if not str(data.get(chave) or "").strip()]
+    if faltantes:
+        return JsonResponse({"status": "erro", "mensagem": "Preencha " + ", ".join(faltantes) + " antes de imprimir."}, status=400)
+
     contexto = {
         "nome": data.get("nome"),
         "nasc": nascimento.strftime("%d / %m / %Y") if nascimento else "",
         "naturalidade": data.get("naturalidade"),
-        "serie": (str(data.get("serie") or "").strip().split("º")[0].split(" ")[0]),
+        "serie": serie_cursada,
+        "serie_formatada": serie_cursada,
+        "serie_apta": serie_apta,
         "mae": data.get("mae"),
         "pai": data.get("pai"),
-        "anoCursa": data.get("anoCursa"),
+        "anoCursa": serie_apta,
+        "ano_ingresso": ano_ingresso,
         "responsavel": data.get("responsavel"),
-        "ano":data.get("ano"),
+        "ano": ano_letivo,
+        "situacao": situacao,
+        "observacoes": str(data.get("observacoes") or "").strip(),
+        "turma": str(data.get("turma") or "").strip(),
+        "data_emissao": converter("dataEmissao", "%Y-%m-%d"),
         "data_atual": timezone.now(),
         "mostrar_assinatura": str(data.get("assinatura")).lower() == "true",
         "mostrar_carimbo": str(data.get("carimbo")).lower() == "true",
@@ -411,6 +438,27 @@ def imprimirDeclaracao(request, id):
         "datareuniao": reuniao.date() if reuniao else None,
     }
     return render(request, modelo[tipo], contexto)
+
+
+def normalizar_serie(valor):
+    """Normaliza número, ordinal e a palavra ano sem duplicá-los."""
+    import unicodedata
+    bruto = " ".join(str(valor or "").strip().split())
+    if not bruto:
+        return ""
+    sem_acento = "".join(c for c in unicodedata.normalize("NFKD", bruto.lower()) if not unicodedata.combining(c))
+    ordinais = {"primeiro": 1, "primeira": 1, "segundo": 2, "segunda": 2, "terceiro": 3,
+                "terceira": 3, "quarto": 4, "quarta": 4, "quinto": 5, "quinta": 5,
+                "sexto": 6, "sexta": 6, "setimo": 7, "setima": 7, "oitavo": 8,
+                "oitava": 8, "nono": 9, "nona": 9}
+    m = re.match(r"^(\d{1,2})\s*(?:º|°|o|a)?(?:\s+ano)?(?:\s+.*)?$", sem_acento)
+    numero = int(m.group(1)) if m else ordinais.get(sem_acento.removesuffix(" ano"))
+    return f"{numero}º ano" if numero and 1 <= numero <= 12 else bruto
+
+
+def normalizar_ano(valor):
+    bruto = str(valor or "").strip()
+    return bruto if re.fullmatch(r"(?:19|20|21)\d{2}", bruto) else ""
 
 
 @require_POST

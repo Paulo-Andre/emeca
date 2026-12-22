@@ -241,23 +241,22 @@ body {
             <td class="label">Aluno(a)</td>
            <td>{{nome}}</td>
         </tr>
-        <tr>
+        {% if nasc %}<tr>
             <td class="label">Data de Nascimento</td>
               <td>{{nasc}}</td>
-        </tr>
-        <tr>
+        </tr>{% endif %}
+        {% if naturalidade %}<tr>
             <td class="label">Naturalidade</td>
             <td>{{naturalidade}}</td>
-        </tr>
-        <tr>
+        </tr>{% endif %}
+        {% if pai or mae %}<tr>
             <td class="label">Filiação</td>
             <td>
                
-                {{pai}}<br>
-                {{mae}}
+                {% if pai %}{{ pai }}{% endif %}{% if pai and mae %}<br>{% endif %}{% if mae %}{{ mae }}{% endif %}
             
             </td>
-        </tr>
+        </tr>{% endif %}
     </table>
 
     <!-- TABELA -->
@@ -283,13 +282,13 @@ body {
     </table> -->  
     
      <div class="content-text final">
-      O(a) aluno(a) acima identificado(a) <u><strong>ENCONTRA-SE DEVIDAMENTE MATRICULADO(A)</strong></u> nesta instituição de ensino, no <u><strong>{{serie}}º ANO DO ENSINO FUNDAMENTAL, EM {{ano}}</strong></u>.
+      O(A) aluno(a) acima identificado(a) <u><strong>{{ situacao|default:'Matriculado' }}</strong></u>{% if serie %} no <u><strong>{{ serie|upper }} do Ensino Fundamental</strong></u>{% endif %}{% if ano %}, no ano letivo de <u><strong>{{ ano }}</strong></u>{% endif %}.{% if observacoes %}<br><strong>Observações:</strong> {{ observacoes }}{% endif %}
     </div>
 
 
     <!-- RODAPÉ -->
     <div class="footer">
-        Montes Claros, {{ data_atual|date:"d \\d\\e F \\d\\e Y" }}
+        Montes Claros, {{ data_emissao|default:data_atual|date:"d \\d\\e F \\d\\e Y" }}
     </div>
 
   
