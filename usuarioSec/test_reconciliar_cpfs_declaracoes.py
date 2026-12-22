@@ -68,7 +68,7 @@ class ReconciliaCPFsTestes(TestCase):
                 return_value=Path("/backups/teste-sem-dados-reais.sqlite3"),
             ):
                 call_command(
-                    "reconciliar_cpfs_declaracoes", str(arquivo),
+                    "reconciliar_cpfs_declaracoes", str(arquivo), layout_oficial=True,
                     stdout=resultado,
                     **({"aplicar": True, "plano_id": plano_id} if aplicar else {}),
                 )
@@ -149,7 +149,7 @@ class ReconciliaCPFsTestes(TestCase):
                 side_effect=AssertionError("Criou segundo backup desnecessário!"),
             ):
                 call_command(
-                    "reconciliar_cpfs_declaracoes", str(arquivo),
+                    "reconciliar_cpfs_declaracoes", str(arquivo), layout_oficial=True,
                     aplicar=True, plano_id=plano,
                     backup_existente="/backups/conferencia-boletins/antes-atualizacao-cpfs-teste.sqlite3",
                     stdout=resultado,

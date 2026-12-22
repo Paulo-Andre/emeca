@@ -1,131 +1,180 @@
-"""Fluxo autenticado de prévia e confirmação dos CPFs na importação existente."""
-import os
-import re
+"""Importação em duas etapas. A sessão contém referências, nunca as linhas enviadas."""
+import hashlib
+import secrets
 import tempfile
 import time
 from pathlib import Path
 
 from django.contrib import messages
-from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.core.paginator import Paginator
+from django.db import DatabaseError, transaction
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_POST
-from django.conf import settings
-from django.utils.crypto import get_random_string
-from io import StringIO
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods
 
 from .access_control import usuario_tem_modulo
+from .importacao_declaracoes import (
+    ROTULOS, ImportacaoDeclaracaoErro, abrir_planilha, registros_planilha, sugerir, texto_celula,
+)
+from .management.commands.reconciliar_cpfs_declaracoes import _fazer_backup
+from .plano_declaracoes import MODOS, assinatura, digitos, exibir, gravar, planejar
 
-PASTA = Path("/backups/conferencia-boletins")
-CHAVE = "emeca_previa_cpfs"
-LIMITE = 10 * 1024 * 1024
+PASTA = Path(tempfile.gettempdir()) / "emeca-importacao"
+CHAVE = "emeca_previa_declaracoes"
 VALIDADE = 30 * 60
-
-
-def _autorizado(request):
-    return request.user.is_authenticated and usuario_tem_modulo(
-        request.user, "administracao",
-        strict=getattr(settings, "EMECA_RBAC_STRICT", True),
-    )
+PAGINA = "declaracoes/importardados.html"
 
 
 def _limpar(request):
-    anterior = request.session.pop(CHAVE, None)
-    if anterior:
-        caminho = PASTA / anterior.get("arquivo", "")
-        if caminho.parent == PASTA and caminho.name.startswith("upload-cpfs-"):
+    estado = request.session.pop(CHAVE, None)
+    if estado:
+        (PASTA / estado["arquivo"]).unlink(missing_ok=True)
+
+
+def _iniciar(request, modo):
+    arquivo = request.FILES.get("arquivo")
+    if modo not in MODOS:
+        raise ImportacaoDeclaracaoErro("Selecione o tipo de importação.")
+    if not arquivo:
+        raise ImportacaoDeclaracaoErro("Selecione uma planilha.")
+    headers, linhas = abrir_planilha(arquivo)
+    _limpar(request)
+    arquivo.seek(0)
+    conteudo = arquivo.read()
+    with tempfile.NamedTemporaryFile(dir=PASTA, prefix="lote-", delete=False,
+                                     suffix=Path(arquivo.name).suffix.lower()) as destino:
+        destino.write(conteudo)
+    escolhas = sugerir(headers)
+    for i, titulo in enumerate(headers):
+        if not titulo and not any(texto_celula(v) for v in linhas.iloc[:, i]):
+            escolhas[i] = ""
+    estado = dict(arquivo=Path(destino.name).name, hash=hashlib.sha256(conteudo).hexdigest(),
+                  usuario=request.user.pk, modo=modo, escolhas=escolhas, inicio=time.time())
+    return estado, headers, linhas
+
+
+def _retomar(request, apenas_cpfs):
+    estado = request.session.get(CHAVE)
+    if (not estado or estado["usuario"] != request.user.pk
+            or request.POST.get("token") != estado["token"]
+            or (apenas_cpfs and estado["modo"] != "cpfs")):
+        raise ImportacaoDeclaracaoErro("Prévia inválida. Confira se abriu outra importação.")
+    caminho = PASTA / estado["arquivo"]
+    if time.time() - estado["inicio"] > VALIDADE or not caminho.is_file():
+        _limpar(request)
+        raise ImportacaoDeclaracaoErro("A prévia expirou. Reenvie a planilha.")
+    with caminho.open("rb") as arquivo:
+        if hashlib.sha256(arquivo.read()).hexdigest() != estado["hash"]:
+            _limpar(request)
+            raise ImportacaoDeclaracaoErro("O arquivo mudou. Reenvie a planilha.")
+        headers, linhas = abrir_planilha(arquivo)
+    return estado, headers, linhas
+
+
+def _colunas(headers, linhas, escolhas):
+    for i, (titulo, campo) in enumerate(zip(headers, escolhas)):
+        amostra = next((texto_celula(v) for v in linhas.iloc[:, i] if texto_celula(v)), "")
+        if len(digitos(amostra)) >= 9:
+            amostra = "•••" + digitos(amostra)[-4:]
+        yield dict(indice=i, titulo=titulo or "Sem título", valor=campo,
+                   exemplo=amostra[:64], destino=ROTULOS.get(campo, "Ignorar"))
+
+
+def _processar(request, apenas_cpfs):
+    PASTA.mkdir(mode=0o700, exist_ok=True)
+    for caminho in PASTA.glob("lote-*"):
+        if caminho.is_file() and time.time() - caminho.stat().st_mtime > VALIDADE:
             caminho.unlink(missing_ok=True)
+    if request.method == "GET":
+        return redirect("importar_alunos") if apenas_cpfs else render(request, PAGINA)
+    acao = "pagina" if "pagina" in request.POST else request.POST.get("acao") or "previsualizar"
+    if acao == "previsualizar":
+        modo = "cpfs" if apenas_cpfs else request.POST.get("modo_importacao", "novos")
+        estado, headers, linhas = _iniciar(request, modo)
+    else:
+        estado, headers, linhas = _retomar(request, apenas_cpfs)
+        if acao == "cancelar":
+            _limpar(request)
+            return redirect("importar_alunos")
+        if acao not in ("mapear", "revisar", "pagina", "confirmar"):
+            raise ImportacaoDeclaracaoErro("Ação inválida.")
+    modo = estado["modo"]
+    if acao == "mapear":
+        escolhas = [request.POST.get(f"col_{i}", "?" if c == "?" else "")
+                    for i, c in enumerate(estado["escolhas"])]
+        escolhas = ["" if c == "ignorar" else c for c in escolhas]
+        if any(c not in ROTULOS and c not in ("", "?") for c in escolhas):
+            raise ImportacaoDeclaracaoErro("Campo desconhecido na correspondência.")
+        estado["escolhas"] = escolhas
+    escolhas = estado["escolhas"]
+    contexto = dict(modo=MODOS[modo], opcoes=ROTULOS.items(),
+                    colunas=list(_colunas(headers, linhas, escolhas)))
+    revisar = acao == "revisar" or "?" in escolhas
+    if not revisar:
+        try:
+            if modo == "cpfs" and not any(c.startswith("cpf_") for c in escolhas):
+                raise ImportacaoDeclaracaoErro("Associe ao menos uma coluna de CPF.")
+            ler = escolhas
+            if modo == "cpfs":
+                ler = [c if c.startswith("cpf_") or c in ("nome", "nascimento", "pai", "mae",
+                                                           "responsavel") else "" for c in escolhas]
+            registros = registros_planilha(headers, linhas, ler)["registros"]
+        except ImportacaoDeclaracaoErro as exc:
+            contexto["erro"] = str(exc)
+            revisar = True
+    if revisar:
+        estado.pop("plano", None)
+        contexto["revisar"] = True
+    else:
+        plano = planejar(registros, modo)
+        total = sum(not item.get("motivo") for item in plano)
+        atual = assinatura(plano)
+        if acao in ("confirmar", "pagina") and estado.get("plano") != atual:
+            contexto["erro"] = "Os dados mudaram. Revise a nova prévia antes de confirmar."
+        elif acao == "confirmar" and total:
+            _fazer_backup()
+            with transaction.atomic():
+                final = planejar(registros, modo, bloquear=True)
+                if assinatura(final) != atual:
+                    raise ImportacaoDeclaracaoErro("Os dados mudaram. Refaça a prévia.")
+                gravar(final)
+            messages.success(request, f"Importação concluída com backup. {total} cadastro(s) "
+                                      f"gravado(s) e {len(plano) - total} linha(s) ignorada(s).")
+            try:
+                _limpar(request)
+            except OSError:
+                messages.warning(request, "Importação salva. O arquivo temporário aguarda limpeza.")
+            return redirect("importar_alunos")
+        estado["plano"] = atual
+        pagina = Paginator(plano, 50).get_page(request.POST.get("pagina"))
+        contexto.update(pagina=pagina, itens=[exibir(i) for i in pagina], total=total,
+                        ignoradas=len(plano) - total)
+    estado["token"] = secrets.token_urlsafe(32)
+    request.session[CHAVE] = estado
+    return render(request, PAGINA, {**contexto, "token": estado["token"]})
 
 
-def _resumo(texto):
-    chaves = (
-        "linhas_com_nome", "sem_correspondencia",
-        "identidades_duplicadas_planilha", "identidades_duplicadas_banco",
-        "cpfs_invalidos", "cpf_aluno_duplicado",
-        "cpf_aluno_igual_responsavel", "conflitos_existentes",
-        "cadastros_atualizaveis", "campo_cpfMae",
-        "campo_cpfResponsavel", "campo_cpfDoAluno",
-    )
-    saida = {}
-    for chave in chaves:
-        achado = re.search(r"^" + chave + r": (\d+)$", texto, flags=re.M)
-        saida[chave] = int(achado.group(1)) if achado else 0
-    plano = re.search(r"^plano_id: ([a-f0-9]{64})$", texto, flags=re.M)
-    if not plano:
-        raise ValueError("A prévia não retornou um plano válido.")
-    return saida, plano.group(1)
+@never_cache
+@require_http_methods(["GET", "POST"])
+def importar(request, apenas_cpfs=False):
+    if not request.user.is_authenticated or not usuario_tem_modulo(
+        request.user, "administracao", strict=True
+    ):
+        return HttpResponseForbidden("Acesso negado")
+    try:
+        return _processar(request, apenas_cpfs)
+    except ImportacaoDeclaracaoErro as exc:
+        erro = str(exc)
+    except CommandError:
+        erro = "Não foi possível validar o backup. Nenhuma alteração foi aplicada."
+    except DatabaseError:
+        erro = "Falha no banco durante a importação. A transação foi cancelada. Refaça a prévia."
+    except OSError:
+        erro = "Falha de armazenamento ao acessar a planilha ou o backup. Confira o espaço livre."
+    return render(request, PAGINA, {"erro": erro})
 
 
 def importar_cpfs(request):
-    if not _autorizado(request):
-        return HttpResponseForbidden("Acesso negado")
-    if request.method != "POST":
-        return redirect("importar_alunos")
-
-    acao = request.POST.get("acao")
-    if acao == "cancelar":
-        _limpar(request)
-        messages.info(request, "Prévia cancelada. Nenhum CPF alterado.")
-        return redirect("importar_alunos")
-
-    if acao == "previsualizar":
-        _limpar(request)
-        arquivo = request.FILES.get("arquivo")
-        if not arquivo or Path(arquivo.name).suffix.lower() not in {".xls", ".xlsx"}:
-            messages.error(request, "Escolha uma planilha .xls ou .xlsx.")
-            return redirect("importar_alunos")
-        if arquivo.size < 1 or arquivo.size > LIMITE:
-            messages.error(request, "O Excel deve ter até 10 MB.")
-            return redirect("importar_alunos")
-        PASTA.mkdir(mode=0o700, parents=True, exist_ok=True)
-        nome = "upload-cpfs-" + get_random_string(28) + Path(arquivo.name).suffix.lower()
-        caminho = PASTA / nome
-        try:
-            fd = os.open(str(caminho), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(fd, "wb") as destino:
-                for bloco in arquivo.chunks():
-                    destino.write(bloco)
-            saida = StringIO()
-            call_command("reconciliar_cpfs_declaracoes", str(caminho), stdout=saida)
-            resumo, plano = _resumo(saida.getvalue())
-        except (CommandError, OSError, ValueError):
-            caminho.unlink(missing_ok=True)
-            messages.error(request, "Planilha incompatível ou não validada. Nenhum CPF alterado.")
-            return redirect("importar_alunos")
-        request.session[CHAVE] = {
-            "arquivo": nome, "plano": plano, "criacao": time.time(),
-        }
-        return render(request, "declaracoes/importardados.html", {
-            "previa_cpfs": resumo,
-        })
-
-    if acao != "confirmar":
-        return redirect("importar_alunos")
-    registro = request.session.get(CHAVE)
-    if not registro or time.time() - registro.get("criacao", 0) > VALIDADE:
-        _limpar(request)
-        messages.error(request, "Prévia expirada. Envie a planilha novamente.")
-        return redirect("importar_alunos")
-    caminho = PASTA / registro.get("arquivo", "")
-    if caminho.parent != PASTA or not caminho.name.startswith("upload-cpfs-"):
-        _limpar(request)
-        return HttpResponseForbidden("Arquivo inválido")
-    try:
-        saida = StringIO()
-        # O comando confere o hash do plano e cria um backup consistente
-        # ANTES de abrir a transação de atualização.
-        call_command(
-            "reconciliar_cpfs_declaracoes", str(caminho),
-            aplicar=True, plano_id=registro["plano"], stdout=saida,
-        )
-        quantidade = re.search(r"CONCLUÍDO: (\d+)", saida.getvalue())
-        if quantidade:
-            messages.success(request, f"CPFs atualizados em {quantidade.group(1)} declarações. Backup criado.")
-        else:
-            messages.info(request, "Nenhuma alteração necessária.")
-    except (CommandError, OSError):
-        messages.error(request, "Não foi possível aplicar. Confira se a prévia ainda é válida e se o backup está disponível.")
-    finally:
-        _limpar(request)
-    return redirect("importar_alunos")
+    return importar(request, apenas_cpfs=True)

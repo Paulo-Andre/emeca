@@ -12,7 +12,7 @@
   {% include 'includes/school_styles.html' %}
   <style>
     .importar-shell {
-      max-width: 760px;
+      max-width: 980px;
       margin: 0 auto;
     }
     .importar-card {
@@ -150,6 +150,26 @@
       color: #236247;
       font-size: 13px;
     }
+    .importar-actions { flex-wrap:wrap; gap:10px; }
+    .importar-btn.secundario { background:#465e74; }
+    .importar-card .alert.erro { background:#fff1ed;color:#832f22;border-color:#eead99; }
+    .lote { display:grid; gap:8px; margin:16px 0; }
+    .lote article, .lote label {
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);
+      align-items:center; padding:12px; gap:10px; border:1px solid var(--school-border);
+      border-radius:10px; font-size:14px; overflow-wrap:anywhere;
+    }
+    .lote small { display:block; margin-top:4px; color:var(--school-muted); }
+    .lote select { width:100%; min-width:0; padding:9px; border:1px solid #859bad; border-radius:7px; }
+    .lote label.pendente { border-left:4px solid #c27c14; }
+    .lote article.aplicar { border-left:4px solid #16866a; }
+    .lote article > div > div + div { margin-top:6px; }
+    .importar-card .importar-actions + h3 { margin-top:18px; }
+    .importar-card summary { font-weight:600; cursor:pointer; }
+    .importar-card .paginacao-lote { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    @media (max-width:680px) {
+      .lote article, .lote label { grid-template-columns:minmax(0,1fr); }
+    }
     @media (max-width: 680px) {
       .importar-card {
         padding: 20px;
@@ -175,58 +195,96 @@
       </header>
 
       <section class="importar-card">
-        <h3>Importar novas declarações</h3>
-        <p>Selecione a planilha com os dados das declarações. O importador identifica automaticamente nomes, CPF, telefones e demais campos do modelo antigo da escola, sem alterar o layout das declarações impressas.</p>
-
-        {% if messages %}
-          {% for message in messages %}
-            <div class="alert">{{ message }}</div>
-          {% endfor %}
-        {% endif %}
-
-        {% if previa_cpfs %}
-          <div style="background:#f1f8fb;border:1px solid #bdd0d8;border-radius:14px;padding:20px">
-            <h3>Prévia da atualização de CPFs</h3>
-            <p>Confira os resultados antes de gravar. Nenhum cadastro foi alterado nesta etapa.</p>
-            <table style="width:100%;text-align:left;margin:12px 0">
-              <tr><th>Cadastros atualizáveis</th><td>{{ previa_cpfs.cadastros_atualizaveis }}</td></tr>
-              <tr><th>CPF da mãe</th><td>{{ previa_cpfs.campo_cpfMae }}</td></tr>
-              <tr><th>CPF do responsável</th><td>{{ previa_cpfs.campo_cpfResponsavel }}</td></tr>
-              <tr><th>CPF do aluno</th><td>{{ previa_cpfs.campo_cpfDoAluno }}</td></tr>
-              <tr><th>Sem correspondência</th><td>{{ previa_cpfs.sem_correspondencia }}</td></tr>
-              <tr><th>Conflitos existentes</th><td>{{ previa_cpfs.conflitos_existentes }}</td></tr>
-              <tr><th>CPFs inválidos</th><td>{{ previa_cpfs.cpfs_invalidos }}</td></tr>
-              <tr><th>Duplicados na planilha</th><td>{{ previa_cpfs.identidades_duplicadas_planilha }}</td></tr>
-              <tr><th>Duplicados no sistema</th><td>{{ previa_cpfs.identidades_duplicadas_banco }}</td></tr>
-            </table>
-            <form action="{% url 'importar_cpfs' %}" method="post" style="display:flex;gap:12px;flex-wrap:wrap">
-              {% csrf_token %}
-              <button class="importar-btn" name="acao" value="confirmar" type="submit" {% if not previa_cpfs.cadastros_atualizaveis %}disabled{% endif %}>Confirmar atualização com backup</button>
-              <button class="importar-btn" style="background:#58646b" name="acao" value="cancelar" type="submit">Cancelar</button>
-            </form>
-          </div>
-        {% else %}
-          <form method="post" enctype="multipart/form-data" id="formImportacao" action="{% url 'importar_cpfs' %}" data-rota-cpfs="{% url 'importar_cpfs' %}" data-rota-novos="{% url 'importar_alunos' %}">
+        {% for message in messages %}<div class="alert" role="status">{{ message }}</div>{% endfor %}
+        {% if erro %}<div class="alert erro" role="alert">{{ erro }}</div>{% endif %}
+        {% if token %}
+          <h3>{% if revisar %}Revisar colunas{% else %}Prévia das alterações{% endif %}</h3>
+          <p>{{ modo }} · A prévia é válida por 30 minutos. Nenhum cadastro foi alterado.</p>
+          <form method="post" id="revisaoImportacao">
             {% csrf_token %}
-            <h3>O que deseja fazer?</h3>
+            <input type="hidden" name="token" value="{{ token }}">
+            {% if revisar %}
+              <p>Indique o nome e o nascimento do aluno. Nas colunas em destaque, escolha um campo ou “Ignorar”. Confira o exemplo antes de associar cada titular.</p>
+              <div class="lote">
+                {% for c in colunas %}
+                  <label {% if c.valor == '?' %}class="pendente"{% endif %}>
+                    <span><strong>{{ forloop.counter }} · {{ c.titulo }}</strong>
+                      <small>{{ c.exemplo|default:"Sem exemplo" }}</small></span>
+                    <select name="col_{{ c.indice }}" required>
+                      {% if c.valor == '?' %}<option value="" disabled selected>Escolha o campo</option>{% endif %}
+                      <option value="ignorar" {% if not c.valor %}selected{% endif %}>Ignorar</option>
+                      {% for valor, titulo in opcoes %}
+                        <option value="{{ valor }}" {% if valor == c.valor %}selected{% endif %}>{{ titulo }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                {% endfor %}
+              </div>
+            {% else %}
+              <details>
+                <summary>Correspondência das colunas ({{ colunas|length }})</summary>
+                <div class="lote">{% for c in colunas %}
+                  <article><span>{{ forloop.counter }} · {{ c.titulo }}</span><strong>{{ c.destino }}</strong></article>
+                {% endfor %}</div>
+              </details>
+              <div class="importar-actions"><button class="importar-btn secundario" name="acao" value="revisar">Revisar colunas</button></div>
+              <h3>{{ total }} para gravar · {{ ignoradas }} sem alteração</h3>
+              <div class="lote">
+                {% for item in itens %}
+                  <article {% if not item.motivo %}class="aplicar"{% endif %}>
+                    <div><strong>{{ item.nome|default:"Sem nome" }}</strong>
+                      <small>Linha {{ item.linha }} · {{ item.nascimento|date:"d/m/Y"|default:"Sem data válida" }}
+                        {% if item.id %} · Cadastro #{{ item.id }}{% endif %}</small></div>
+                    <div>{% if item.motivo %}{{ item.motivo }}{% else %}
+                      <strong>{% if item.id %}Atualizar{% else %}Criar cadastro{% endif %}</strong>
+                      {% for campo, antigo, novo in item.mudancas %}
+                        <div>{{ campo }} · {% if antigo %}{{ antigo }} → {% endif %}<b>{{ novo }}</b></div>
+                      {% endfor %}
+                    {% endif %}</div>
+                  </article>
+                {% endfor %}
+              </div>
+              {% if pagina.has_other_pages %}
+                <div class="paginacao-lote">
+                  {% if pagina.has_previous %}<button class="importar-btn secundario" name="pagina" value="{{ pagina.previous_page_number }}">Anterior</button>{% endif %}
+                  Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+                  {% if pagina.has_next %}<button class="importar-btn secundario" name="pagina" value="{{ pagina.next_page_number }}">Próxima</button>{% endif %}
+                </div>
+              {% endif %}
+            {% endif %}
+            <div class="importar-actions">
+              <button class="importar-btn secundario" formnovalidate name="acao" value="cancelar">Cancelar</button>
+              {% if revisar %}<button class="importar-btn" name="acao" value="mapear">Ver prévia</button>
+              {% elif total %}<button class="importar-btn" name="acao" value="confirmar">Confirmar com backup ({{ total }})</button>{% endif %}
+            </div>
+          </form>
+        {% else %}
+          <h3>Escolha a operação</h3>
+          <p>O nome completo e a data de nascimento identificam cada aluno. As demais colunas são opcionais. Campos vazios preservam os dados atuais. Telefones repetidos do mesmo titular são ignorados.</p>
+          <form method="post" enctype="multipart/form-data" id="formImportacao">
+            {% csrf_token %}
             <div class="importar-modos">
               <label class="importar-modo">
-                <input type="radio" name="modo_importacao" value="atualizar" checked>
-                <span><strong>Atualizar CPFs existentes</strong><br><small>Preenche apenas CPFs ausentes, comparando nome e nascimento. Não cria registros nem altera boletins, notas ou faltas.</small></span>
+                <input type="radio" name="modo_importacao" value="novos" checked>
+                <span><strong>Importar novos alunos</strong><br><small>Cria apenas cadastros ainda inexistentes.</small></span>
               </label>
               <label class="importar-modo">
-                <input type="radio" name="modo_importacao" value="novos">
-                <span><strong>Importar novas declarações</strong><br><small>Cria registros a partir do Excel. Use apenas para alunos ainda não cadastrados; esta importação não verifica duplicidades existentes. Telefones repetidos do mesmo responsável no registro importado são ignorados.</small></span>
+                <input type="radio" name="modo_importacao" value="dados">
+                <span><strong>Atualizar dados dos alunos existentes</strong><br><small>Atualiza dados e acrescenta telefones sem remover os atuais.</small></span>
+              </label>
+              <label class="importar-modo">
+                <input type="radio" name="modo_importacao" value="cpfs">
+                <span><strong>Atualizar somente CPFs ausentes</strong><br><small>Preserva documentos preenchidos e os demais campos.</small></span>
               </label>
             </div>
             <div class="importar-upload-area" id="uploadArea">
               <div>
                 <div class="importar-upload-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 12h8m-8 4h8m-4-4v4"/></svg></div>
                 <div class="importar-upload-text">Selecione uma planilha ou arraste o arquivo aqui</div>
-                <span class="importar-hint" id="fileHint">Formatos: .xls ou .xlsx (até 10 MB)</span>
+                <span class="importar-hint" id="fileHint">Formatos: .xls, .xlsx ou .csv (até 10 MB)</span>
                 <div class="importar-file-name" id="fileName" role="status">Nenhum arquivo selecionado</div>
               </div>
-              <input type="file" name="arquivo" id="arquivo" accept=".xls,.xlsx" required aria-label="Selecionar planilha de Declarações" aria-describedby="fileHint fileName">
+              <input type="file" name="arquivo" id="arquivo" accept=".xls,.xlsx,.csv" required aria-label="Selecionar planilha de Declarações" aria-describedby="fileHint fileName">
             </div>
             <input type="hidden" name="acao" id="acaoImportacao" value="previsualizar">
             <div class="importar-actions">
@@ -235,7 +293,7 @@
           </form>
         {% endif %}
       </section>
-      {% if request.user.is_superuser %}
+      {% if request.user.is_superuser and not token %}
       <section class="importar-card" style="margin-top:22px;border-color:#fecaca" aria-labelledby="titulo-limpeza">
         <h3 id="titulo-limpeza" style="color:#991b1b">Administração dos cadastros</h3>
         <p>Estas ações apagam permanentemente os dados da categoria escolhida. Faça um backup antes de utilizá-las. A exclusão pode ser impedida quando existirem registros vinculados.</p>
@@ -259,27 +317,20 @@
   </main>
 
   <script>
+    // Colunas extras ignoradas não consomem o limite de campos POST do Django.
+    document.getElementById("revisaoImportacao")?.addEventListener("formdata", event => {
+      for (const [campo, valor] of Array.from(event.formData.entries())) {
+        if (campo.startsWith("col_") && valor === "ignorar" &&
+            !document.querySelector('select[name="' + campo + '"] option[disabled]')) {
+          event.formData.delete(campo);
+        }
+      }
+    });
     const formulario = document.getElementById("formImportacao");
     if (formulario) {
       const uploadArea = document.getElementById("uploadArea");
       const inputFile = document.getElementById("arquivo");
       const fileName = document.getElementById("fileName");
-      const botao = document.getElementById("botaoImportacao");
-      const acao = document.getElementById("acaoImportacao");
-      const dica = document.getElementById("fileHint");
-      function atualizarModo() {
-        const modo = formulario.querySelector('input[name="modo_importacao"]:checked').value;
-        const atualizacao = modo === "atualizar";
-        formulario.action = atualizacao ? formulario.dataset.rotaCpfs : formulario.dataset.rotaNovos;
-        acao.value = atualizacao ? "previsualizar" : "";
-        inputFile.accept = atualizacao ? ".xls,.xlsx" : ".xls,.xlsx,.csv";
-        dica.textContent = atualizacao ? "Formatos: .xls ou .xlsx (até 10 MB)" : "Formatos: .xls, .xlsx ou .csv";
-        botao.textContent = atualizacao ? "Validar e visualizar alterações" : "Importar novos registros";
-        atualizarArquivoSelecionado();
-      }
-      formulario.querySelectorAll('input[name="modo_importacao"]').forEach(
-        radio => radio.addEventListener("change", atualizarModo)
-      );
       function atualizarArquivoSelecionado() {
         const arquivo = inputFile.files && inputFile.files[0];
         fileName.textContent = arquivo ? "Arquivo selecionado: " + arquivo.name : "Nenhum arquivo selecionado";
@@ -298,7 +349,7 @@
           atualizarArquivoSelecionado();
         }
       });
-      atualizarModo();
+      atualizarArquivoSelecionado();
     }
 
     function confirmarLimpezaCadastros(palavra, categoria) {

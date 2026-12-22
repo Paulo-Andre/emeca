@@ -1,5 +1,8 @@
+import csv
+import io
 import re
 import unicodedata
+from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 
@@ -10,47 +13,49 @@ class ImportacaoDeclaracaoErro(ValueError):
     pass
 
 
-CAMPOS_ALIASES = {
-    "nome": {"NOME", "NOME DO ALUNO", "ALUNO"},
-    "mae": {"MAE", "NOME DA MAE"},
-    "pai": {"PAI", "NOME DO PAI"},
-    "responsavel": {
-        "RESPONS",
-        "RESPONSAVEL",
-        "NOME RESPONS",
-        "NOME DO RESPONSAVEL",
-        "RESPONSAVEL LEGAL",
-    },
-    "cpf_aluno": {
-        "CPF ALUNO",
-        "CPF DO ALUNO",
-        "CPF ESTUDANTE",
-        "CPF DO ESTUDANTE",
-    },
-    "cpf_pai": {
-        "CPF PAI",
-        "CPF DO PAI",
-        "CPF PATERNO",
-    },
-    "cpf_mae": {
-        "CPF MAE",
-        "CPF DA MAE",
-        "CPF MATERNO",
-    },
-    "cpf_responsavel": {
-        "CPF RESPONS",
-        "CPF RESPONSAVEL",
-        "CPF DO RESPONSAVEL",
-        "CPF RESPONS LEGAL",
-        "CPF RESPONSAVEL LEGAL",
-    },
-    "nascimento": {"NASCIMENTO", "DATA NASCIMENTO", "DATA DE NASCIMENTO"},
-    "naturalidade": {"NATURALIDADE"},
-    "nacionalidade": {"NACIONALIDADE", "NACIONALIDAD"},
-    "uf": {"UF", "ESTADO NASCIMENTO", "UF NASCIMENTO"},
-    "sexo": {"SEXO"},
-    "turma": {"TURMA", "SERIE", "SERIE TURMA"},
+CAMPOS = {
+    "nome": ("nomeDoAluno", "Nome do aluno"),
+    "nascimento": ("dataNascimentoAluno", "Nascimento"),
+    "mae": ("nomeMae", "Nome da mãe"),
+    "pai": ("nomePai", "Nome do pai"),
+    "responsavel": ("nomeResponsavel", "Nome do responsável"),
+    "cpf_aluno": ("cpfDoAluno", "CPF do aluno"),
+    "cpf_mae": ("cpfMae", "CPF da mãe"),
+    "cpf_pai": ("cpfPai", "CPF do pai"),
+    "cpf_responsavel": ("cpfResponsavel", "CPF do responsável"),
+    "naturalidade": ("natularidadeAluno", "Naturalidade"),
+    "nacionalidade": ("nacionaliadeAluno", "Nacionalidade"),
+    "uf": ("ufAluno", "UF de nascimento"),
+    "sexo": ("sexoDoAluno", "Sexo"),
+    "turma": ("turmaDoAluno", "Turma"),
+    "sus": ("cartaoSusDoAluno", "Cartão SUS"),
 }
+TELEFONES = {"tel_mae": "MAE", "tel_pai": "PAI", "tel_responsavel": "RESPONSAVEL"}
+ROTULOS = {chave: titulo for chave, (_, titulo) in CAMPOS.items()}
+ROTULOS.update(tel_mae="Telefone / WhatsApp da mãe", tel_pai="Telefone / WhatsApp do pai",
+               tel_responsavel="Telefone / WhatsApp do responsável")
+
+ALIASES = {
+    "nome": {"NOME", "NOME COMPLETO", "ALUNO", "NOME ALUNO", "NOME ALUNO COMPLETO", "NOME ESTUDANTE", "NOME COMPLETO ALUNO", "ALUNO NOME"},
+    "nascimento": {"NASCIMENTO", "DATA NASCIMENTO", "DN", "D N", "DTNASC", "DATANASCIMENTO", "DATA NASC", "DNASC", "DT NASCIMENTO"},
+    "naturalidade": {"NATURALIDADE", "NATURAL", "NAT", "CIDADE NASCIMENTO", "LOCAL NASCIMENTO",
+                     "MUNICIPIO NASCIMENTO", "MUN NASCIMENTO", "CIDADE NATURALIDADE", "MUNICIPIO NATURALIDADE", "NATURALID", "LOCALIDADE NASCIMENTO"},
+    "nacionalidade": {"NACIONALIDADE", "NACIONALIDAD", "NAC"},
+    "uf": {"UF", "ESTADO NASCIMENTO", "UF NASCIMENTO", "UF NATURALIDADE", "NATURALIDADE UF"},
+    "sexo": {"SEXO", "GENERO"},
+    "turma": {"TURMA", "SERIE", "SERIE TURMA", "ANO TURMA", "ANO SERIE", "CLASSE"},
+    "sus": {"SUS", "CARTAO SUS", "CNS", "CARTAO NACIONAL SAUDE"},
+}
+ABREVIACOES = {
+    "DT": "DATA", "NASC": "NASCIMENTO", "NASCIM": "NASCIMENTO", "NASCTO": "NASCIMENTO",
+    "NASCIMTO": "NASCIMENTO", "NASCIMEN": "NASCIMENTO", "ESTUDANTE": "ALUNO", "EDUCANDO": "ALUNO", "ALUNA": "ALUNO",
+    "CRIANCA": "ALUNO", "DISCENTE": "ALUNO", "AL": "ALUNO",
+    "RESP": "RESPONSAVEL", "RESPONS": "RESPONSAVEL", "RESPONSAV": "RESPONSAVEL",
+    "MATERNO": "MAE", "MATERNA": "MAE", "PATERNA": "PAI", "PATERNO": "PAI",
+    "FIL": "FILIACAO", "COMPL": "COMPLETO",
+}
+CONTATOS = {"TELEFONE", "TELEFONES", "TEL", "TELEF", "FONE", "CELULAR", "CEL", "WHATSAPP", "WHATS", "WHATSAP",
+            "WPP", "ZAP", "CONTATO", "WAPP", "WAP"}
 
 
 def normalizar_cabecalho(valor):
@@ -98,129 +103,82 @@ def normalizar_cpf(valor):
     return bruto[:14]
 
 
-def _cabecalho_corresponde(cabecalho, aliases):
-    if not cabecalho:
-        return False
-    if cabecalho in aliases:
-        return True
-    return any(
-        len(alias) >= 4
-        and cabecalho.startswith(alias + " ")
-        for alias in aliases
-    )
+def identificar(valor):
+    """Só classifica expressões completas. '?' exige decisão individual."""
+    h = normalizar_cabecalho(valor).replace("C P F", "CPF").replace("WHATS APP", "WHATSAPP")
+    h = re.sub(r"\b(ALUNO|ALUNA) A\b", "ALUNO", h)
+    h = re.sub(r"([A-Z])(\d+)", r"\1 \2", h)
+    tokens = [ABREVIACOES.get(t, t) for t in h.split() if t not in {"DA", "DE", "DO", "LEGAL"}]
+    texto = " ".join(tokens)
+    for campo, nomes in ALIASES.items():
+        if texto in nomes or (campo != "nome" and texto.removesuffix(" ALUNO") in nomes):
+            return campo
+    palavras = set(tokens)
+    pessoas = palavras & {"MAE", "PAI", "RESPONSAVEL", "ALUNO"}
+    if len(pessoas) == 2 and h.endswith(("MAE DO ALUNO", "PAI DO ALUNO", "RESPONSAVEL DO ALUNO")):
+        palavras.discard("ALUNO")
+        pessoas.discard("ALUNO")
+    if len(pessoas) == 1:
+        pessoa = next(iter(pessoas)).lower()
+        resto = palavras - pessoas
+        if resto == {"CPF"}:
+            return "cpf_" + pessoa
+        if pessoa != "aluno":
+            if resto <= {"NOME", "COMPLETO", "FILIACAO"}:
+                return pessoa
+            if resto & CONTATOS and all(t in CONTATOS or t.isdigit() for t in resto):
+                return "tel_" + pessoa
+    if h in {"UF NAT", "UF NASC"}:
+        return "uf"
+    if not h or palavras & (CONTATOS | {"CPF", "FILIACAO", "NOME", "NASCIMENTO"}) or pessoas:
+        return "?"
+    return ""
 
 
 def encontrar_linha_cabecalho(df):
-    limite = min(len(df.index), 30)
-    for indice in range(limite):
-        headers = [normalizar_cabecalho(v) for v in df.iloc[indice].tolist()]
-        tem_nome = any(_cabecalho_corresponde(h, CAMPOS_ALIASES["nome"]) for h in headers)
-        tem_nascimento = any(
-            _cabecalho_corresponde(h, CAMPOS_ALIASES["nascimento"]) for h in headers
-        )
-        marcadores = sum(
-            any(_cabecalho_corresponde(h, CAMPOS_ALIASES[chave]) for h in headers)
-            for chave in ("naturalidade", "nacionalidade", "sexo", "turma")
-        )
-        if tem_nome and tem_nascimento and marcadores >= 2:
-            return indice
-    raise ImportacaoDeclaracaoErro(
-        "Não foi possível localizar a linha de cabeçalho. "
-        "A planilha deve conter pelo menos NOME, NASCIMENTO e os campos da declaração."
-    )
+    candidato = None
+    maior = -1
+    for i, linha in enumerate(df.itertuples(index=False, name=None)):
+        campos = {identificar(v) for v in linha if texto_celula(v)} - {"", "?"}
+        if {"nome", "nascimento"} <= campos:
+            return i
+        pontos = len(campos) + 3 * len(campos & {"nome", "nascimento"})
+        if pontos > maior and sum(bool(texto_celula(v)) for v in linha) >= 2:
+            maior, candidato = pontos, i
+    if candidato is None:
+        raise ImportacaoDeclaracaoErro("Não foi possível localizar o cabeçalho com nome e nascimento.")
+    return candidato
 
 
-def _indice_campo(headers, chave):
-    aliases = CAMPOS_ALIASES[chave]
-    for indice, header in enumerate(headers):
-        if _cabecalho_corresponde(header, aliases):
-            return indice
-    return None
+def sugerir(headers):
+    campos = [identificar(h) for h in headers]
+    contagem = Counter(campos)
+    return ["?" if c in CAMPOS and contagem[c] > 1 else c for c in campos]
 
 
-def mapear_colunas(headers):
-    mapa = {chave: _indice_campo(headers, chave) for chave in CAMPOS_ALIASES}
-
-    # O arquivo legado usado pela escola pode ter Mãe/Pai sem rótulo legível,
-    # posicionados entre NOME e NASCIMENTO.
-    if (
-        mapa["nome"] is not None
-        and mapa["nascimento"] is not None
-        and mapa["nascimento"] - mapa["nome"] >= 3
-    ):
-        if mapa["mae"] is None:
-            mapa["mae"] = mapa["nome"] + 1
-        if mapa["pai"] is None:
-            mapa["pai"] = mapa["nome"] + 2
-
-    telefones = {"PAI": [], "MAE": [], "RESPONSAVEL": []}
-    for indice, header in enumerate(headers):
-        if not header:
-            continue
-        eh_telefone = (
-            "TELEFONE" in header
-            or header.startswith("TEL ")
-            or header == "TEL"
-            or "CELULAR" in header
-        )
-        if not eh_telefone:
-            continue
-
-        if "PAI" in header:
-            telefones["PAI"].append(indice)
-        elif "MAE" in header:
-            telefones["MAE"].append(indice)
-        elif "RESP" in header:
-            telefones["RESPONSAVEL"].append(indice)
-        elif header in {"TELEFONE", "TEL"}:
-            telefones["RESPONSAVEL"].append(indice)
-
-    mapa["telefones"] = telefones
-
-    # Reforço para cabeçalhos antigos/abreviados de CPF.
-    for indice, header in enumerate(headers):
-        if "CPF" not in header:
-            continue
-        if "PAI" in header:
-            mapa["cpf_pai"] = indice
-        elif "MAE" in header:
-            mapa["cpf_mae"] = indice
-        elif "RESP" in header:
-            mapa["cpf_responsavel"] = indice
-        elif "ALUNO" in header or "ESTUDANTE" in header:
-            mapa["cpf_aluno"] = indice
-
-    # Layout oficial legado da escola: AB=CPF da mãe, AC=CPF do
-    # responsável, AD=CPF do aluno e AE=CPF do pai. As colunas AC e AD
-    # podem trazer apenas o cabeçalho genérico "CPF". Essa regra só vale
-    # quando a assinatura completa do layout está presente, evitando
-    # atribuir documentos a pessoas erradas em outros modelos de Excel.
-    padrao_oficial = (
-        len(headers) >= 31
-        and headers[27] == "CPF DA MAE"
-        and headers[28] == "CPF"
-        and headers[29] == "CPF"
-        and headers[30] == "CPF DO PAI"
-    )
-    if padrao_oficial:
-        esperados = {
-            "cpf_mae": 27,
-            "cpf_responsavel": 28,
-            "cpf_aluno": 29,
-            "cpf_pai": 30,
-        }
-        for campo, indice in esperados.items():
-            outro = mapa[campo]
-            if outro is not None and outro != indice:
-                raise ImportacaoDeclaracaoErro(
-                    "Cabeçalhos de CPF conflitantes na planilha. "
-                    "Confira as colunas AB, AC, AD e AE."
-                )
-            mapa[campo] = indice
-
-    if mapa["nome"] is None:
-        raise ImportacaoDeclaracaoErro("A coluna NOME não foi encontrada.")
-
+def mapear_colunas(headers, escolhas=None, *, legado=False):
+    campos = sugerir(headers) if escolhas is None else list(escolhas)
+    if len(campos) != len(headers) or any(c not in {*ROTULOS, "", "?"} for c in campos):
+        raise ImportacaoDeclaracaoErro("Correspondência inválida. Revise as colunas.")
+    if legado:
+        # Apenas para a operação CLI do layout confirmado pela secretaria.
+        titulos = [normalizar_cabecalho(h) for h in headers]
+        indices = [i for i, h in enumerate(titulos) if "CPF" in h.split()]
+        if (len(indices) == 4 and indices == list(range(indices[0], indices[0] + 4))
+                and [titulos[i] for i in indices] == ["CPF DA MAE", "CPF", "CPF", "CPF DO PAI"]):
+            campos[indices[1]], campos[indices[2]] = "cpf_responsavel", "cpf_aluno"
+    mapa = {chave: None for chave in CAMPOS}
+    mapa["telefones"] = {tipo: [] for tipo in TELEFONES.values()}
+    for i, chave in enumerate(campos):
+        if chave in TELEFONES:
+            mapa["telefones"][TELEFONES[chave]].append(i)
+        elif chave in CAMPOS:
+            if mapa[chave] is not None:
+                raise ImportacaoDeclaracaoErro(f"{ROTULOS[chave]} foi associado a mais de uma coluna.")
+            mapa[chave] = i
+    for chave in ("nome", "nascimento"):
+        if mapa[chave] is None:
+            raise ImportacaoDeclaracaoErro(f"Selecione a coluna obrigatória de {ROTULOS[chave]}.")
     return mapa
 
 
@@ -295,7 +253,7 @@ def deduplicar_telefones(valores):
 def _valor_linha(row, indice):
     if indice is None or indice >= len(row):
         return ""
-    return texto_celula(row.iloc[indice])
+    return texto_celula(row[indice])
 
 
 def converter_data(valor):
@@ -328,124 +286,93 @@ def converter_data(valor):
     if not texto:
         return None
 
-    convertido = pd.to_datetime(texto, dayfirst=True, errors="coerce")
-    if pd.isna(convertido):
-        return None
-    return convertido.date()
+    for formato in ("%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%Y-%m-%d", "%Y/%m/%d",
+                    "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M:%S"):
+        try:
+            return datetime.strptime(texto, formato).date()
+        except ValueError:
+            continue
+    return None
 
 
-def ler_planilha(arquivo):
-    nome = getattr(arquivo, "name", "")
-    extensao = Path(nome).suffix.lower()
-
-    if extensao not in {".xls", ".xlsx", ".csv"}:
-        raise ImportacaoDeclaracaoErro(
-            "Formato não permitido. Envie um arquivo .xls, .xlsx ou .csv."
-        )
-
-    tamanho = getattr(arquivo, "size", None)
-    if tamanho and tamanho > 10 * 1024 * 1024:
-        raise ImportacaoDeclaracaoErro("O arquivo deve ter no máximo 10 MB.")
-
+def _csv(arquivo):
+    bruto = arquivo.read()
     try:
-        arquivo.seek(0)
+        texto = bruto.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        texto = bruto.decode("latin-1")
+    # Títulos podem ter menos células que o cabeçalho.
+    linhas = texto.splitlines()[:50]
+    sep = max((";", ",", "\t", "|"), key=lambda s: sum(s in l for l in linhas))
+    dados = []
+    for linha in csv.reader(io.StringIO(texto), delimiter=sep, strict=True):
+        if len(dados) >= 10000:
+            raise ImportacaoDeclaracaoErro("Divida o arquivo em até 10.000 linhas por envio.")
+        dados.append(linha)
+    if len(dados) * max(map(len, dados), default=0) > 2_000_000:
+        raise ImportacaoDeclaracaoErro("Planilha muito grande. Divida o arquivo em lotes menores.")
+    return pd.DataFrame(dados, dtype=object)
+
+
+def abrir_planilha(arquivo):
+    extensao = Path(arquivo.name).suffix.lower()
+    if extensao not in {".xls", ".xlsx", ".csv"}:
+        raise ImportacaoDeclaracaoErro("Formato não permitido. Envie um arquivo .xls, .xlsx ou .csv.")
+    if getattr(arquivo, "size", 0) > 10 * 1024 * 1024:
+        raise ImportacaoDeclaracaoErro("O arquivo deve ter no máximo 10 MB.")
+    arquivo.seek(0)
+    try:
         if extensao == ".csv":
-            try:
-                df = pd.read_csv(
-                    arquivo,
-                    header=None,
-                    dtype=object,
-                    sep=None,
-                    engine="python",
-                    encoding="utf-8-sig",
-                )
-            except UnicodeDecodeError:
-                arquivo.seek(0)
-                df = pd.read_csv(
-                    arquivo,
-                    header=None,
-                    dtype=object,
-                    sep=None,
-                    engine="python",
-                    encoding="latin-1",
-                )
+            df = _csv(arquivo)
         else:
-            engine = "xlrd" if extensao == ".xls" else "openpyxl"
-            df = pd.read_excel(
-                arquivo,
-                header=None,
-                dtype=object,
-                engine=engine,
-            )
+            df = pd.read_excel(arquivo, header=None, dtype=object, keep_default_na=False,
+                               nrows=10001, engine="xlrd" if extensao == ".xls" else "openpyxl")
+    except ImportacaoDeclaracaoErro:
+        raise
     except Exception as exc:
         raise ImportacaoDeclaracaoErro(
-            "Não foi possível ler a planilha. Verifique se o arquivo não está corrompido."
+            f"Não foi possível ler o arquivo {extensao}. Confira o formato, a proteção e a integridade."
         ) from exc
-
     if df.empty:
         raise ImportacaoDeclaracaoErro("A planilha está vazia.")
-
     if len(df.index) > 10000:
-        raise ImportacaoDeclaracaoErro(
-            "A planilha possui mais de 10.000 linhas e não pode ser importada de uma só vez."
-        )
+        raise ImportacaoDeclaracaoErro("Divida o arquivo em até 10.000 linhas por envio.")
+    i = encontrar_linha_cabecalho(df)
+    headers = [texto_celula(v) for v in df.iloc[i]]
+    return headers, df.iloc[i + 1:]
 
-    header_idx = encontrar_linha_cabecalho(df)
-    headers = [normalizar_cabecalho(v) for v in df.iloc[header_idx].tolist()]
-    mapa = mapear_colunas(headers)
 
+def registros_planilha(headers, linhas, escolhas=None):
+    mapa = mapear_colunas(headers, escolhas)
     registros = []
-    ignoradas = 0
-    telefones_duplicados = 0
-
-    for _, row in df.iloc[header_idx + 1 :].iterrows():
-        nome = _valor_linha(row, mapa["nome"])
-        if not nome:
-            if any(texto_celula(v) for v in row.tolist()):
-                ignoradas += 1
+    duplicados = 0
+    for indice, *row in linhas.itertuples(name=None):
+        if not any(texto_celula(v) for v in row):
             continue
-
-        telefones_por_tipo = {}
+        dados = {"linha": indice + 1, "telefones": {}, "erros": []}
+        for chave, (campo, rotulo) in CAMPOS.items():
+            valor = _valor_linha(row, mapa[chave])
+            if chave == "nascimento":
+                valor = converter_data(row[mapa[chave]])
+            elif chave.startswith("cpf_") and valor:
+                if not re.fullmatch(r"[0-9]{10,11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}", valor):
+                    dados["erros"].append(f"{rotulo} inválido.")
+                valor = normalizar_cpf(valor)
+            dados[campo] = valor
         for tipo, indices in mapa["telefones"].items():
-            valores = [_valor_linha(row, indice) for indice in indices]
-            unicos, duplicados = deduplicar_telefones(valores)
-            telefones_por_tipo[tipo] = unicos
-            telefones_duplicados += duplicados
-
-        nascimento_raw = (
-            row.iloc[mapa["nascimento"]]
-            if mapa["nascimento"] is not None and mapa["nascimento"] < len(row)
-            else None
-        )
-
-        registros.append(
-            {
-                "nomeDoAluno": nome,
-                "nomeMae": _valor_linha(row, mapa["mae"]),
-                "cpfMae": normalizar_cpf(_valor_linha(row, mapa["cpf_mae"])),
-                "nomePai": _valor_linha(row, mapa["pai"]),
-                "cpfPai": normalizar_cpf(_valor_linha(row, mapa["cpf_pai"])),
-                "nomeResponsavel": _valor_linha(row, mapa["responsavel"]),
-                "cpfResponsavel": normalizar_cpf(_valor_linha(row, mapa["cpf_responsavel"])),
-                "cpfDoAluno": normalizar_cpf(_valor_linha(row, mapa["cpf_aluno"])),
-                "dataNascimentoAluno": converter_data(nascimento_raw),
-                "natularidadeAluno": _valor_linha(row, mapa["naturalidade"]),
-                "nacionaliadeAluno": _valor_linha(row, mapa["nacionalidade"]),
-                "ufAluno": _valor_linha(row, mapa["uf"]),
-                "sexoDoAluno": _valor_linha(row, mapa["sexo"]),
-                "turmaDoAluno": _valor_linha(row, mapa["turma"]),
-                "telefones": telefones_por_tipo,
-            }
-        )
-
+            valores = [_valor_linha(row, i) for i in indices]
+            for valor in valores:
+                if valor and (not re.fullmatch(r"[\d\s().+-]+", valor)
+                              or len(normalizar_numero_telefone(valor)) not in (8, 9, 10, 11)):
+                    dados["erros"].append(f"Telefone inválido ({tipo}). Use um número por coluna.")
+            unicos, repetidos = deduplicar_telefones(valores)
+            dados["telefones"][tipo] = unicos
+            duplicados += repetidos
+        registros.append(dados)
     if not registros:
-        raise ImportacaoDeclaracaoErro(
-            "Nenhum aluno válido foi encontrado depois da linha de cabeçalho."
-        )
+        raise ImportacaoDeclaracaoErro("Não há linhas de alunos depois do cabeçalho.")
+    return {"registros": registros, "telefones_duplicados": duplicados, "cabecalhos": headers}
 
-    return {
-        "registros": registros,
-        "ignoradas": ignoradas,
-        "telefones_duplicados": telefones_duplicados,
-        "cabecalhos": headers,
-    }
+
+def ler_planilha(arquivo, escolhas=None):
+    return registros_planilha(*abrir_planilha(arquivo), escolhas)

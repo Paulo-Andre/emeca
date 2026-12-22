@@ -88,7 +88,11 @@ class ImportacaoDeclaracoesTests(TestCase):
             content_type="application/vnd.ms-excel",
         )
 
-        resultado = ler_planilha(arquivo)
+        from .importacao_declaracoes import sugerir
+        escolhas = sugerir(read_excel.return_value.iloc[2])
+        self.assertEqual([escolhas[i] for i in (1, 2, 8)], ["?", "?", "?"])
+        escolhas[1], escolhas[2], escolhas[8] = "mae", "pai", "tel_responsavel"
+        resultado = ler_planilha(arquivo, escolhas)
 
         read_excel.assert_called_once()
         self.assertEqual(read_excel.call_args.kwargs["engine"], "xlrd")
@@ -123,16 +127,18 @@ class ImportacaoDeclaracoesTests(TestCase):
     @patch("usuarioSec.importacao_declaracoes.pd.read_excel")
     def test_importacao_salva_um_telefone_por_responsavel_sem_duplicar(self, read_excel):
         read_excel.return_value = self._planilha_modelo_antigo()
-        arquivo = SimpleUploadedFile(
-            "declarao (1).xls",
-            b"conteudo-xls-simulado",
-            content_type="application/vnd.ms-excel",
-        )
-
-        response = self.client.post(
-            reverse("importar_alunos"),
-            {"arquivo": arquivo},
-        )
+        from .test_reconciliar_cpfs_declaracoes import _gerar_cpf
+        from .importacao_declaracoes import normalizar_cpf
+        cpfs = [_gerar_cpf(n) for n in ("529982247", "123456789", "987654321")]
+        read_excel.return_value.iloc[3, 16:19] = cpfs
+        url = reverse("importar_alunos")
+        r = self.client.post(url, {"arquivo": SimpleUploadedFile("antigo.xls", b"teste")})
+        colunas = {f'col_{c["indice"]}': c["valor"] for c in r.context["colunas"]}
+        colunas.update(col_1="mae", col_2="pai", col_8="tel_responsavel")
+        r = self.client.post(url, {"acao": "mapear", "token": r.context["token"], **colunas})
+        self.assertFalse(declaracao.objects.exists())
+        with patch("usuarioSec.importacao_cpfs_web._fazer_backup"):
+            response = self.client.post(url, {"acao": "confirmar", "token": r.context["token"]})
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(declaracao.objects.count(), 1)
@@ -142,9 +148,9 @@ class ImportacaoDeclaracoesTests(TestCase):
         self.assertEqual(aluno.nomeMae, "Maria Teste")
         self.assertEqual(aluno.nomePai, "João Teste")
         self.assertEqual(aluno.nomeResponsavel, "Maria Responsável")
-        self.assertEqual(aluno.cpfPai, "111.222.333-44")
-        self.assertEqual(aluno.cpfMae, "555.666.777-88")
-        self.assertEqual(aluno.cpfResponsavel, "999.888.777-66")
+        self.assertEqual(aluno.cpfPai, normalizar_cpf(cpfs[0]))
+        self.assertEqual(aluno.cpfMae, normalizar_cpf(cpfs[1]))
+        self.assertEqual(aluno.cpfResponsavel, normalizar_cpf(cpfs[2]))
 
         responsavel = list(
             aluno.telefones.filter(tipo="RESPONSAVEL").values_list("telefone", flat=True)
@@ -166,7 +172,6 @@ class ImportacaoDeclaracoesTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, ".xls")
-        self.assertContains(response, 'accept=".xls,.xlsx"')
         self.assertContains(response, '".xls,.xlsx,.csv"')
         self.assertContains(response, 'value="novos"')
         self.assertContains(response, "Telefones repetidos")

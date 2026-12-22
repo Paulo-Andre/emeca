@@ -14,9 +14,7 @@ import re
 from datetime import date, datetime
 from .models import declaracao, TelefoneDeclaracao
 from .importacao_declaracoes import (
-    ImportacaoDeclaracaoErro,
     deduplicar_telefones,
-    ler_planilha,
     normalizar_cpf,
 )
 from django.http import JsonResponse
@@ -305,99 +303,10 @@ def comparecimento(request):
     return render(request, "declaracoes/comparecimento.html")
 def telaDeclaracao(request):
     return render(request, "declaracoes/telaDeclaracao.html")
-@usuario_administrador
 def importar_alunos(request):
-    if request.method == "POST":
-        arquivo = request.FILES.get("arquivo")
+    from .importacao_cpfs_web import importar
+    return importar(request)
 
-        if not arquivo:
-            messages.error(request, "Selecione um arquivo!")
-            return redirect("importar_alunos")
-
-        try:
-            resultado = ler_planilha(arquivo)
-        except ImportacaoDeclaracaoErro as exc:
-            messages.error(request, str(exc))
-            return redirect("importar_alunos")
-
-        importados = 0
-        telefones_salvos = 0
-        boletins_religados = 0
-        boletins_pendentes = 0
-        aviso_vinculacao = False
-
-        try:
-            with transaction.atomic():
-                for dados in resultado["registros"]:
-                    telefones = dados.pop("telefones", {})
-                    aluno = declaracao.objects.create(**dados)
-                    importados += 1
-
-                    registros_telefone = []
-                    for tipo, numeros in telefones.items():
-                        for numero in numeros:
-                            registros_telefone.append(
-                                TelefoneDeclaracao(
-                                    declaracao=aluno,
-                                    tipo=tipo,
-                                    telefone=numero,
-                                )
-                            )
-
-                    if registros_telefone:
-                        TelefoneDeclaracao.objects.bulk_create(
-                            registros_telefone,
-                            ignore_conflicts=True,
-                        )
-                        telefones_salvos += len(registros_telefone)
-                # A importação cadastral deve concluir mesmo se a rotina
-                # de associação dos boletins apresentar erro inesperado.
-                # Um savepoint isola a associação, sem comprometer CPFs.
-                try:
-                    with transaction.atomic():
-                        from site_publico.boletim_services import religar_boletins_apos_importar_declaracoes
-                        boletins_religados, boletins_pendentes = religar_boletins_apos_importar_declaracoes()
-                except Exception:
-                    import logging
-                    logging.getLogger(__name__).exception(
-                        "Falha ao religar boletins após importar Declarações; "
-                        "cadastros da planilha foram preservados."
-                    )
-                    aviso_vinculacao = True
-        except Exception:
-            messages.error(
-                request,
-                "Não foi possível concluir a importação. Nenhum dado foi alterado.",
-            )
-            return redirect("importar_alunos")
-
-        resumo = (
-            f"{importados} aluno{'s' if importados != 1 else ''} importado"
-            f"{'s' if importados != 1 else ''} com sucesso."
-        )
-        if telefones_salvos:
-            resumo += f" {telefones_salvos} telefone{'s' if telefones_salvos != 1 else ''} associado{'s' if telefones_salvos != 1 else ''} aos responsáveis."
-        if resultado["telefones_duplicados"]:
-            total = resultado["telefones_duplicados"]
-            resumo += f" {total} telefone{'s' if total != 1 else ''} duplicado{'s' if total != 1 else ''} foi{'ram' if total != 1 else ''} ignorado{'s' if total != 1 else ''}."
-        if resultado["ignoradas"]:
-            resumo += f" {resultado['ignoradas']} linha{'s' if resultado['ignoradas'] != 1 else ''} sem aluno foi{'ram' if resultado['ignoradas'] != 1 else ''} ignorada{'s' if resultado['ignoradas'] != 1 else ''}."
-
-        resumo += (
-            f" Boletins vinculados automaticamente: {boletins_religados}."
-            f" Boletins pendentes de conferência: {boletins_pendentes}."
-            " Nenhuma nota ou falta foi alterada."
-        )
-        if aviso_vinculacao:
-            messages.warning(
-                request,
-                "Declarações importadas, mas a vinculação automática com "
-                "boletins não pôde ser concluída. Notas e faltas permanecem intactas."
-            )
-        messages.success(request, resumo)
-        return redirect("importar_alunos")
-
-    return render(request, "declaracoes/importardados.html")
 
 def buscar_dados_declaracao(request):
     valor = request.POST.get("busca")
