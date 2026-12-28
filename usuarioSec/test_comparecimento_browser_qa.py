@@ -1,3 +1,4 @@
+from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.urls import reverse
@@ -30,5 +31,6 @@ class ComparecimentoBrowserQA(StaticLiveServerTestCase):
    name.fill('CONVIDADO TESTE');assert name.input_value()=='CONVIDADO TESTE'
    start=page.locator(f'#horarioin-{a.pk}').bounding_box();end=page.locator(f'#horariofim-{a.pk}').bounding_box()
    assert abs(start['y']-end['y'])<3
-   page.screenshot(path='/app/qa_screens/comparecimento-mobile.png',full_page=True)
+   Path('qa_screens').mkdir(exist_ok=True)
+   page.screenshot(path='qa_screens/comparecimento-mobile.png',full_page=True)
    ctx.close();b.close()
