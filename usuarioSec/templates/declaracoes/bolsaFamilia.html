@@ -282,7 +282,7 @@ body {
     </table> -->  
     
      <div class="content-text final">
-      O(A) aluno(a) acima identificado(a) <u><strong>{{ situacao|default:'Matriculado' }}</strong></u>{% if serie %} no <u><strong>{{ serie|upper }} do Ensino Fundamental</strong></u>{% endif %}{% if ano %}, no ano letivo de <u><strong>{{ ano }}</strong></u>{% endif %}.{% if observacoes %}<br><strong>Observações:</strong> {{ observacoes }}{% endif %}
+      O(A) aluno(a) acima identificado(a) <u><strong>{{ frase_situacao }}</strong> do Ensino Fundamental</u>{% if ano %}, no ano letivo de <u><strong>{{ ano }}</strong></u>{% endif %}.{% if observacoes %}<br><strong>Observações:</strong> {{ observacoes }}{% endif %}
     </div>
 
 

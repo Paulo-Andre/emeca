@@ -65,6 +65,25 @@ class ImpressaoDeclaracoesTestes(TestCase):
         self.assertIn("série cursada", json.loads(resposta.content)["mensagem"])
 
     @patch("usuarioSec.views.render")
+    def test_regencia_escolar_conforme_situacao(self, renderizar):
+        esperadas = {
+            "Concluiu": "Concluiu o 5º ano",
+            "Cursou": "Cursou o 5º ano",
+            "Cursando": "Está cursando o 5º ano",
+            "Matriculado": "Está matriculado(a) no 5º ano",
+            "Aprovado": "Foi aprovado(a) no 5º ano",
+            "Retido": "Foi retido(a) no 5º ano",
+            "Apto a cursar": "Está apto(a) a ingressar no 6º ano",
+            "Transferido": "Foi transferido(a) do 5º ano",
+        }
+        for situacao, frase in esperadas.items():
+            with self.subTest(situacao=situacao):
+                dados = {**self.dados, "tipo": "Escolaridade", "situacao": situacao}
+                request = self.factory.post("/imprimirDeclaracao/1/", {"dados": json.dumps(dados)})
+                imprimirDeclaracao(request, 1)
+                self.assertEqual(renderizar.call_args.args[2]["frase_situacao"], frase)
+
+    @patch("usuarioSec.views.render")
     def test_json_antigo_continua_compativel(self, renderizar):
         request = self.factory.post("/imprimirDeclaracao/1/",
                                     data=json.dumps(self.dados),
