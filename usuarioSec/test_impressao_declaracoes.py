@@ -116,3 +116,22 @@ class ImpressaoDeclaracoesTestes(TestCase):
                 imprimirDeclaracao(req, 1)
                 self.assertEqual(renderizar.call_args.args[2]["serie_apta"], esperada)
 
+    @patch("usuarioSec.views.render")
+    def test_comparecimento_respeita_vinculo_sem_assumir_responsavel_legal(self, renderizar):
+        for vinculo, nome, frase in (("PAI", "Paulo de Exemplo", "o pai Paulo de Exemplo"), ("MAE", "Maria de Exemplo", "a mãe Maria de Exemplo"),
+                               ("RESPONSAVEL", "Joana de Exemplo", "o(a) responsável Joana de Exemplo"),
+                               ("OUTRO", "Pessoa Convidada de Exemplo", "Pessoa Convidada de Exemplo")):
+            with self.subTest(vinculo=vinculo):
+                dados = {"tipo": "Comparecimento", "nome": "ALUNO FICTICIO", "nasc": "2015-01-02",
+                         "responsavel": nome,
+                         "vinculo": vinculo, "datareuniao": "2026-12-28", "horarioin": "09:00", "horariofim": "10:00"}
+                request = self.factory.post("/imprimirDeclaracao/1/", {"dados": json.dumps(dados)})
+                imprimirDeclaracao(request, 1)
+                self.assertEqual(renderizar.call_args.args[1], "declaracoes/comparecimento.html")
+                self.assertEqual(renderizar.call_args.args[2]["frase_comparecimento"], frase)
+
+    def test_comparecimento_exige_nome_de_quem_foi(self):
+        dados = {"tipo": "Comparecimento", "nome": "ALUNO FICTICIO", "vinculo": "OUTRO", "datareuniao": "2026-12-28"}
+        response = imprimirDeclaracao(self.factory.post("/imprimirDeclaracao/1/", {"dados": json.dumps(dados)}), 1)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("nome da pessoa", json.loads(response.content)["mensagem"])
