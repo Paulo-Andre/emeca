@@ -402,10 +402,23 @@ def imprimirDeclaracao(request, id):
     serie_apta = normalizar_serie(data.get("serieApta") or data.get("anoCursa"))
     ano_letivo = normalizar_ano(data.get("ano"))
     ano_ingresso = normalizar_ano(data.get("anoIngresso"))
-    situacao = str(data.get("situacao") or "Matriculado").strip().title()
-    situacoes = {"Matriculado", "Cursando", "Cursou", "Concluiu", "Aprovado", "Retido", "Apto a cursar", "Transferido"}
-    if situacao not in situacoes:
+    situacoes = {"matriculado": "Matriculado", "cursando": "Cursando", "cursou": "Cursou",
+                 "concluiu": "Concluiu", "aprovado": "Aprovado", "retido": "Retido",
+                 "apto a cursar": "Apto a cursar", "transferido": "Transferido"}
+    chave_situacao = " ".join(str(data.get("situacao") or "Matriculado").strip().casefold().split())
+    situacao = situacoes.get(chave_situacao)
+    if not situacao:
         return JsonResponse({"status": "erro", "mensagem": "Situação escolar inválida."}, status=400)
+    frases_situacao = {
+        "Concluiu": f"Concluiu o {serie_cursada}",
+        "Cursou": f"Cursou o {serie_cursada}",
+        "Cursando": f"Está cursando o {serie_cursada}",
+        "Matriculado": f"Está matriculado(a) no {serie_cursada}",
+        "Aprovado": f"Foi aprovado(a) no {serie_cursada}",
+        "Retido": f"Foi retido(a) no {serie_cursada}",
+        "Apto a cursar": f"Está apto(a) a ingressar no {serie_apta or serie_cursada}",
+        "Transferido": f"Foi transferido(a) do {serie_cursada}",
+    }
     obrigatorios = [("nome", "nome completo")]
     if tipo in {"Escolaridade", "Empresa", "Bolsa Família", "Transferência"}:
         obrigatorios.extend([("serie", "série cursada"), ("ano", "ano letivo")])
@@ -427,6 +440,7 @@ def imprimirDeclaracao(request, id):
         "responsavel": data.get("responsavel"),
         "ano": ano_letivo,
         "situacao": situacao,
+        "frase_situacao": frases_situacao[situacao],
         "observacoes": str(data.get("observacoes") or "").strip(),
         "turma": str(data.get("turma") or "").strip(),
         "data_emissao": converter("dataEmissao", "%Y-%m-%d"),
