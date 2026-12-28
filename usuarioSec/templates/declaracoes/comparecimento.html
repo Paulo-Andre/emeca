@@ -271,7 +271,7 @@ body {
     </table> -->  
     
      <div class="content-text final">
-        {% if vinculo == "OUTRO" %}O atendimento para tratar de assuntos relacionados ao estudante ocorreu nesta instituição de ensino no dia{% else %}Compareceu a esta instituição de ensino no dia{% endif %} <strong><u>{{ datareuniao|date:"d \d\e F \d\e Y" }}</u></strong>, no período das <strong><u>{{ horarioin|time:"H:i" }} às {{ horariofim|time:"H:i" }}</u></strong>.
+        {% if vinculo == "OUTRO" %}O atendimento para tratar de assuntos relacionados ao estudante ocorreu nesta instituição de ensino no dia{% else %}Compareceu a esta instituição de ensino no dia{% endif %} <strong><u>{{ datareuniao|date:"d \\d\\e F \\d\\e Y" }}</u></strong>, no período das <strong><u>{{ horarioin|time:"H:i" }} às {{ horariofim|time:"H:i" }}</u></strong>.
     </div>
 
 
