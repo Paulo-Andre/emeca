@@ -3,6 +3,9 @@ import json
 from unittest.mock import patch
 
 from django.test import RequestFactory, TestCase
+from django.template.loader import get_template
+from django.utils.html import strip_tags
+from datetime import date, time
 
 from usuarioSec.views import imprimirDeclaracao, normalizar_serie
 
@@ -118,9 +121,8 @@ class ImpressaoDeclaracoesTestes(TestCase):
 
     @patch("usuarioSec.views.render")
     def test_comparecimento_respeita_vinculo_sem_assumir_responsavel_legal(self, renderizar):
-        for vinculo, nome, frase in (("PAI", "Paulo de Exemplo", "o pai Paulo de Exemplo"), ("MAE", "Maria de Exemplo", "a mãe Maria de Exemplo"),
-                               ("RESPONSAVEL", "Joana de Exemplo", "o(a) responsável Joana de Exemplo"),
-                               ("OUTRO", "Pessoa Convidada de Exemplo", "Pessoa Convidada de Exemplo")):
+        for vinculo, nome in (("PAI", "Paulo de Exemplo"), ("MAE", "Maria de Exemplo"),
+                               ("RESPONSAVEL", "Joana de Exemplo"), ("OUTRO", "Pessoa Convidada de Exemplo")):
             with self.subTest(vinculo=vinculo):
                 dados = {"tipo": "Comparecimento", "nome": "ALUNO FICTICIO", "nasc": "2015-01-02",
                          "responsavel": nome,
@@ -128,7 +130,30 @@ class ImpressaoDeclaracoesTestes(TestCase):
                 request = self.factory.post("/imprimirDeclaracao/1/", {"dados": json.dumps(dados)})
                 imprimirDeclaracao(request, 1)
                 self.assertEqual(renderizar.call_args.args[1], "declaracoes/comparecimento.html")
-                self.assertEqual(renderizar.call_args.args[2]["frase_comparecimento"], frase)
+                self.assertEqual(renderizar.call_args.args[2]["frase_comparecimento"], nome)
+
+
+    def test_texto_impresso_usa_vinculo_generico_e_frase_da_data(self):
+        contexto = {"nome": "ALUNO FICTICIO", "nasc": "02 / 01 / 2015", "frase_comparecimento": "Maria de Exemplo",
+                    "vinculo": "MAE", "datareuniao": date(2026, 12, 28), "horarioin": time(9, 0), "horariofim": time(10, 0),
+                    "assinatura": False, "carimbo": False, "data_emissao": date(2026, 12, 28), "data_atual": date(2026, 12, 28)}
+        texto = strip_tags(get_template("declaracoes/comparecimento.html").render(contexto))
+        self.assertIn("Maria de Exemplo, responsável pelo(a) estudante abaixo identificado(a):", texto)
+        self.assertIn("Compareceu a esta instituição de ensino no dia", texto)
+        self.assertIn("no período das", texto)
+        self.assertNotIn("acompanhando o(a) aluno(a)", texto)
+        self.assertNotIn("responsável legal", texto)
+
+    def test_outro_tem_texto_neutro_sem_presumir_responsabilidade(self):
+        contexto = {"nome": "ALUNO FICTICIO", "nasc": "02 / 01 / 2015", "frase_comparecimento": "Pessoa Convidada",
+                    "vinculo": "OUTRO", "datareuniao": date(2026, 12, 28), "horarioin": time(9, 0), "horariofim": time(10, 0),
+                    "assinatura": False, "carimbo": False, "data_emissao": date(2026, 12, 28), "data_atual": date(2026, 12, 28)}
+        texto = strip_tags(get_template("declaracoes/comparecimento.html").render(contexto))
+        self.assertIn("Pessoa Convidada compareceu para tratar de assuntos relacionados ao estudante abaixo identificado(a):", texto)
+        self.assertIn("O atendimento para tratar de assuntos relacionados ao estudante ocorreu nesta instituição de ensino no dia", texto)
+        self.assertNotIn("responsável pelo(a) estudante", texto)
+        self.assertNotIn("responsável legal", texto)
+        self.assertNotIn("acompanhando o(a) aluno(a)", texto)
 
     def test_comparecimento_exige_nome_de_quem_foi(self):
         dados = {"tipo": "Comparecimento", "nome": "ALUNO FICTICIO", "vinculo": "OUTRO", "datareuniao": "2026-12-28"}
