@@ -107,3 +107,12 @@ class ImpressaoDeclaracoesTestes(TestCase):
             with self.subTest(tipo=tipo):
                 request = self.factory.post("/imprimirDeclaracao/1/", {"dados": json.dumps({"tipo": tipo})})
                 self.assertEqual(imprimirDeclaracao(request, 1).status_code, 400)
+    @patch("usuarioSec.views.render")
+    def test_serie_apta_selecionada_e_normalizada_sem_sobrescrita(self, renderizar):
+        for escolhida, esperada in (("1", "1º ano"), ("5", "5º ano"), ("9", "9º ano")):
+            with self.subTest(escolhida=escolhida):
+                dados = {**self.dados, "tipo": "Transferência", "serieApta": escolhida}
+                req = self.factory.post("/imprimirDeclaracao/1/", {"dados": json.dumps(dados)})
+                imprimirDeclaracao(req, 1)
+                self.assertEqual(renderizar.call_args.args[2]["serie_apta"], esperada)
+
