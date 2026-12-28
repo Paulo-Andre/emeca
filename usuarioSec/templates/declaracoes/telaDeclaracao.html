@@ -878,7 +878,11 @@
                       <input type="text" id="ano-{{ aluno.id }}" value="" inputmode="numeric" maxlength="4" placeholder="Ex.: 2026">
                     </div>
                     <div class="input-group campo-extra extra-transferencia-{{aluno.id}}">
-                      <label>Série apta a cursar:</label><input type="text" id="serieApta-{{ aluno.id }}" placeholder="Ex.: 6º ano">
+                      <label for="serieApta-{{ aluno.id }}">Série apta a cursar:</label>
+                      <select id="serieApta-{{ aluno.id }}">
+                        <option value="">Selecione a série</option>
+                        {% for numero in "123456789" %}<option value="{{ numero }}">{{ numero }}º ano</option>{% endfor %}
+                      </select>
                     </div>
                     <div class="input-group campo-extra extra-transferencia-{{aluno.id}}">
                       <label>Ano letivo de ingresso:</label><input type="text" id="anoIngresso-{{ aluno.id }}" inputmode="numeric" maxlength="4" placeholder="Ex.: 2027">
@@ -977,6 +981,12 @@
         }
         if (tipo === 'Transferência') {
           formRow.querySelectorAll('.extra-transferencia-' + id).forEach(el => el.style.display = 'flex');
+          const serieApta = formRow.querySelector('#serieApta-' + id);
+          if (!serieApta.dataset.suggestionApplied) {
+            const atual = Number((formRow.querySelector('#serie-' + id).value.match(/\d{1,2}/) || [])[0]);
+            if (atual >= 1 && atual < 9) serieApta.value = String(atual + 1);
+            serieApta.dataset.suggestionApplied = 'true';
+          }
         }
       }
 
