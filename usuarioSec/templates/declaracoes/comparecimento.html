@@ -232,7 +232,7 @@ body {
 
     <!-- TEXTO -->
     <div class="content-text">
-        Declaramos, para os devidos fins, que <strong><u>{{ frase_comparecimento }}</u></strong> compareceu nesta instituição acompanhando o(a) aluno(a) abaixo identificado(a),
+        Declaramos, para os devidos fins, que <strong><u>{{ frase_comparecimento }}</u></strong>{% if vinculo == "OUTRO" %} compareceu para tratar de assuntos relacionados ao estudante abaixo identificado(a):{% else %}, responsável pelo(a) estudante abaixo identificado(a):{% endif %}
     </div>
 
     <!-- DADOS -->
@@ -271,8 +271,7 @@ body {
     </table> -->  
     
      <div class="content-text final">
-        participou de atendimento nesta instituição de ensino no dia <strong><u>{{ datareuniao|date:"d \\d\\e F \\d\\e Y" }}</u></strong>, 
-no período das <strong><u>{{ horarioin|time:"H:i" }} às {{ horariofim|time:"H:i" }}</u></strong>.
+        {% if vinculo == "OUTRO" %}O atendimento para tratar de assuntos relacionados ao estudante ocorreu nesta instituição de ensino no dia{% else %}Compareceu a esta instituição de ensino no dia{% endif %} <strong><u>{{ datareuniao|date:"d \\d\\e F \\d\\e Y" }}</u></strong>, no período das <strong><u>{{ horarioin|time:"H:i" }} às {{ horariofim|time:"H:i" }}</u></strong>.
     </div>
 
 
