@@ -426,6 +426,17 @@ def imprimirDeclaracao(request, id):
     if faltantes:
         return JsonResponse({"status": "erro", "mensagem": "Preencha " + ", ".join(faltantes) + " antes de imprimir."}, status=400)
 
+    vinculos = {"PAI": "o pai", "MAE": "a mãe", "RESPONSAVEL": "o(a) responsável"}
+    vinculo = str(data.get("vinculo") or "OUTRO").upper()
+    if vinculo not in {"PAI", "MAE", "RESPONSAVEL", "OUTRO"}:
+        return JsonResponse({"status": "erro", "mensagem": "Selecione quem compareceu."}, status=400)
+    nome_compareceu = str(data.get("responsavel") or "").strip()
+    if tipo == "Comparecimento" and not nome_compareceu:
+        return JsonResponse({"status": "erro", "mensagem": "Informe o nome da pessoa que compareceu."}, status=400)
+    if tipo == "Comparecimento" and not reuniao:
+        return JsonResponse({"status": "erro", "mensagem": "Informe a data do comparecimento."}, status=400)
+    frase_comparecimento = (f"{vinculos[vinculo]} {nome_compareceu}" if vinculo in vinculos else nome_compareceu)
+
     contexto = {
         "nome": data.get("nome"),
         "nasc": nascimento.strftime("%d / %m / %Y") if nascimento else "",
@@ -438,6 +449,8 @@ def imprimirDeclaracao(request, id):
         "anoCursa": serie_apta,
         "ano_ingresso": ano_ingresso,
         "responsavel": data.get("responsavel"),
+        "vinculo": vinculo,
+        "frase_comparecimento": frase_comparecimento,
         "ano": ano_letivo,
         "situacao": situacao,
         "frase_situacao": frases_situacao[situacao],

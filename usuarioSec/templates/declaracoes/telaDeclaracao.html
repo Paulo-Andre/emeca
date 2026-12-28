@@ -865,39 +865,39 @@
                       <label>Data de Nascimento:</label>
                       <input type="date" id="nasc-{{ aluno.id }}" value="{{aluno.dataNascimentoAluno|date:'Y-m-d' }}">
                     </div>
-                    <div class="input-group">
+                    <div class="input-group campo-nao-comparecimento">
                       <label>Naturalidade:</label>
                       <input type="text" id="natur-{{ aluno.id }}" value="{{ aluno.natularidadeAluno|default_if_none:'' }}">
                     </div>
-                    <div class="input-group">
+                    <div class="input-group campo-nao-comparecimento">
                       <label>Série cursada:</label>
                       <input type="text" id="serie-{{ aluno.id }}" value="{{ aluno.turmaDoAluno|default_if_none:'' }}" placeholder="Ex.: 5º ano">
                     </div>
-                    <div class="input-group">
+                    <div class="input-group campo-nao-comparecimento">
                       <label>Ano letivo cursado:</label>
                       <input type="text" id="ano-{{ aluno.id }}" value="" inputmode="numeric" maxlength="4" placeholder="Ex.: 2026">
                     </div>
-                    <div class="input-group campo-extra extra-transferencia-{{aluno.id}}">
+                    <div class="input-group campo-nao-comparecimento campo-extra extra-transferencia-{{aluno.id}}">
                       <label for="serieApta-{{ aluno.id }}">Série apta a cursar:</label>
                       <select id="serieApta-{{ aluno.id }}">
                         <option value="">Selecione a série</option>
                         {% for numero in "123456789" %}<option value="{{ numero }}">{{ numero }}º ano</option>{% endfor %}
                       </select>
                     </div>
-                    <div class="input-group campo-extra extra-transferencia-{{aluno.id}}">
+                    <div class="input-group campo-nao-comparecimento campo-extra extra-transferencia-{{aluno.id}}">
                       <label>Ano letivo de ingresso:</label><input type="text" id="anoIngresso-{{ aluno.id }}" inputmode="numeric" maxlength="4" placeholder="Ex.: 2027">
                     </div>
-                    <div class="input-group">
+                    <div class="input-group campo-nao-comparecimento">
                       <label>Situação escolar:</label>
                       <select id="situacao-{{ aluno.id }}"><option>Matriculado</option><option>Cursando</option><option>Cursou</option><option>Concluiu</option><option>Aprovado</option><option>Retido</option><option>Apto a cursar</option><option>Transferido</option></select>
                     </div>
                     <div class="input-group"><label>Data de emissão:</label><input type="date" id="dataEmissao-{{ aluno.id }}"></div>
-                    <div class="input-group full-width"><label>Observações:</label><textarea id="observacoes-{{ aluno.id }}" rows="2"></textarea></div>
-                    <div class="input-group half-width">
+                    <div class="input-group campo-nao-comparecimento full-width"><label>Observações:</label><textarea id="observacoes-{{ aluno.id }}" rows="2"></textarea></div>
+                    <div class="input-group campo-nao-comparecimento half-width">
                       <label>Mãe:</label>
                       <input type="text" id="mae-{{ aluno.id }}" value="{{ aluno.nomeMae|default_if_none:'' }}">
                     </div>
-                    <div class="input-group half-width">
+                    <div class="input-group campo-nao-comparecimento half-width">
                       <label>Pai:</label>
                       <input type="text" id="pai-{{ aluno.id }}" value="{{ aluno.nomePai|default_if_none:'' }}">
                     </div>
@@ -916,15 +916,22 @@
 </div>
                     
                     
-                    <div class="input-group campo-extra extra-comparecimento-{{aluno.id}} full-width">
-                      <label>Responsável que Compareceu:</label>
-                      <input type="text" id="resp-{{ aluno.id }}" placeholder="Nome do responsável">
-                      <label>Data que Compareceu:</label>
-                      <input type="date" id="data-{{ aluno.id }}" placeholder="Data que Compareceu">
-                      <label>Horário que Compareceu:</label>
-                      <input type="time" id="horarioin-{{ aluno.id }}" placeholder="Horario que Compareceu">
-                      <label>Horário que terminou:</label>
-                      <input type="time" id="horariofim-{{ aluno.id }}" placeholder="Horario que Compareceu">
+                    <div class="input-group campo-extra extra-comparecimento-{{aluno.id}} full-width comparecimento-fields">
+                      <label for="vinculo-{{ aluno.id }}">Pessoa que compareceu:</label>
+                      <select id="vinculo-{{ aluno.id }}">
+                        <option value="PAI" data-nome="{{ aluno.nomePai|default_if_none:''|escape }}">Pai</option>
+                        <option value="MAE" data-nome="{{ aluno.nomeMae|default_if_none:''|escape }}">Mãe</option>
+                        <option value="RESPONSAVEL" data-nome="{{ aluno.nomeResponsavel|default_if_none:''|escape }}">Responsável</option>
+                        <option value="OUTRO">Outro</option>
+                      </select>
+                      <label for="resp-{{ aluno.id }}" id="rotulo-pessoa-{{ aluno.id }}">Nome da pessoa:</label>
+                      <input type="text" id="resp-{{ aluno.id }}" autocomplete="name">
+                      <label for="data-{{ aluno.id }}">Data do comparecimento:</label>
+                      <input type="date" id="data-{{ aluno.id }}">
+                      <div class="comparecimento-horarios">
+                        <div><label for="horarioin-{{ aluno.id }}">Horário de início:</label><input type="time" id="horarioin-{{ aluno.id }}"></div>
+                        <div><label for="horariofim-{{ aluno.id }}">Horário de término:</label><input type="time" id="horariofim-{{ aluno.id }}"></div>
+                      </div>
                     </div>
                     
                   </div>
@@ -955,6 +962,13 @@
       </div>
     </main>
 
+    <style>
+      .comparecimento-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; align-items: end; }
+      .comparecimento-fields > label, .comparecimento-fields > select, .comparecimento-fields > input { min-width: 0; }
+      .comparecimento-horarios { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+      .comparecimento-horarios > div { min-width: 0; display: grid; gap: 5px; }
+      @media (max-width: 560px) { .comparecimento-fields { grid-template-columns: minmax(0,1fr); } .comparecimento-horarios { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; } }
+    </style>
     <script>
       if (window.lucide) window.lucide.createIcons();
 
@@ -976,8 +990,12 @@
         formRow.querySelectorAll('.campo-extra').forEach(el => el.style.display = 'none');
 
         // Mostrar apenas o necessário
+        formRow.querySelectorAll('.campo-nao-comparecimento').forEach(el => {
+          el.style.display = tipo === 'Comparecimento' ? 'none' : '';
+        });
         if (tipo === 'Comparecimento') {
-          formRow.querySelector('.extra-comparecimento-' + id).style.display = 'flex';
+          formRow.querySelector('.extra-comparecimento-' + id).style.display = 'grid';
+          configurarPessoaComparecimento(id);
         }
         if (tipo === 'Transferência') {
           formRow.querySelectorAll('.extra-transferencia-' + id).forEach(el => el.style.display = 'flex');
@@ -988,6 +1006,26 @@
             serieApta.dataset.suggestionApplied = 'true';
           }
         }
+      }
+
+      function configurarPessoaComparecimento(id) {
+        const select = document.getElementById('vinculo-' + id);
+        const nome = document.getElementById('resp-' + id);
+        const rotulo = document.getElementById('rotulo-pessoa-' + id);
+        if (!select.dataset.configurado) {
+          select.addEventListener('change', () => {
+            const outro = select.value === 'OUTRO';
+            const cadastrado = select.selectedOptions[0].dataset.nome || '';
+            if (nome.dataset.vinculoAtual !== select.value) {
+              nome.value = outro ? '' : cadastrado;
+              nome.dataset.vinculoAtual = select.value;
+            }
+            nome.placeholder = cadastrado ? '' : 'Digite o nome completo';
+            rotulo.textContent = outro ? 'Nome completo da pessoa:' : 'Nome da pessoa:';
+          });
+          select.dataset.configurado = 'true';
+        }
+        select.dispatchEvent(new Event('change'));
       }
 
       function fecharFormulario(id) {
@@ -1062,7 +1100,8 @@
       csrfmiddlewaretoken: getCSRFToken(),
       dados: JSON.stringify({
         nome, nasc, naturalidade, serie, ano, mae, pai, tipo,
-        responsavel, serieApta, anoIngresso, situacao: document.getElementById('situacao-'+id).value,
+        responsavel, vinculo: tipo === 'Comparecimento' ? document.getElementById('vinculo-'+id).value : '',
+        serieApta, anoIngresso, situacao: document.getElementById('situacao-'+id).value,
         dataEmissao: document.getElementById('dataEmissao-'+id).value, observacoes: document.getElementById('observacoes-'+id).value,
         assinatura, carimbo, datareuniao, horarioin, horariofim
       })
