@@ -126,3 +126,15 @@ PR #88 foi mesclada por squash (`204506d590d197e59738d8622d8ab29688c303bb`) e im
 O container está `running` com restart count zero. `manage.py check` passou e `migrate --check --noinput` confirmou nenhuma migração pendente. As rotas públicas `/`, `robots.txt`, `sitemap.xml` e `matricula-online/` responderam 200 externamente; o CSS atualizado foi servido e a página 404 personalizada foi verificada. `/contato/` e `/boletim/` seguem 404 de acordo com a configuração administrativa. Nenhum dado escolar foi modificado; o volume persistente `emeca_emeca_data` ficou montado em `/data`. Os serviços do Núcleo Concursos, WA-AKG e Guardian permaneceram ativos.
 
 Nenhum dado escolar foi usado nas fixtures. A única alteração de produção foi a substituição do container EMECA `web`; WA-AKG, Guardian, EcoPower, Núcleo Concursos e suas configurações não foram alterados.
+
+## Etapa 4 — correções finais de acessibilidade e produção, 30/12/2026
+
+A PR #90 ajustou os problemas remanescentes que o relatório Lighthouse anterior havia identificado: contraste de texto teal em fundo claro, correspondência do nome acessível da marca com seu texto visível, rótulos das imagens com texto sobreposto e contraste da abreviação de mês na lista de eventos. O Chromium adicionou regressões para o contraste e os nomes acessíveis.
+
+- Workflow Chromium/Lighthouse `52778152527`: sucesso no commit `8f331acd7fe208ee9d104fe5493022b01ad0bd0e`; artifact `qa-telas-emeca-sinteticas` (`18253040963`, expira em 06/01/2027).
+- Workflow de API `52778152296`: sucesso.
+- Workflow geral `52778152326`: o único job falhou na auditoria pip-audit por Pillow 13.0.0 / CVE-2026-137940. Esse finding preexistente foi comunicado e o usuário autorizou explicitamente a implantação; não foi suprimido. A dependência não foi alterada nesta etapa.
+- PR #90 merged por squash na revisão `1de166e97b84d0125db977ee5164689395fa6b97`. Imagem de produção: `sha256:662bd8d0b812f5b9c0c1bc778a0f0762fc46f9d77b72ffc2820ce0974d6d1cb5`. Rollback: `emeca-web:pre-portal-a11y-pr90-20261230` (`sha256:7d8b7cfa4a5d574f65cbab938f0a644ddcd57db34ea12812330a7a1cba2d49f0`).
+- Pós-implantação: Django check aprovado; checagem de migrações terminou sem pendências; homepage, robots, sitemap e formulário público de matrícula responderam 200. Somente `emeca-web-1` foi recriado. Volume escolar em `/data` preservado. Guardian, WhatsApp/WA-AKG, bancos e Núcleo Concursos permaneceram em execução. Espaço livre: 20 GiB.
+
+O artefato da rodada final contém as capturas automatizadas. A pontuação do Lighthouse não foi transcrita nesta atualização; não usar o escore da PR #88 como escore desta rodada. O finding de Pillow continua sendo a pendência de dependência explicitamente aceita, sem supressão.
