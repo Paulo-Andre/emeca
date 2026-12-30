@@ -1,3 +1,4 @@
+from datetime import timedelta
 from io import BytesIO
 from pathlib import Path
 import unittest
@@ -5,9 +6,10 @@ import unittest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
 
-from .models import AlbumGaleria, FotoGaleria, PaginaPublica, Projeto
+from .models import AlbumGaleria, Evento, FotoGaleria, Noticia, PaginaPublica, Projeto
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -98,6 +100,13 @@ class PortalPublicoBrowserTests(StaticLiveServerTestCase):
             ativo=True,
             destaque=True,
         )
+        Noticia.objects.create(
+            titulo="Notícia sintética acessível",
+            conteudo="Conteúdo de teste sem dados reais.",
+            publicado_em=timezone.now(),
+            ativo=True,
+        )
+        Evento.objects.create(titulo="Evento sintético acessível", inicio=timezone.now() + timedelta(days=1))
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
             page = browser.new_page(viewport={"width": 390, "height": 844})
@@ -108,11 +117,18 @@ class PortalPublicoBrowserTests(StaticLiveServerTestCase):
                 page.locator(".school-model__intro .section-kicker").evaluate("element => getComputedStyle(element).color"),
                 "rgb(23, 107, 101)",
             )
+            self.assertEqual(
+                page.locator(".event-row time span").first.evaluate("element => getComputedStyle(element).color"),
+                "rgb(22, 54, 83)",
+            )
             links = page.locator(".content-card__media")
             self.assertGreater(links.count(), 0)
             self.assertTrue(
                 links.evaluate_all("elements => elements.every(element => Boolean(element.getAttribute('aria-label')))"),
             )
+            data_visivel = page.locator(".content-card__date").first.inner_text().strip().lower()
+            rotulo_noticia = page.locator(".content-card__date").first.locator("xpath=..").get_attribute("aria-label").lower()
+            self.assertIn(data_visivel, rotulo_noticia)
             browser.close()
 
     def test_paginas_publicas_sao_responsivas_e_nao_expoem_links_inativos(self):
