@@ -64,3 +64,10 @@ Não houve migração de dados nem alteração em matrículas existentes. No run
 
 - O acesso SSH pelo navegador depende de uma rota no túnel existente e de um aplicativo Cloudflare Access com renderização SSH e política limitada à identidade autorizada. Acesso SSH atual e sessão `tmux emeca` devem ser mantidos durante a validação.
 - O diagnóstico de `debianutils` apontou divergência no binário instalado do `rust-coreutils`. A cópia extraída do pacote oficial passou em um teste isolado de `chown --reference`. A reparação do pacote no servidor exige privilégios administrativos.
+
+## Portal público e matrícula — validação da branch, 30/12/2026
+
+- PR #88 está aberta no commit `26ba4c540681066890f6da9aae59f06cd545f397`; não foi mesclada nem implantada.
+- O CI Chromium/Lighthouse (`52770857555`) passou. Capturas antes/depois, seis larguras responsivas e o JSON Lighthouse foram publicados em [`qa-telas-emeca-sinteticas`](https://github.com/Paulo-Andre/emeca/actions/runs/52770857555/artifacts/18249431768), com expiração em 06/01/2027.
+- A regressão de WhatsApp isolada (`52770857730`) passou com dados e MySQL do runner, sem tocar produção.
+- A integração (`52770857704`) permanece bloqueada exclusivamente pelo `pip-audit`: Pillow 13.0.0 / CVE-2026-137940. O finding não foi suprimido. O advisory upstream lista 13.1.0 como corrigida, mas o índice consultado pela CI ainda não disponibiliza essa versão. Nenhum dado, serviço ou imagem de produção foi alterado por essa branch.
