@@ -81,3 +81,13 @@ Não houve migração de dados nem alteração em matrículas existentes. No run
 - Smoke test externo: `/`, `/robots.txt`, `/sitemap.xml` e `/matricula-online/` retornaram 200; CSS público com a correção de contraste retornou 200; 404 customizado retornou 404 com texto institucional. `/contato/` e `/boletim/` continuam 404 conforme o estado administrativo, sem reativação.
 - EMECA, WA-AKG, bancos, Guardian e Núcleo Concursos estavam ativos após a atualização. Somente o serviço EMECA `web` foi recriado.
 - Espaço livre observado depois do build: 20 GB no volume raiz. A exclusão automática e todos os dados do WhatsApp permaneceram intocados.
+
+## Portal público — acessibilidade e implantação final, 30/12/2026
+
+A [PR #90](https://github.com/Paulo-Andre/emeca/pull/90) foi integrada por squash na revisão `1de166e97b84d0125db977ee5164689395fa6b97` e implantada no serviço EMECA `web`.
+
+- A rodada Chromium/Lighthouse do commit final (`52778152527`) e a regressão de API (`52778152296`) passaram. O artefato visual `qa-telas-emeca-sinteticas` (`18253040963`) permanece disponível até 06/01/2027. A integração geral (`52778152326`) continuou apontando somente o finding conhecido do Pillow 13.0.0/CVE-2026-137940; houve autorização explícita para prosseguir, sem supressão no CI.
+- Ajustes de acessibilidade: contraste de textos teal, nome acessível da marca alinhado ao texto visível, rótulos dos links de imagem incluindo o conteúdo textual sobreposto e contraste da abreviação do mês de eventos. Testes Chromium cobrem esses casos.
+- A imagem implantada é `sha256:662bd8d0b812f5b9c0c1bc778a0f0762fc46f9d77b72ffc2820ce0974d6d1cb5`. Rollback anterior preservado em `emeca-web:pre-portal-a11y-pr90-20261230` (`sha256:7d8b7cfa4a5d574f65cbab938f0a644ddcd57db34ea12812330a7a1cba2d49f0`).
+- `manage.py check` passou; `migrate --check --noinput` terminou com código zero. `/`, `/robots.txt`, `/sitemap.xml` e `/matricula-online/` responderam HTTP 200. O container `emeca-web-1` permaneceu ativo, com o volume `emeca_emeca_data` montado em `/data`.
+- EMECA Guardian, worker WhatsApp, WA-AKG, bancos e serviços do Núcleo Concursos continuaram ativos. Não houve alteração de dados escolares nem implantação nesses projetos. O filesystem informou 20 GiB livres (79% usado).
