@@ -16,6 +16,7 @@ from .forms import (
     CONTENT_FORMS,
     BoletimAlunoManualForm,
     BoletimImportacaoForm,
+    CarouselIntervalForm,
     ConfiguracaoSiteForm,
     HomePageForm,
     FotoGaleriaLoteForm,
@@ -74,9 +75,18 @@ def gestao_site(request):
 @login_required
 def gestao_inicio(request):
     config, _ = ConfiguracaoSite.objects.get_or_create(pk=1)
-    form = HomePageForm(request.POST or None, instance=config)
+    intervalo_form = CarouselIntervalForm(instance=config)
+    if request.method == "POST" and request.POST.get("salvar_intervalo_carrossel") == "1":
+        intervalo_form = CarouselIntervalForm(request.POST, instance=config)
+        form = HomePageForm(instance=config)
+        if intervalo_form.is_valid():
+            intervalo_form.save()
+            messages.success(request, "Intervalo do carrossel atualizado.")
+            return redirect("site_publico:gestao_inicio")
+    else:
+        form = HomePageForm(request.POST or None, instance=config)
 
-    if request.method == "POST" and form.is_valid():
+    if request.method == "POST" and not request.POST.get("salvar_intervalo_carrossel") and form.is_valid():
         form.save()
         messages.success(request, "Página inicial atualizada.")
         return redirect("site_publico:gestao_inicio")
@@ -94,6 +104,7 @@ def gestao_inicio(request):
 
     return render(request, "site_publico/gestao/inicio.html", {
         "form": form,
+        "intervalo_form": intervalo_form,
         "secoes": secoes,
         "conteudos_home": tipos_home,
     })

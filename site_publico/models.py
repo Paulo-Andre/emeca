@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
-from django.core.validators import FileExtensionValidator
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from PIL import Image, UnidentifiedImageError
 from django.db import models
 from django.urls import reverse
@@ -111,6 +111,12 @@ class ConfiguracaoSite(models.Model):
     vida_escolar = models.TextField(blank=True)
     home_titulo = models.CharField(max_length=220, blank=True, default="Um espaço para aprender, conviver e crescer")
     home_texto = models.TextField(blank=True)
+    intervalo_carrossel_segundos = models.PositiveSmallIntegerField(
+        default=5,
+        validators=[MinValueValidator(2), MaxValueValidator(60)],
+        verbose_name="Intervalo de reprodução do carrossel (segundos)",
+        help_text="Use um intervalo entre 2 e 60 segundos. O padrão é 5 segundos.",
+    )
     home_pilar1_titulo = models.CharField(max_length=120, blank=True, default="Aprendizagem")
     home_pilar1_texto = models.TextField(blank=True)
     home_pilar2_titulo = models.CharField(max_length=120, blank=True, default="Convivência")

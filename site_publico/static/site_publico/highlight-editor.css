@@ -15,6 +15,8 @@
   pointer-events: auto;
   transition: opacity .42s ease, visibility 0s linear;
 }
+.public-site .carousel-tools[hidden] {display: none;}
+.public-site .hero-carousel {touch-action: pan-y;}
 .public-site .hero-slide--banner,
 .public-site .hero-slide--banner.is-active {
   min-height: 0;
@@ -176,6 +178,18 @@
 .highlight-editor-form .manager-field small {font-size: 11px; line-height: 1.45;}
 .highlight-editor-form .site-manager-input {min-height: 42px;}
 .highlight-editor-form .manager-form-actions {margin-top: 18px;}
+.carousel-interval-form .manager-form-grid {
+  grid-template-columns: minmax(220px, 1fr) auto;
+  align-items: end;
+  max-width: 780px;
+}
+.carousel-interval-form .manager-form-actions {
+  justify-content: flex-start;
+  align-self: end;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 @media (max-width: 760px) {
   .highlight-preview-grid {grid-template-columns: minmax(0, 1fr);}
   .highlight-preview-device--mobile {width: min(100%, 290px);}
@@ -183,4 +197,5 @@
   .highlight-editor-preview__hint {display: inline-flex; margin-top: 10px;}
   .highlight-editor-form .manager-form-grid {grid-template-columns: minmax(0, 1fr);}
   .highlight-editor-form .manager-field--full {grid-column: 1;}
+  .carousel-interval-form .manager-form-grid {grid-template-columns: minmax(0, 1fr);}
 }

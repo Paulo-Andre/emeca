@@ -1,5 +1,6 @@
 from io import BytesIO
 from pathlib import Path
+import re
 import unittest
 
 from django.conf import settings
@@ -9,7 +10,7 @@ from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.urls import reverse
 from PIL import Image
 
-from .models import DestaqueHome
+from .models import AlbumGaleria, ConfiguracaoSite, DestaqueHome, Noticia
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -131,5 +132,107 @@ class DestaqueCarrosselBrowserTests(StaticLiveServerTestCase):
             page.locator("[data-carousel-next]").click()
             self.assertTrue(slides.nth(1).is_visible())
             self.assertIn("is-active", slides.nth(1).get_attribute("class"))
+            browser.close()
+
+    def _criar_dois_destaques(self, intervalo=2):
+        config, _ = ConfiguracaoSite.objects.get_or_create(pk=1)
+        config.intervalo_carrossel_segundos = intervalo
+        config.save(update_fields=["intervalo_carrossel_segundos"])
+        DestaqueHome.objects.update(ativo=False)
+        Noticia.objects.update(ativo=False)
+        AlbumGaleria.objects.update(ativo=False)
+        DestaqueHome.objects.create(titulo="Destaque automático 1", categoria="COMUNICADO")
+        DestaqueHome.objects.create(titulo="Destaque automático 2", categoria="EVENTO")
+
+    def test_reproducao_automatica_pausa_mouse_e_controle_reproduzir(self):
+        self._criar_dois_destaques()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1366, "height": 768})
+            page.add_init_script("window.lucide = {createIcons: () => {}};")
+            page.goto(self.live_server_url + reverse("site_publico:home"))
+            slides = page.locator("[data-slide]")
+            play = page.locator("[data-carousel-play]")
+            self.assertEqual(page.locator("[data-carousel]").get_attribute("data-carousel-interval-ms"), "2000")
+            self.assertEqual(play.inner_text(), "Pausar")
+            self.assertEqual(play.get_attribute("aria-pressed"), "true")
+
+            expect(slides.nth(1)).to_have_class(re.compile("is-active"), timeout=3500)
+            expect(slides.nth(0)).to_have_class(re.compile("is-active"), timeout=3500)
+            play.click()
+            self.assertEqual(play.inner_text(), "Reproduzir")
+            paused_index = 1 if "is-active" in slides.nth(1).get_attribute("class") else 0
+            page.wait_for_timeout(2200)
+            self.assertIn("is-active", slides.nth(paused_index).get_attribute("class"))
+
+            page.locator("[data-carousel]").hover()
+            play.click()
+            self.assertEqual(play.inner_text(), "Pausar")
+            hovered_index = 1 if "is-active" in slides.nth(1).get_attribute("class") else 0
+            page.wait_for_timeout(2200)
+            self.assertIn("is-active", slides.nth(hovered_index).get_attribute("class"))
+            page.mouse.move(0, 0)
+            expect(slides.nth(1 - hovered_index)).to_have_class(re.compile("is-active"), timeout=3500)
+
+            browser.close()
+
+    def test_movimento_reduzido_desativa_auto_e_toque_permite_arrastar(self):
+        self._criar_dois_destaques()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+            context = browser.new_context(
+                viewport={"width": 390, "height": 844},
+                reduced_motion="reduce",
+                has_touch=True,
+            )
+            context.add_init_script("window.lucide = {createIcons: () => {}};")
+            page = context.new_page()
+            page.goto(self.live_server_url + reverse("site_publico:home"))
+            slides = page.locator("[data-slide]")
+            play = page.locator("[data-carousel-play]")
+            self.assertEqual(play.inner_text(), "Reproduzir")
+            page.wait_for_timeout(2200)
+            self.assertIn("is-active", slides.nth(0).get_attribute("class"))
+
+            page.locator('[data-carousel-dot="1"]').click()
+            self.assertIn("is-active", slides.nth(1).get_attribute("class"))
+            page.locator('[data-carousel-dot="0"]').click()
+            self.assertIn("is-active", slides.nth(0).get_attribute("class"))
+
+            page.locator("[data-carousel]").evaluate("""el => {
+              el.dispatchEvent(new PointerEvent('pointerdown', {
+                bubbles: true, pointerType: 'touch', pointerId: 1, clientX: 300
+              }));
+              el.dispatchEvent(new PointerEvent('pointerup', {
+                bubbles: true, pointerType: 'touch', pointerId: 1, clientX: 180
+              }));
+            }""")
+            self.assertIn("is-active", slides.nth(1).get_attribute("class"))
+            duration = slides.nth(1).evaluate("e => getComputedStyle(e).transitionDuration")
+            self.assertLessEqual(float(duration.removesuffix("s")), 0.001)
+            browser.close()
+
+    def test_intervalo_configuravel_aparece_no_painel_carrossel(self):
+        browser = None
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+            context = browser.new_context(viewport={"width": 1366, "height": 900})
+            context.add_cookies([{
+                "name": settings.SESSION_COOKIE_NAME,
+                "value": self.client.cookies[settings.SESSION_COOKIE_NAME].value,
+                "url": self.live_server_url,
+            }])
+            page = context.new_page()
+            page.add_init_script("window.lucide = {createIcons: () => {}};")
+            page.goto(self.live_server_url + reverse("site_publico:gestao_inicio"))
+            page.locator('[data-home-tab-target="topo"]').click()
+            campo = page.get_by_label("Intervalo de reprodução do carrossel (segundos)")
+            self.assertTrue(campo.is_visible())
+            self.assertEqual(campo.input_value(), "5")
+            self.assertIn("2 e 60 segundos", page.locator(".home-editor-panel.is-active").inner_text())
+            Path("qa_screens").mkdir(exist_ok=True)
+            page.screenshot(path="qa_screens/carrossel-configuracao-desktop.png", full_page=True)
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.screenshot(path="qa_screens/carrossel-configuracao-celular.png", full_page=True)
             browser.close()
 

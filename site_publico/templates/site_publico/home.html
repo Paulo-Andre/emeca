@@ -4,7 +4,7 @@
 {% block content %}
 <h1 class="portal-page-title">{{ config_site.nome_escola|default:"E. M. Egídio Cordeiro Aquino" }}</h1>
 <section class="home-stage" aria-label="Destaques da escola">
-  <div class="hero-carousel" data-carousel>
+  <div class="hero-carousel" data-carousel data-carousel-interval-ms="{{ carousel_interval_ms|default:5000 }}">
     <div class="hero-carousel__viewport">
       {% if slides_home %}
         {% for item in slides_home %}
@@ -30,23 +30,6 @@
             {% endif %}
           </article>
         {% endfor %}
-        {% if slides_home|length == 1 %}
-          <article class="hero-slide hero-slide--learning" data-slide>
-          <div class="school-illustration" aria-hidden="true"><i data-lucide="book-open"></i></div>
-            <div class="hero-slide__veil"></div>
-            <div class="hero-slide__content">
-              <span class="hero-badge">Nossa escola</span>
-              <h2>Aprendizagem, projetos e participação</h2>
-              <p>Conheça as atividades, projetos e momentos que fazem parte da vida escolar.</p>
-              {% if paginas_ativas.projetos %}
-              <a class="button button--light" href="{% url 'site_publico:projetos' %}">
-                Conhecer projetos
-                <i data-lucide="arrow-right"></i>
-              </a>
-            {% endif %}
-            </div>
-          </article>
-        {% endif %}
       {% else %}
         <article class="hero-slide hero-slide--institutional is-active" data-slide>
           <div class="school-illustration" aria-hidden="true"><i data-lucide="book-open"></i></div>
@@ -64,25 +47,10 @@
           </div>
         </article>
 
-        <article class="hero-slide hero-slide--learning" data-slide>
-          <div class="school-illustration" aria-hidden="true"><i data-lucide="book-open"></i></div>
-          <div class="hero-slide__veil"></div>
-          <div class="hero-slide__content">
-            <span class="hero-badge">{{ secoes_site.home_fallback_slide.rotulo|default:"Aprender e participar" }}</span>
-            <h2>{{ secoes_site.home_fallback_slide.titulo|default:"Atividades, projetos e notícias da escola" }}</h2>
-            <p>{{ secoes_site.home_fallback_slide.texto|default:"Quando fotos e notícias forem publicadas, elas passam a ocupar este carrossel automaticamente." }}</p>
-            {% if paginas_ativas.noticias %}
-              <a class="button button--light" href="{% url 'site_publico:noticias' %}">
-                Ver notícias
-                <i data-lucide="arrow-right"></i>
-              </a>
-            {% endif %}
-          </div>
-        </article>
       {% endif %}
     </div>
 
-    <div class="carousel-tools" role="group" aria-label="Navegar pelos destaques">
+    <div class="carousel-tools" role="group" aria-label="Navegar pelos destaques"{% if slides_home|length < 2 %} hidden{% endif %}>
     <button class="carousel-arrow carousel-arrow--prev" type="button" data-carousel-prev aria-label="Destaque anterior">
       <i data-lucide="chevron-left"></i>
     </button>
