@@ -1,0 +1,112 @@
+from io import BytesIO
+from pathlib import Path
+import unittest
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.urls import reverse
+from PIL import Image
+
+from .models import DestaqueHome
+
+try:
+    from playwright.sync_api import expect, sync_playwright
+except ImportError:
+    expect = None
+    sync_playwright = None
+
+
+@unittest.skipUnless(sync_playwright, "Requer Playwright no workflow de navegador")
+class DestaqueCarrosselBrowserTests(StaticLiveServerTestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_superuser(
+            username="qa_carrossel_destaque",
+            password="SenhaSinteticaSegura!2026",
+        )
+        self.client.force_login(user)
+
+    @staticmethod
+    def imagem_sintetica():
+        buffer = BytesIO()
+        Image.new("RGB", (1200, 600), "#2d6388").save(buffer, format="JPEG")
+        return buffer.getvalue()
+
+    def test_previa_responsiva_modifica_modo_sem_cortar_banner(self):
+        Path("qa_screens").mkdir(exist_ok=True)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+            context = browser.new_context(viewport={"width": 1366, "height": 900})
+            context.add_init_script("window.lucide = {createIcons: () => {}};")
+            context.route("https://**/*", lambda route: route.abort())
+            context.add_cookies([{
+                "name": settings.SESSION_COOKIE_NAME,
+                "value": self.client.cookies[settings.SESSION_COOKIE_NAME].value,
+                "url": self.live_server_url,
+            }])
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(self.live_server_url + reverse("site_publico:gestao_conteudo_novo", args=["carrossel"]))
+
+            self.assertTrue(page.get_by_label("Modo de exibição").is_visible())
+            self.assertIn("1920", page.locator("#id_imagem").evaluate("e => e.parentElement.innerText"))
+            page.locator("#id_titulo").fill("Destaque fictício")
+            page.locator("#id_descricao").fill("Resumo para a prévia")
+            page.locator("#id_categoria").select_option("COMUNICADO")
+            page.locator("#id_imagem").set_input_files({
+                "name": "banner-teste.jpg",
+                "mimeType": "image/jpeg",
+                "buffer": self.imagem_sintetica(),
+            })
+            expect(page.locator('[data-preview-slide="desktop"] img')).to_have_js_property(
+                "naturalWidth", 1200
+            )
+
+            desktop = page.locator('[data-preview-slide="desktop"]')
+            mobile = page.locator('[data-preview-slide="mobile"]')
+            self.assertIn("Destaque fictício", desktop.inner_text())
+            self.assertIn("Resumo para a prévia", mobile.inner_text())
+            self.assertTrue(desktop.locator("img").is_visible())
+            self.assertTrue(mobile.locator("img").is_visible())
+            page.screenshot(path="qa_screens/destaque-admin-desktop.png", full_page=True)
+
+            page.locator("#id_modo_exibicao").select_option("BANNER_COMPLETO")
+            self.assertNotIn("Destaque fictício", desktop.inner_text())
+            self.assertEqual(desktop.locator(".highlight-preview-copy").evaluate("e => getComputedStyle(e).display"), "none")
+            self.assertEqual(desktop.locator("img").evaluate("e => getComputedStyle(e).objectFit"), "contain")
+            box = desktop.locator("img").bounding_box()
+            self.assertAlmostEqual(box["width"] / box["height"], 2, delta=0.03)
+            page.screenshot(path="qa_screens/destaque-banner-admin-desktop.png", full_page=True)
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            self.assertLessEqual(page.locator("body").evaluate("e => e.scrollWidth"), 390)
+            self.assertEqual(mobile.locator("img").evaluate("e => getComputedStyle(e).objectFit"), "contain")
+            page.screenshot(path="qa_screens/destaque-admin-celular.png", full_page=True)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_banner_publico_oculta_sobreposicao_e_tem_transicao(self):
+        Path("qa_screens").mkdir(exist_ok=True)
+        DestaqueHome.objects.create(
+            titulo="Banner fictício",
+            descricao="Descrição duplicada não aparece",
+            categoria="COMUNICADO",
+            imagem=SimpleUploadedFile("banner.jpg", self.imagem_sintetica(), content_type="image/jpeg"),
+            modo_exibicao="BANNER_COMPLETO",
+        )
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.add_init_script("window.lucide = {createIcons: () => {}};")
+            page.goto(self.live_server_url + reverse("site_publico:home"))
+            banner = page.locator('[data-slide-mode="BANNER_COMPLETO"]')
+            self.assertTrue(banner.is_visible())
+            self.assertFalse(banner.locator(".hero-slide__content").count())
+            self.assertEqual(banner.locator("img").evaluate("e => getComputedStyle(e).objectFit"), "contain")
+            transition = banner.evaluate("e => getComputedStyle(e).transitionDuration")
+            self.assertIn("0.42s", transition)
+            page.screenshot(path="qa_screens/destaque-banner-celular.png", full_page=True)
+            browser.close()
+
