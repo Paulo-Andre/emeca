@@ -47,10 +47,25 @@
           </div>
         </article>
 
+        <article class="hero-slide hero-slide--learning" data-slide>
+          <div class="school-illustration" aria-hidden="true"><i data-lucide="book-open"></i></div>
+          <div class="hero-slide__veil"></div>
+          <div class="hero-slide__content">
+            <span class="hero-badge">{{ secoes_site.home_fallback_slide.rotulo|default:"Aprender e participar" }}</span>
+            <h2>{{ secoes_site.home_fallback_slide.titulo|default:"Atividades, projetos e notícias da escola" }}</h2>
+            <p>{{ secoes_site.home_fallback_slide.texto|default:"Quando fotos e notícias forem publicadas, elas passam a ocupar este carrossel automaticamente." }}</p>
+            {% if paginas_ativas.noticias %}
+              <a class="button button--light" href="{% url 'site_publico:noticias' %}">
+                Ver notícias
+                <i data-lucide="arrow-right"></i>
+              </a>
+            {% endif %}
+          </div>
+        </article>
       {% endif %}
     </div>
 
-    <div class="carousel-tools" role="group" aria-label="Navegar pelos destaques"{% if slides_home|length < 2 %} hidden{% endif %}>
+    <div class="carousel-tools" role="group" aria-label="Navegar pelos destaques"{% if slides_home|length == 1 %} hidden{% endif %}>
     <button class="carousel-arrow carousel-arrow--prev" type="button" data-carousel-prev aria-label="Destaque anterior">
       <i data-lucide="chevron-left"></i>
     </button>

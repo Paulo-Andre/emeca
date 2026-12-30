@@ -236,3 +236,19 @@ class DestaqueCarrosselBrowserTests(StaticLiveServerTestCase):
             page.screenshot(path="qa_screens/carrossel-configuracao-celular.png", full_page=True)
             browser.close()
 
+    def test_fallback_sem_destaques_mantem_controles_e_segundo_slide(self):
+        DestaqueHome.objects.update(ativo=False)
+        Noticia.objects.update(ativo=False)
+        AlbumGaleria.objects.update(ativo=False)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1366, "height": 768})
+            page.add_init_script("window.lucide = {createIcons: () => {}};")
+            page.goto(self.live_server_url + reverse("site_publico:home"))
+            slides = page.locator("[data-slide]")
+            self.assertEqual(slides.count(), 2)
+            self.assertTrue(page.locator(".carousel-tools").is_visible())
+            page.locator("[data-carousel-next]").click()
+            self.assertIn("is-active", slides.nth(1).get_attribute("class"))
+            browser.close()
+
