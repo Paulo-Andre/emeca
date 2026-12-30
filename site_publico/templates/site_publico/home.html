@@ -232,7 +232,7 @@
   <div class="cards-grid cards-grid--3">
     {% for item in noticias %}
       <article class="content-card">
-        <a class="content-card__media" href="{{ item.get_absolute_url }}">
+        <a class="content-card__media" href="{{ item.get_absolute_url }}" aria-label="Ler notícia: {{ item.titulo }}">
           {% if item.imagem %}
             <img src="{{ item.imagem.url }}" alt="{{ item.titulo }}" loading="lazy" decoding="async">
           {% else %}
@@ -307,7 +307,7 @@
   <div class="cards-grid cards-grid--3">
     {% for item in projetos %}
       <article class="content-card content-card--project">
-        <a class="content-card__media" href="{{ item.get_absolute_url }}">
+        <a class="content-card__media" href="{{ item.get_absolute_url }}" aria-label="Abrir projeto: {{ item.titulo }}">
           {% if item.imagem %}
             <img src="{{ item.imagem.url }}" alt="{{ item.titulo }}" loading="lazy" decoding="async">
           {% else %}

@@ -7,7 +7,7 @@ from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.urls import reverse
 from PIL import Image
 
-from .models import AlbumGaleria, FotoGaleria, PaginaPublica
+from .models import AlbumGaleria, FotoGaleria, PaginaPublica, Projeto
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -89,6 +89,30 @@ class PortalPublicoBrowserTests(StaticLiveServerTestCase):
             self.assertEqual(dialog.locator("[data-photo-caption]").inner_text(), "Segunda foto fictícia")
             dialog.get_by_role("button", name="Fechar fotografia").click()
             expect(dialog).not_to_be_visible()
+            browser.close()
+
+    def test_home_tem_nome_acessivel_e_contraste_dos_accentos(self):
+        Projeto.objects.create(
+            titulo="Projeto sintético acessível",
+            conteudo="Conteúdo de teste sem dados reais.",
+            ativo=True,
+            destaque=True,
+        )
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.add_init_script("window.lucide = {createIcons: () => {}};")
+            page.goto(self.live_server_url + reverse("site_publico:home"))
+            expect(page.get_by_role("link", name="E. M. Egídio Cordeiro Aquino")).to_be_visible()
+            self.assertEqual(
+                page.locator(".school-model__intro .section-kicker").evaluate("element => getComputedStyle(element).color"),
+                "rgb(23, 107, 101)",
+            )
+            links = page.locator(".content-card__media")
+            self.assertGreater(links.count(), 0)
+            self.assertTrue(
+                links.evaluate_all("elements => elements.every(element => Boolean(element.getAttribute('aria-label')))"),
+            )
             browser.close()
 
     def test_paginas_publicas_sao_responsivas_e_nao_expoem_links_inativos(self):
