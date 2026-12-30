@@ -94,3 +94,29 @@ O carregador legado de históricos removia os registros antes de conferir se o p
 A exclusão de documento de uma página pública removia o arquivo antes de excluir a referência no banco. A limpeza física passou a ocorrer depois do commit e apenas quando nenhuma outra página usa o mesmo arquivo. A falha de armazenamento é registrada sem identificar o documento.
 
 Os testes usam apenas registros e arquivos fictícios. Eles cobrem a carga inicial, a substituição explícita, a rejeição de pacotes incompletos, a permanência de arquivos compartilhados e a preservação do arquivo quando a exclusão do registro falha.
+
+## Portal público e matrícula — 30/12/2026
+
+### Implementação preparada
+
+- Camada visual pública com paleta institucional azul, branco e cinza, acentos equilibrados, tipografia do sistema e estilos para cabeçalho, menu, carrossel, serviços, cards de conteúdo, formulários, estados vazios, paginação e rodapé.
+- Navegação móvel, foco de teclado, movimento reduzido e rótulos acessíveis. O carrossel mantém a configuração do CMS, inicia no padrão de cinco segundos, pausa ao hover, aceita controle manual e gestos, e oculta rotação/controles quando existe um único slide. Sem banners reais, o fallback é uma única apresentação institucional estática.
+- Imagens editoriais e de notícias com carregamento lazy, `decoding=async`, prioridade alta somente para a primeira imagem do destaque, e visualizador acessível de fotos em álbuns. Fontes externas foram removidas.
+- CPF do aluno opcional, com validação frontend/backend quando informado. CPFs dos responsáveis continuam obrigatórios conforme as regras existentes; sem mudança de schema ou migração.
+- SEO por página, canonical, Open Graph, `robots.txt`, sitemap filtrado pelas páginas habilitadas, `noindex` em consulta de boletins e fluxo de matrícula, e 404 visual institucional.
+- Paginação de listas de notícias, projetos, atividades, galeria, documentos e perguntas frequentes para limitar o HTML e as consultas de renderização.
+
+### Causas encontradas
+
+O CSS público histórico redefinia os tokens institucionais com valores divergentes: vinho estava verde e azul estava vermelho. As folhas antigas também mantinham regras conflitantes do carrossel. O formulário React marcava CPF do aluno como obrigatório, embora a API e o modelo aceitassem vazio. O middleware de login redirecionava `robots.txt`, `sitemap.xml` e rotas inexistentes, impedindo SEO e a página 404. O fallback do carrossel criava um segundo slide sintético mesmo sem destaque ativo.
+
+### Verificações desta branch
+
+- `manage.py test cadastro.tests.CpfAlunoOpcionalTests site_publico.tests.SitePublicoTests site_publico.test_portal_browser site_publico.test_carrossel_browser`: 86 planejados, 75 aprovados no runner local e 11 ignorados ali porque Playwright/Chromium não estava instalado. O CI Chromium mostrou 500 em páginas com configuração do site ausente; home e oito descrições do CMS avaliavam atributos de `None` dentro de filtros. Todos usam `firstof` e fallback seguro agora. Um teste administrativo legado que assumia dois slides sintéticos também foi ajustado para criar dois destaques fictícios.
+- `manage.py check`: aprovado.
+- `npm run build` (TypeScript e Vite): aprovado; bundle principal do formulário com 303,72 kB (86,71 kB gzip), CSS com 35,56 kB (7,12 kB gzip).
+- `npm run lint`: aprovado.
+- `npm audit --omit=dev --audit-level=moderate`: zero vulnerabilidades em dependências de produção. O CI acusa Pillow 13.0.0 (CVE-2026-137940). Embora o advisory oficial liste 13.1.0 como corrigido, o índice PyPI consultado só disponibiliza 13.0.0; a tentativa de exigir a versão ainda indisponível não instalou, então não foi mantida. O código do EMECA não chama `PIL.ImageMath`; a vulnerabilidade depende dessa operação. O finding permanece sem supressão e bloqueia a conclusão verde da auditoria de dependências até a publicação/disponibilidade da versão corrigida.
+- O workflow Chromium/Lighthouse terminou com sucesso no run `52772538830`, commit `6d8d95d41dbf074a8b06c4df0401d6c450f115e9`. Foram geradas capturas antes/depois da página inicial, seis larguras (360, 390, 430, 768, 1280 e 1920 px), além dos estados do carrossel e da edição administrativa. O pacote está no artefato [`qa-telas-emeca-sinteticas`](https://github.com/Paulo-Andre/emeca/actions/runs/52772538830/artifacts/18250755592), disponível até 06/01/2027. Inspecionei a captura móvel, corrigi o texto quase invisível em “Nossa escola” e adicionei uma asserção Chromium de regressão; a nova rodada passou. Lighthouse no runner sintético: desempenho 97, acessibilidade 91, boas práticas 100, SEO 100. A integração atual (`52772538825`) segue bloqueada exclusivamente pelo `pip-audit` em Pillow 13.0.0 (CVE-2026-137940), sem supressão. Não houve merge nem implantação.
+
+Nenhum dado escolar foi usado nas fixtures; não houve alteração ao WhatsApp, Guardian, EcoPower, Núcleo Concursos ou dados de produção. Não há implantação confirmada nesta etapa.

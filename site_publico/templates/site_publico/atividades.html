@@ -1,5 +1,7 @@
 {% extends 'site_publico/base.html' %}
 {% block title %}Atividades e Jogos · E. M. Egídio Cordeiro Aquino{% endblock %}
+{% block meta_description %}{% firstof paginas_site.atividades.subtitulo config_site.subtitulo "Informações escolares da E. M. Egídio Cordeiro Aquino." as descricao_pagina %}{{ descricao_pagina|striptags|truncatechars:155 }}{% endblock %}
+{% block og_title %}Atividades e Jogos · {{ config_site.nome_escola|default:"EMECA" }}{% endblock %}
 {% block content %}
 <section class="page-hero">
   <div class="page-heading">
@@ -40,6 +42,7 @@
         </a>
       {% endfor %}
     </div>
+    {% include 'site_publico/includes/paginacao.html' %}
   {% else %}
     <div class="empty-public">
       <i data-lucide="gamepad-2"></i>

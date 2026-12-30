@@ -1,0 +1,17 @@
+{% extends 'site_publico/base.html' %}
+{% block title %}Página não encontrada · {{ config_site.nome_escola|default:'EMECA' }}{% endblock %}
+{% block meta_description %}A página solicitada não foi encontrada no portal da escola.{% endblock %}
+{% block robots_meta %}<meta name="robots" content="noindex,follow">{% endblock %}
+{% block content %}
+<section class="public-error-page" aria-labelledby="erro-titulo">
+  <div class="public-error-card">
+    <span class="public-error-code" aria-hidden="true">404</span>
+    <span class="section-kicker">Endereço indisponível</span>
+    <h1 id="erro-titulo">Página não encontrada</h1>
+    <p>O endereço pode ter mudado ou a página pode estar desativada pela escola.</p>
+    <a class="button button--primary" href="{% url 'site_publico:home' %}">
+      <i data-lucide="arrow-left" aria-hidden="true"></i> Voltar à página inicial
+    </a>
+  </div>
+</section>
+{% endblock %}

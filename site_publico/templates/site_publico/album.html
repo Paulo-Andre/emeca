@@ -1,5 +1,7 @@
 {% extends 'site_publico/base.html' %}
 {% block title %}{{ item.titulo }} · Galeria{% endblock %}
+{% block meta_description %}{{ item.descricao|default:item.titulo|striptags|truncatechars:155 }}{% endblock %}
+{% block og_title %}{{ item.titulo }} · Galeria{% endblock %}
 {% block content %}
 <section class="page-hero">
   <div class="page-heading">
@@ -13,7 +15,9 @@
     <div class="photo-grid">
       {% for foto in item.fotos.all %}
         <figure>
-          <img src="{{ foto.imagem.url }}" alt="{{ foto.legenda }}">
+          <button class="photo-viewer-trigger" type="button" data-photo-viewer="{{ foto.imagem.url }}" data-photo-caption="{{ foto.legenda|default:item.titulo }}" aria-label="Ampliar fotografia{% if foto.legenda %}: {{ foto.legenda }}{% endif %}">
+            <img src="{{ foto.imagem.url }}" alt="{{ foto.legenda|default:item.titulo }}" loading="lazy" decoding="async">
+          </button>
           {% if foto.legenda %}<figcaption>{{ foto.legenda }}</figcaption>{% endif %}
         </figure>
       {% endfor %}

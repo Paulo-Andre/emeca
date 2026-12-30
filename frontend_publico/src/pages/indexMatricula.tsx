@@ -65,11 +65,9 @@ const handleCPF = (e: React.ChangeEvent<HTMLInputElement>) => {
 
   const cpfLimpo = valor.replace(/\D/g, "");
 
-  if (cpfLimpo.length < 11) {
-    setCpfErro(true);
-  } else {
-    setCpfErro(!validarCPF(cpfLimpo));
-  }
+  const invalido = cpfLimpo.length > 0 && (cpfLimpo.length !== 11 || !validarCPF(cpfLimpo));
+  setCpfErro(invalido);
+  e.target.setCustomValidity(invalido ? "Informe um CPF válido ou deixe o campo vazio." : "");
 
   // 🔥 FORÇA salvar no mesmo padrão dos outros inputs
   salvaDados(
@@ -87,6 +85,13 @@ const handleCPF = (e: React.ChangeEvent<HTMLInputElement>) => {
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
+    const cpfInformado = cpf.replace(/\D/g, "");
+    const cpfInvalido = cpfInformado.length > 0 && (cpfInformado.length !== 11 || !validarCPF(cpfInformado));
+    setCpfErro(cpfInvalido);
+    const campoCpf = form.elements.namedItem("cpfDoAluno");
+    if (campoCpf instanceof HTMLInputElement) {
+      campoCpf.setCustomValidity(cpfInvalido ? "Informe um CPF válido ou deixe o campo vazio." : "");
+    }
     if (form.checkValidity()) {
       navigate("/DadosPai");
     } else {
@@ -291,10 +296,10 @@ const handleCPF = (e: React.ChangeEvent<HTMLInputElement>) => {
               </div>
 
               <div className="field">
-  <label>CPF *</label>
+  <label htmlFor="cpfDoAluno">CPF do aluno <span className="field-optional">(opcional)</span></label>
   <input
+    id="cpfDoAluno"
     name="cpfDoAluno"
-    required
     type="text"
     inputMode="numeric"
     autoComplete="off"
@@ -307,7 +312,7 @@ const handleCPF = (e: React.ChangeEvent<HTMLInputElement>) => {
 
   {cpfErro && (
     <small id="cpf-aluno-erro" className="field-error">
-      Confira o CPF informado.
+      Informe um CPF completo e válido ou deixe o campo vazio.
     </small>
   )}
 </div>         

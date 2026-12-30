@@ -8,7 +8,7 @@ from PIL import Image
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -56,12 +56,78 @@ from .models import (
 
 
 class SitePublicoTests(TestCase):
+    def test_home_abre_sem_configuracao_persistida(self):
+        from .models import ConfiguracaoSite
+        ConfiguracaoSite.objects.all().delete()
+        response = self.client.get(reverse("site_publico:home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "E. M. Egídio Cordeiro Aquino")
+
     def test_home_e_publica(self):
         response = self.client.get(reverse("site_publico:home"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "E. M. Egídio Cordeiro Aquino")
         self.assertContains(response, 'class="hero-carousel"')
         self.assertContains(response, 'data-carousel')
+
+    def test_home_inclui_metadados_de_compartilhamento_e_folha_atual(self):
+        response = self.client.get(reverse("site_publico:home"))
+        self.assertContains(response, 'property="og:title"')
+        self.assertContains(response, 'rel="canonical"')
+        self.assertContains(response, "site_publico/portal-modern.css")
+
+    def test_robots_exclui_rotas_administrativas_e_dados_de_alunos(self):
+        response = self.client.get(reverse("site_publico:robots_txt"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response["Content-Type"].startswith("text/plain"))
+        self.assertContains(response, "Disallow: /gestao-site/")
+        self.assertContains(response, "Disallow: /boletim/")
+        self.assertContains(response, "Disallow: /matricula-online/")
+        self.assertContains(response, "Sitemap:")
+
+    def test_sitemap_lista_somente_paginas_publicas_ativas(self):
+        PaginaPublica.objects.filter(chave="contato").update(ativa=False)
+        response = self.client.get(reverse("site_publico:sitemap_xml"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response["Content-Type"].startswith("application/xml"))
+        self.assertContains(response, "/a-escola/")
+        self.assertNotContains(response, "/contato/")
+        self.assertNotContains(response, "/boletim/")
+
+    def test_listas_publicas_sao_paginadas_sem_perder_ordem(self):
+        Noticia.objects.all().delete()
+        agora = timezone.now() - timedelta(days=1)
+        for numero in range(13):
+            Noticia.objects.create(
+                titulo=f"Notícia sintética {numero:02}",
+                resumo="Conteúdo de teste",
+                conteudo="Texto fictício de teste.",
+                publicado_em=agora + timedelta(seconds=numero),
+                ativo=True,
+            )
+
+        primeira = self.client.get(reverse("site_publico:noticias"))
+        segunda = self.client.get(reverse("site_publico:noticias") + "?pagina=2")
+        self.assertEqual(len(primeira.context["itens"]), 12)
+        self.assertEqual(primeira.context["page_obj"].number, 1)
+        self.assertEqual(len(segunda.context["itens"]), 1)
+        self.assertEqual(segunda.context["itens"][0].titulo, "Notícia sintética 00")
+        self.assertContains(primeira, "Página 1 de 2")
+        self.assertContains(primeira, 'rel="next"')
+
+    def test_area_interna_permanece_no_menu_com_todas_as_paginas_mais_desativadas(self):
+        PaginaPublica.objects.filter(chave__in=("galeria", "documentos", "faq", "contato")).update(ativa=False)
+        response = self.client.get(reverse("site_publico:home"))
+        self.assertContains(response, "Área Interna")
+        for caminho in ("/galeria/", "/documentos/", "/perguntas-frequentes/", "/contato/"):
+            self.assertNotContains(response, f'href="{caminho}"')
+
+    @override_settings(DEBUG=False)
+    def test_rota_inexistente_exibe_404_institucional(self):
+        response = self.client.get("/endereco-que-nao-existe/")
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "Página não encontrada", status_code=404)
+        self.assertContains(response, 'href="/"', status_code=404)
 
     def test_paginas_principais_sao_publicas(self):
         nomes = [

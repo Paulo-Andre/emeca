@@ -1,0 +1,19 @@
+{% if page_obj and page_obj.paginator.num_pages > 1 %}
+<nav class="public-pagination" aria-label="Paginação de resultados">
+  {% if page_obj.has_previous %}
+    <a rel="prev" aria-label="Página anterior" href="?{% if tipo_atual %}tipo={{ tipo_atual }}&amp;{% endif %}pagina={{ page_obj.previous_page_number }}">
+      <i data-lucide="chevron-left" aria-hidden="true"></i><span>Anterior</span>
+    </a>
+  {% else %}
+    <span class="is-disabled" aria-disabled="true"><i data-lucide="chevron-left" aria-hidden="true"></i><span>Anterior</span></span>
+  {% endif %}
+  <span class="public-pagination__status" aria-current="page">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}
+    <a rel="next" aria-label="Próxima página" href="?{% if tipo_atual %}tipo={{ tipo_atual }}&amp;{% endif %}pagina={{ page_obj.next_page_number }}">
+      <span>Próxima</span><i data-lucide="chevron-right" aria-hidden="true"></i>
+    </a>
+  {% else %}
+    <span class="is-disabled" aria-disabled="true"><span>Próxima</span><i data-lucide="chevron-right" aria-hidden="true"></i></span>
+  {% endif %}
+</nav>
+{% endif %}

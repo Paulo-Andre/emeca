@@ -1,5 +1,6 @@
 {% extends 'site_publico/base.html' %}
 {% block title %}Contato · E. M. Egídio Cordeiro Aquino{% endblock %}
+{% block meta_description %}{% firstof paginas_site.contato.subtitulo config_site.subtitulo "Informações escolares da E. M. Egídio Cordeiro Aquino." as descricao_pagina %}{{ descricao_pagina|striptags|truncatechars:155 }}{% endblock %}
 {% block content %}
 <section class="page-hero">
   <div class="page-heading">

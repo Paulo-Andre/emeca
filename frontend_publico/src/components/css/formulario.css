@@ -1,19 +1,19 @@
 :root {
-  --form-wine: #214632;
-  --form-wine-dark: #163527;
-  --form-wine-soft: #eaf3e9;
-  --form-gold: #b48d28;
-  --form-gold-bright: #f0c65a;
-  --form-gold-soft: #fff5d7;
-  --form-blue: #245b83;
-  --form-blue-soft: #edf3f7;
-  --form-green: #214632;
-  --form-green-soft: #eaf3e9;
-  --form-bg: #fbf8ef;
+  --form-wine: #163653;
+  --form-wine-dark: #102b43;
+  --form-wine-soft: #eaf1f6;
+  --form-gold: #d9ad25;
+  --form-gold-bright: #f4c84e;
+  --form-gold-soft: #fff8df;
+  --form-blue: #163653;
+  --form-blue-soft: #eaf1f6;
+  --form-green: #278d85;
+  --form-green-soft: #e7f4f2;
+  --form-bg: #f5f8fa;
   --form-surface: #ffffff;
-  --form-text: #233c32;
-  --form-muted: #526257;
-  --form-border: #dce2d8;
+  --form-text: #354b5c;
+  --form-muted: #586c7a;
+  --form-border: #d9e3e9;
   --form-danger: #b42318;
   --form-radius: 16px;
   --form-shadow: 0 18px 48px rgba(42,67,29,.09);
@@ -520,7 +520,9 @@ form > .section-title:first-child {
 .formulario-header {background:var(--form-wine);border-color:var(--form-wine);box-shadow:none;}
 .formulario-header::before {display:none;}
 .form-card {border-color:var(--form-border);box-shadow:none;}
-.formulario-page :is(button,input,select,textarea,a):focus-visible {outline:3px solid #245b83;outline-offset:3px;}
+.formulario-page :is(button,input,select,textarea,a):focus-visible {outline:3px solid #278d85;outline-offset:3px;}
+
+.field-optional { color: var(--form-muted); font-size: .9em; font-weight: 500; }
 
 .form-submit-error {
   padding: 12px 14px;

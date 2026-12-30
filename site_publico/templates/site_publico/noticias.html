@@ -1,5 +1,7 @@
 {% extends 'site_publico/base.html' %}
 {% block title %}Notícias · E. M. Egídio Cordeiro Aquino{% endblock %}
+{% block meta_description %}{% firstof paginas_site.noticias.subtitulo config_site.subtitulo "Informações escolares da E. M. Egídio Cordeiro Aquino." as descricao_pagina %}{{ descricao_pagina|striptags|truncatechars:155 }}{% endblock %}
+{% block og_title %}Notícias · {{ config_site.nome_escola|default:"EMECA" }}{% endblock %}
 {% block content %}
 <section class="page-hero">
   <div class="page-heading">
@@ -16,7 +18,7 @@
       {% for item in itens %}
         <article class="content-card">
           <a class="content-card__media" href="{{ item.get_absolute_url }}">
-            {% if item.imagem %}<img src="{{ item.imagem.url }}" alt="">
+            {% if item.imagem %}<img src="{{ item.imagem.url }}" alt="{{ item.titulo }}" loading="lazy" decoding="async">
             {% else %}<span class="media-placeholder"><i data-lucide="newspaper"></i></span>{% endif %}
           </a>
           <div class="content-card__body">
@@ -28,6 +30,7 @@
         </article>
       {% endfor %}
     </div>
+    {% include 'site_publico/includes/paginacao.html' %}
   {% else %}
     <div class="empty-public"><i data-lucide="newspaper"></i><strong>Nenhuma notícia publicada</strong><span>As novidades da escola aparecerão aqui.</span></div>
   {% endif %}

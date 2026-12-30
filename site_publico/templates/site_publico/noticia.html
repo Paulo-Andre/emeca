@@ -1,6 +1,8 @@
 {% extends 'site_publico/base.html' %}
 {% block title %}{{ item.titulo }} · Notícias{% endblock %}
 {% block meta_description %}{{ item.resumo|default:item.titulo }}{% endblock %}
+{% block og_title %}{{ item.titulo }} · Notícias{% endblock %}
+{% block og_description %}{{ item.resumo|default:item.titulo|striptags|truncatechars:155 }}{% endblock %}
 {% block content %}
 <section class="page-hero">
   <div class="page-heading">
@@ -10,7 +12,7 @@
   </div>
 </section>
 <section class="section">
-  {% if item.imagem %}<img class="detail-cover" src="{{ item.imagem.url }}" alt="">{% endif %}
+  {% if item.imagem %}<img class="detail-cover" src="{{ item.imagem.url }}" alt="{{ item.titulo }}" fetchpriority="high" decoding="async">{% endif %}
   <article class="prose-card detail-text">{{ item.conteudo|linebreaks }}</article>
 </section>
 {% endblock %}

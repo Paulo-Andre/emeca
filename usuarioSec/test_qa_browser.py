@@ -543,6 +543,9 @@ class QANavegadorLayoutTests(StaticLiveServerTestCase):
         self.assertEqual(aluno.situacaoCasa, "CEDIDA")
 
     def test_painel_tema_navegacao_e_destaques(self):
+        from site_publico.models import DestaqueHome
+        DestaqueHome.objects.create(titulo="Destaque QA sintético um", categoria="COMUNICADO")
+        DestaqueHome.objects.create(titulo="Destaque QA sintético dois", categoria="EVENTO")
         pagina = self.abrir(1366, 768)
         erros = []
         pagina.on("pageerror", lambda e: erros.append(str(e)))

@@ -1,5 +1,7 @@
 {% extends 'site_publico/base.html' %}
 {% block title %}Galeria · E. M. Egídio Cordeiro Aquino{% endblock %}
+{% block meta_description %}{% firstof paginas_site.galeria.subtitulo config_site.subtitulo "Informações escolares da E. M. Egídio Cordeiro Aquino." as descricao_pagina %}{{ descricao_pagina|striptags|truncatechars:155 }}{% endblock %}
+{% block og_title %}Galeria · {{ config_site.nome_escola|default:"EMECA" }}{% endblock %}
 {% block content %}
 <section class="page-hero">
   <div class="page-heading">
@@ -15,11 +17,12 @@
     <div class="gallery-grid">
       {% for item in itens %}
         <a class="gallery-card" href="{{ item.get_absolute_url }}">
-          {% if item.foto_capa %}<img src="{{ item.foto_capa.imagem.url }}" alt="">{% elif item.capa %}<img src="{{ item.capa.url }}" alt="">{% elif item.fotos.first %}<img src="{{ item.fotos.first.imagem.url }}" alt="">{% endif %}
+          {% if item.foto_capa %}<img src="{{ item.foto_capa.imagem.url }}" alt="Capa do álbum {{ item.titulo }}" loading="lazy" decoding="async">{% elif item.capa %}<img src="{{ item.capa.url }}" alt="Capa do álbum {{ item.titulo }}" loading="lazy" decoding="async">{% elif item.fotos.first %}<img src="{{ item.fotos.first.imagem.url }}" alt="Capa do álbum {{ item.titulo }}" loading="lazy" decoding="async">{% endif %}
           <span class="gallery-card__overlay"><span><strong>{{ item.titulo }}</strong>{% if item.data_evento %}<span>{{ item.data_evento|date:"d/m/Y" }}</span>{% endif %}</span></span>
         </a>
       {% endfor %}
     </div>
+    {% include 'site_publico/includes/paginacao.html' %}
   {% else %}
     <div class="empty-public"><i data-lucide="images"></i><strong>Galeria em preparação</strong><span>Os álbuns publicados pela escola aparecerão aqui.</span></div>
   {% endif %}

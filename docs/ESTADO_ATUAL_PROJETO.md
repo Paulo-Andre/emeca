@@ -34,6 +34,14 @@ A [PR #63](https://github.com/Paulo-Andre/emeca/pull/63) entrou em produção na
 
 As evidências e limitações da etapa estão no [relatório de qualidade](QUALIDADE_EMECA_2.md).
 
+## Portal público e matrícula — 30/12/2026
+
+Foi preparada na branch `feat/portal-publico-modernizacao` uma atualização do site público e da matrícula React. O layout público agora recebe uma camada visual consistente em azul institucional e superfícies claras, com tipografia local do sistema, foco de teclado, navegação móvel, cards compactos e imagens carregadas sob demanda. O carrossel conserva os destaques do CMS e seus dois modos; sem destaques configurados, exibe uma tela institucional estática e oculta os controles.
+
+O formulário mantém as oito etapas; apenas o CPF do aluno ficou opcional. CPF preenchido continua mascarado e validado no navegador e no backend. CPFs de responsáveis não tiveram suas regras alteradas. Foram adicionados metadados por página, `robots.txt`, sitemap somente com páginas públicas habilitadas, paginação de listas públicas, visualizador de fotos e 404 institucional. Boletim, matrícula, páginas desativadas e rotas administrativas recebem proteção contra indexação ou não entram no sitemap.
+
+Não houve migração de dados nem alteração em matrículas existentes. No runner isolado, `manage.py check` e 75 testes de CPF/site passaram. O CI Chromium mostrou que todas as páginas públicas repetiam um 500 quando não existia configuração persistida: oito descrições SEO avaliavam `config_site.subtitulo` de forma insegura. Todos os fallbacks foram corrigidos; o teste administrativo legado agora cria dois destaques sintéticos antes de testar as setas. O build React e o ESLint passaram; `npm audit --omit=dev` encontrou zero vulnerabilidades. O CI identificou CVE-2026-137940 em Pillow 13.0.0; a versão 13.1.0 mencionada pelo advisory ainda não está disponível no índice de pacotes consultado, então a tentativa de atualização falhou e foi revertida para evitar uma dependência impossível de instalar. A imagem validada não usa `PIL.ImageMath`; a pendência de auditoria continua explícita. A validação Chromium final, o relatório Lighthouse, CI, revisão e implantação permanecem pendentes até esta data; não tratar esta branch como produção.
+
 ## Referência de produção
 
 - A PR #56 foi implantada na revisão `87fb0e9e0947`. A central de usuários está em Gerenciar acessos, com redefinição administrativa de senha, permissões por módulo e auditoria. O WhatsApp usa uma permissão de módulo.
@@ -56,3 +64,11 @@ As evidências e limitações da etapa estão no [relatório de qualidade](QUALI
 
 - O acesso SSH pelo navegador depende de uma rota no túnel existente e de um aplicativo Cloudflare Access com renderização SSH e política limitada à identidade autorizada. Acesso SSH atual e sessão `tmux emeca` devem ser mantidos durante a validação.
 - O diagnóstico de `debianutils` apontou divergência no binário instalado do `rust-coreutils`. A cópia extraída do pacote oficial passou em um teste isolado de `chown --reference`. A reparação do pacote no servidor exige privilégios administrativos.
+
+## Portal público e matrícula — validação da branch, 30/12/2026
+
+- PR #88 está aberta no commit `6d8d95d41dbf074a8b06c4df0401d6c450f115e9`; não foi mesclada nem implantada.
+- O CI Chromium/Lighthouse (`52772538830`) passou. Capturas antes/depois, seis larguras responsivas e o JSON Lighthouse estão em [`qa-telas-emeca-sinteticas`](https://github.com/Paulo-Andre/emeca/actions/runs/52772538830/artifacts/18250755592), com expiração em 06/01/2027. A captura móvel foi inspecionada: o texto do painel “Nossa escola” agora tem contraste legível e o teste Chromium verifica o valor de cor.
+- Lighthouse (runner CI sintético): desempenho 97, acessibilidade 91, boas práticas 100, SEO 100. Os scores são referência de laboratório, não medição de produção.
+- A regressão de WhatsApp isolada (`52770857730`) passou com dados e MySQL do runner, sem tocar produção.
+- A integração da revisão anterior (`52770857704`) e a integração atual (`52772538825`) permanecem bloqueadas exclusivamente pelo `pip-audit`: Pillow 13.0.0 / CVE-2026-137940. O finding não foi suprimido. O advisory upstream lista 13.1.0 como corrigida, mas o índice consultado pela CI ainda não disponibiliza essa versão. Nenhum dado, serviço ou imagem de produção foi alterado por essa branch.
