@@ -1,5 +1,7 @@
 {% extends 'site_publico/base.html' %}
 {% block title %}{{ item.titulo }} · Atividades e Jogos{% endblock %}
+{% block meta_description %}{{ item.descricao|striptags|truncatechars:155 }}{% endblock %}
+{% block og_title %}{{ item.titulo }} · Atividade escolar{% endblock %}
 {% block content %}
 <section class="page-hero">
   <div class="page-heading">
@@ -12,7 +14,7 @@
 <section class="section">
   <div class="detail-layout">
     <article class="detail-main">
-      {% if item.imagem %}<img class="detail-cover" src="{{ item.imagem.url }}" alt="">{% endif %}
+      {% if item.imagem %}<img class="detail-cover" src="{{ item.imagem.url }}" alt="{{ item.titulo }}" fetchpriority="high" decoding="async">{% endif %}
       <div class="prose-card detail-text">{{ item.descricao|linebreaks }}</div>
     </article>
     <aside class="detail-aside">

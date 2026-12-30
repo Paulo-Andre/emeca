@@ -1,18 +1,18 @@
 :root {
-  --public-wine: #214632;
-  --public-wine-dark: #163527;
-  --public-wine-soft: #eaf3e9;
-  --public-gold: #b48d28;
-  --public-gold-bright: #f0c65a;
-  --public-gold-soft: #fff5d7;
-  --public-blue: #245b83;
-  --public-green: #214632;
-  --public-green-soft: #eaf3e9;
-  --public-bg: #fbf8ef;
+  --public-wine: #163653;
+  --public-wine-dark: #102b43;
+  --public-wine-soft: #eaf1f6;
+  --public-gold: #d9ad25;
+  --public-gold-bright: #f4c84e;
+  --public-gold-soft: #fff8df;
+  --public-blue: #163653;
+  --public-green: #278d85;
+  --public-green-soft: #e7f4f2;
+  --public-bg: #f5f8fa;
   --public-surface: #ffffff;
-  --public-text: #233c32;
-  --public-muted: #526257;
-  --public-border: #dce2d8;
+  --public-text: #354b5c;
+  --public-muted: #586c7a;
+  --public-border: #d9e3e9;
   --public-danger: #b42318;
   --public-shadow: 0 18px 48px rgba(42,67,29,.11);
 }
@@ -152,7 +152,7 @@
   place-items: center;
   border-radius: 11px;
   background: #edf5fc;
-  color: #800000;
+  color: #163653;
 }
 
 .matricula-doc-grid h3 {

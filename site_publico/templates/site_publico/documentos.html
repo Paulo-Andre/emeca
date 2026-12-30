@@ -24,6 +24,7 @@
         </article>
       {% endfor %}
     </div>
+    {% include 'site_publico/includes/paginacao.html' %}
   {% else %}
     <div class="empty-public"><i data-lucide="folder-down"></i><strong>Nenhum documento publicado</strong><span>Os arquivos disponibilizados pela escola aparecerão aqui.</span></div>
   {% endif %}

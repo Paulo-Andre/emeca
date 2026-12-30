@@ -6,10 +6,13 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib import messages
 from django.db.models import Q
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
+from xml.sax.saxutils import escape
 from django.views.decorators.cache import never_cache
 
 from .services import pagina_publica_required, paginas_ativas_dict
@@ -57,6 +60,10 @@ def _visiveis_no_periodo(queryset):
 
 def _base_context():
     return {"config_site": _config()}
+
+
+def _pagina_publica(request, queryset, por_pagina=12):
+    return Paginator(queryset, por_pagina).get_page(request.GET.get("pagina", 1))
 
 
 def _link_visivel(link, paginas_ativas, host):
@@ -170,6 +177,83 @@ def configuracao_publica(request):
     })
 
 
+def robots_txt(request):
+    sitemap_url = request.build_absolute_uri("/sitemap.xml")
+    conteudo = "\n".join((
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /gestao-site/",
+        "Disallow: /boletins/",
+        "Disallow: /boletim/",
+        "Disallow: /matricula-online/",
+        "Disallow: /matricula/",
+        "Disallow: /historico/",
+        "Disallow: /guardian/",
+        "Disallow: /admin/",
+        "Disallow: /accounts/",
+        "Disallow: /login/",
+        "Disallow: /entrada/",
+        "Disallow: /dashboard/",
+        "Disallow: /secretaria/",
+        "Disallow: /usuarios/",
+        "Disallow: /conta/",
+        "Disallow: /buscar/",
+        "Disallow: /editAluno/",
+        "Disallow: /imprimir/",
+        "Disallow: /declaracoes/",
+        "Disallow: /whatsapp/",
+        f"Sitemap: {sitemap_url}",
+        "",
+    ))
+    resposta = HttpResponse(conteudo, content_type="text/plain; charset=utf-8")
+    resposta["Cache-Control"] = "public, max-age=3600"
+    return resposta
+
+
+def sitemap_xml(request):
+    """Publica somente páginas ativas e conteúdo escolar marcado como público."""
+    paginas_ativas = paginas_ativas_dict()
+    caminhos = [reverse("site_publico:home")]
+    rotas_publicas = (
+        ("escola", "site_publico:escola"),
+        ("vida_escolar", "site_publico:vida_escolar"),
+        ("atividades", "site_publico:atividades"),
+        ("projetos", "site_publico:projetos"),
+        ("noticias", "site_publico:noticias"),
+        ("galeria", "site_publico:galeria"),
+        ("matricula", "site_publico:matricula_landing"),
+        ("documentos", "site_publico:documentos"),
+        ("faq", "site_publico:faq"),
+        ("contato", "site_publico:contato"),
+    )
+    caminhos.extend(reverse(nome) for chave, nome in rotas_publicas if paginas_ativas.get(chave, True))
+    if paginas_ativas.get("noticias", True):
+        caminhos.extend(
+            item.get_absolute_url()
+            for item in Noticia.objects.filter(ativo=True, publicado_em__lte=timezone.now()).only("slug")
+        )
+    if paginas_ativas.get("projetos", True):
+        caminhos.extend(item.get_absolute_url() for item in Projeto.objects.filter(ativo=True).only("slug"))
+    if paginas_ativas.get("atividades", True):
+        caminhos.extend(item.get_absolute_url() for item in AtividadeJogo.objects.filter(ativo=True).only("slug"))
+    if paginas_ativas.get("galeria", True):
+        caminhos.extend(item.get_absolute_url() for item in AlbumGaleria.objects.filter(ativo=True).only("slug"))
+
+    url_base = request.build_absolute_uri("/").rstrip("/")
+    itens = "".join(
+        f"<url><loc>{escape(url_base + caminho)}</loc></url>"
+        for caminho in dict.fromkeys(caminhos)
+    )
+    corpo = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f"{itens}</urlset>"
+    )
+    resposta = HttpResponse(corpo, content_type="application/xml; charset=utf-8")
+    resposta["Cache-Control"] = "public, max-age=1800"
+    return resposta
+
+
 def home(request):
     agora = timezone.now()
     paginas_ativas = paginas_ativas_dict()
@@ -220,12 +304,13 @@ def vida_escolar(request):
 
 @pagina_publica_required("atividades")
 def atividades(request):
-    qs = AtividadeJogo.objects.filter(ativo=True)
+    qs = AtividadeJogo.objects.filter(ativo=True).order_by("ordem", "titulo", "id")
     tipo = request.GET.get("tipo", "").strip().upper()
     if tipo:
         qs = qs.filter(tipo=tipo)
+    pagina = _pagina_publica(request, qs)
     contexto = _base_context()
-    contexto.update({"itens": qs, "tipo_atual": tipo, "tipos": AtividadeJogo.TIPOS})
+    contexto.update({"itens": pagina, "page_obj": pagina, "tipo_atual": tipo, "tipos": AtividadeJogo.TIPOS})
     return render(request, "site_publico/atividades.html", contexto)
 
 
@@ -240,7 +325,8 @@ def atividade(request, slug):
 @pagina_publica_required("projetos")
 def projetos(request):
     contexto = _base_context()
-    contexto["itens"] = Projeto.objects.filter(ativo=True)
+    pagina = _pagina_publica(request, Projeto.objects.filter(ativo=True).order_by("ordem", "titulo", "id"))
+    contexto.update({"itens": pagina, "page_obj": pagina})
     return render(request, "site_publico/projetos.html", contexto)
 
 
@@ -256,7 +342,11 @@ def projeto(request, slug):
 def noticias(request):
     agora = timezone.now()
     contexto = _base_context()
-    contexto["itens"] = Noticia.objects.filter(ativo=True, publicado_em__lte=agora)
+    pagina = _pagina_publica(
+        request,
+        Noticia.objects.filter(ativo=True, publicado_em__lte=agora).order_by("-publicado_em", "-id"),
+    )
+    contexto.update({"itens": pagina, "page_obj": pagina})
     return render(request, "site_publico/noticias.html", contexto)
 
 
@@ -271,7 +361,11 @@ def noticia(request, slug):
 @pagina_publica_required("galeria")
 def galeria(request):
     contexto = _base_context()
-    contexto["itens"] = AlbumGaleria.objects.filter(ativo=True).select_related("foto_capa").prefetch_related("fotos")
+    pagina = _pagina_publica(
+        request,
+        AlbumGaleria.objects.filter(ativo=True).select_related("foto_capa").prefetch_related("fotos"),
+    )
+    contexto.update({"itens": pagina, "page_obj": pagina})
     return render(request, "site_publico/galeria.html", contexto)
 
 
@@ -440,14 +534,16 @@ def boletim_pdf(request, pk):
 @pagina_publica_required("documentos")
 def documentos(request):
     contexto = _base_context()
-    contexto["itens"] = DocumentoPublico.objects.filter(ativo=True)
+    pagina = _pagina_publica(request, DocumentoPublico.objects.filter(ativo=True).order_by("ordem", "titulo", "id"))
+    contexto.update({"itens": pagina, "page_obj": pagina})
     return render(request, "site_publico/documentos.html", contexto)
 
 
 @pagina_publica_required("faq")
 def faq(request):
     contexto = _base_context()
-    contexto["itens"] = PerguntaFrequente.objects.filter(ativo=True)
+    pagina = _pagina_publica(request, PerguntaFrequente.objects.filter(ativo=True).order_by("ordem", "id"), 20)
+    contexto.update({"itens": pagina, "page_obj": pagina})
     return render(request, "site_publico/faq.html", contexto)
 
 

@@ -5,6 +5,55 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.test import TestCase
+from .models import matricula
+
+
+class CpfAlunoOpcionalTests(TestCase):
+    dados_base = {
+        "nomeDoAluno": "ESTUDANTE DE TESTE",
+        "temIrmaosEscola": "NAO",
+        "problemaSaude": "NAO",
+        "tratamentoSaude": "NAO",
+        "necessidadeEspecial": "NAO",
+        "medicamento": "NAO",
+        "internado": "NAO",
+        "atendimentoEspecializado": "NAO",
+        "salaRecurso": "NAO",
+        "gestacao": "NAO",
+        "cras": "NAO",
+        "visitaSocial": "NAO",
+        "conselhoTutelar": "NAO",
+        "atendimentoDomiciliar": "NAO",
+        "transporteEscolar": "NAO",
+    }
+
+    def enviar(self, **alteracoes):
+        dados = {**self.dados_base, **alteracoes}
+        return self.client.post(
+            "/matricula/",
+            data=json.dumps(dados),
+            content_type="application/json",
+        )
+
+    def test_cpf_do_aluno_pode_ficar_em_branco(self):
+        resposta = self.enviar(cpfDoAluno="")
+        self.assertEqual(resposta.status_code, 201, resposta.content)
+        self.assertFalse(matricula.objects.get().cpfDoAluno)
+
+    def test_cpf_valido_informado_e_preservado(self):
+        resposta = self.enviar(cpfDoAluno="529.982.247-25")
+        self.assertEqual(resposta.status_code, 201, resposta.content)
+        self.assertEqual(matricula.objects.get().cpfDoAluno, "529.982.247-25")
+
+    def test_cpf_invalido_informado_e_rejeitado(self):
+        resposta = self.enviar(cpfDoAluno="111.111.111-11")
+        self.assertEqual(resposta.status_code, 400)
+        self.assertEqual(matricula.objects.count(), 0)
+
+    def test_cpf_invalido_de_responsavel_continua_rejeitado(self):
+        resposta = self.enviar(cpfMae="111.111.111-11")
+        self.assertEqual(resposta.status_code, 400)
+        self.assertEqual(matricula.objects.count(), 0)
 
 
 class IntegracaoPublicaEInternaTests(TestCase):

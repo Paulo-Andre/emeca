@@ -34,6 +34,14 @@ A [PR #63](https://github.com/Paulo-Andre/emeca/pull/63) entrou em produção na
 
 As evidências e limitações da etapa estão no [relatório de qualidade](QUALIDADE_EMECA_2.md).
 
+## Portal público e matrícula — 30/12/2026
+
+Foi preparada na branch `feat/portal-publico-modernizacao` uma atualização do site público e da matrícula React. O layout público agora recebe uma camada visual consistente em azul institucional e superfícies claras, com tipografia local do sistema, foco de teclado, navegação móvel, cards compactos e imagens carregadas sob demanda. O carrossel conserva os destaques do CMS e seus dois modos; sem destaques configurados, exibe uma tela institucional estática e oculta os controles.
+
+O formulário mantém as oito etapas; apenas o CPF do aluno ficou opcional. CPF preenchido continua mascarado e validado no navegador e no backend. CPFs de responsáveis não tiveram suas regras alteradas. Foram adicionados metadados por página, `robots.txt`, sitemap somente com páginas públicas habilitadas, paginação de listas públicas, visualizador de fotos e 404 institucional. Boletim, matrícula, páginas desativadas e rotas administrativas recebem proteção contra indexação ou não entram no sitemap.
+
+Não houve migração de dados nem alteração em matrículas existentes. No runner isolado com o código desta branch, `manage.py check` e 85 testes de CPF e do site passaram; 11 testes Chromium foram ignorados porque Playwright não estava instalado nesse runner. O build React e o ESLint passaram; `npm audit --omit=dev` encontrou zero vulnerabilidades. A validação Chromium completa, o relatório Lighthouse, CI, revisão e implantação permanecem pendentes até esta data; não tratar esta branch como produção.
+
 ## Referência de produção
 
 - A PR #56 foi implantada na revisão `87fb0e9e0947`. A central de usuários está em Gerenciar acessos, com redefinição administrativa de senha, permissões por módulo e auditoria. O WhatsApp usa uma permissão de módulo.

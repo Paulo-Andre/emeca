@@ -1,5 +1,7 @@
 {% extends 'site_publico/base.html' %}
 {% block title %}Projetos · E. M. Egídio Cordeiro Aquino{% endblock %}
+{% block meta_description %}{{ paginas_site.projetos.subtitulo|default:config_site.subtitulo|striptags|truncatechars:155 }}{% endblock %}
+{% block og_title %}Projetos · {{ config_site.nome_escola|default:"EMECA" }}{% endblock %}
 {% block content %}
 <section class="page-hero">
   <div class="page-heading">
@@ -17,7 +19,7 @@
       {% for item in itens %}
         <article class="content-card content-card--project">
           <a class="content-card__media" href="{{ item.get_absolute_url }}">
-            {% if item.imagem %}<img src="{{ item.imagem.url }}" alt="">
+            {% if item.imagem %}<img src="{{ item.imagem.url }}" alt="{{ item.titulo }}" loading="lazy" decoding="async">
             {% else %}<span class="media-placeholder"><i data-lucide="sparkles"></i></span>{% endif %}
           </a>
           <div class="content-card__body">
@@ -29,6 +31,7 @@
         </article>
       {% endfor %}
     </div>
+    {% include 'site_publico/includes/paginacao.html' %}
   {% else %}
     <div class="empty-public"><i data-lucide="sparkles"></i><strong>Projetos em breve</strong><span>Os projetos publicados pela escola aparecerão aqui.</span></div>
   {% endif %}

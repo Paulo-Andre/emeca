@@ -1,5 +1,6 @@
 {% extends 'site_publico/base.html' %}
 {% block title %}Perguntas Frequentes · E. M. Egídio Cordeiro Aquino{% endblock %}
+{% block meta_description %}{{ paginas_site.faq.subtitulo|default:config_site.subtitulo|striptags|truncatechars:155 }}{% endblock %}
 {% block content %}
 <section class="page-hero">
   <div class="page-heading">
@@ -20,6 +21,7 @@
         </details>
       {% endfor %}
     </div>
+    {% include 'site_publico/includes/paginacao.html' %}
   {% else %}
     <div class="empty-public"><i data-lucide="circle-help"></i><strong>Perguntas em preparação</strong><span>A escola poderá cadastrar as dúvidas mais frequentes pelo painel administrativo.</span></div>
   {% endif %}

@@ -1,5 +1,7 @@
 {% extends 'site_publico/base.html' %}
 {% block title %}A Escola · E. M. Egídio Cordeiro Aquino{% endblock %}
+{% block meta_description %}{{ paginas_site.escola.subtitulo|default:config_site.subtitulo|striptags|truncatechars:155 }}{% endblock %}
+{% block og_title %}A Escola · {{ config_site.nome_escola|default:"EMECA" }}{% endblock %}
 {% block content %}
 <section class="page-hero">
   <div class="page-heading">

@@ -9,7 +9,7 @@
       <i data-lucide="external-link"></i>
     </a>
   {% else %}
-    <img class="page-hero__image" src="{{ pagina.imagem_capa.url }}" alt="">
+    <img class="page-hero__image" src="{{ pagina.imagem_capa.url }}" alt="{{ pagina.titulo|default:pagina.nome }}">
   {% endif %}
 {% endif %}
 

@@ -9,23 +9,10 @@ type SitePublico = {
   subtitulo: string;
 };
 
-const paginasPadrao: PaginasAtivas = {
-  escola: true,
-  vida_escolar: true,
-  atividades: true,
-  projetos: true,
-  noticias: true,
-  galeria: true,
-  matricula: true,
-  boletim: true,
-  documentos: true,
-  faq: true,
-  contato: true,
-};
-
 export default function PublicSiteShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [paginas, setPaginas] = useState<PaginasAtivas>(paginasPadrao);
+  // Não expõe links desativados enquanto a configuração real ainda carrega.
+  const [paginas, setPaginas] = useState<PaginasAtivas>({});
   const [site, setSite] = useState<SitePublico>({
     nome_escola: "E. M. Egídio Cordeiro Aquino",
     subtitulo: "Educação pública, acolhimento e aprendizagem",
@@ -39,7 +26,7 @@ export default function PublicSiteShell({ children }: { children: ReactNode }) {
       .then((response) => response.ok ? response.json() : Promise.reject())
       .then((data) => {
         if (ativo && data?.paginas) {
-          setPaginas({ ...paginasPadrao, ...data.paginas });
+          setPaginas(data.paginas);
         }
         if (ativo && data?.site) {
           setSite({

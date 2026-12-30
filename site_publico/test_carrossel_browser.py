@@ -154,20 +154,20 @@ class DestaqueCarrosselBrowserTests(StaticLiveServerTestCase):
             slides = page.locator("[data-slide]")
             play = page.locator("[data-carousel-play]")
             self.assertEqual(page.locator("[data-carousel]").get_attribute("data-carousel-interval-ms"), "2000")
-            self.assertEqual(play.inner_text(), "Pausar")
+            self.assertEqual(play.get_attribute("aria-label"), "Pausar destaques")
             self.assertEqual(play.get_attribute("aria-pressed"), "true")
 
             expect(slides.nth(1)).to_have_class(re.compile("is-active"), timeout=3500)
             expect(slides.nth(0)).to_have_class(re.compile("is-active"), timeout=3500)
             play.click()
-            self.assertEqual(play.inner_text(), "Reproduzir")
+            self.assertEqual(play.get_attribute("aria-label"), "Reproduzir destaques")
             paused_index = 1 if "is-active" in slides.nth(1).get_attribute("class") else 0
             page.wait_for_timeout(2200)
             self.assertIn("is-active", slides.nth(paused_index).get_attribute("class"))
 
             page.locator("[data-carousel]").hover()
             play.click()
-            self.assertEqual(play.inner_text(), "Pausar")
+            self.assertEqual(play.get_attribute("aria-label"), "Pausar destaques")
             hovered_index = 1 if "is-active" in slides.nth(1).get_attribute("class") else 0
             page.wait_for_timeout(2200)
             self.assertIn("is-active", slides.nth(hovered_index).get_attribute("class"))
@@ -190,7 +190,7 @@ class DestaqueCarrosselBrowserTests(StaticLiveServerTestCase):
             page.goto(self.live_server_url + reverse("site_publico:home"))
             slides = page.locator("[data-slide]")
             play = page.locator("[data-carousel-play]")
-            self.assertEqual(play.inner_text(), "Reproduzir")
+            self.assertEqual(play.get_attribute("aria-label"), "Reproduzir destaques")
             page.wait_for_timeout(2200)
             self.assertIn("is-active", slides.nth(0).get_attribute("class"))
 
@@ -236,7 +236,7 @@ class DestaqueCarrosselBrowserTests(StaticLiveServerTestCase):
             page.screenshot(path="qa_screens/carrossel-configuracao-celular.png", full_page=True)
             browser.close()
 
-    def test_fallback_sem_destaques_mantem_controles_e_segundo_slide(self):
+    def test_sem_destaques_exibe_uma_apresentacao_estatica_sem_controles(self):
         DestaqueHome.objects.update(ativo=False)
         Noticia.objects.update(ativo=False)
         AlbumGaleria.objects.update(ativo=False)
@@ -246,9 +246,8 @@ class DestaqueCarrosselBrowserTests(StaticLiveServerTestCase):
             page.add_init_script("window.lucide = {createIcons: () => {}};")
             page.goto(self.live_server_url + reverse("site_publico:home"))
             slides = page.locator("[data-slide]")
-            self.assertEqual(slides.count(), 2)
-            self.assertTrue(page.locator(".carousel-tools").is_visible())
-            page.locator("[data-carousel-next]").click()
-            self.assertIn("is-active", slides.nth(1).get_attribute("class"))
+            self.assertEqual(slides.count(), 1)
+            self.assertFalse(page.locator(".carousel-tools").is_visible())
+            self.assertIn("is-active", slides.first.get_attribute("class"))
             browser.close()
 

@@ -2,7 +2,7 @@ from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect
-from django.urls import reverse
+from django.urls import Resolver404, resolve, reverse
 
 from .access_control import acessos_da_requisicao
 from .security_rate_limit import consumir_limite, ip_cliente, limpar_limite
@@ -142,11 +142,20 @@ class LoginRequiredMiddleware:
 
         allowed_urls = {
             "/",
+            "/robots.txt",
+            "/sitemap.xml",
             reverse("login"),
             reverse("matricula"),
             reverse("site_publico:matricula_landing"),
         }
         if request.path in allowed_urls or request.path.startswith(self.PUBLIC_PREFIXES):
+            return self.get_response(request)
+
+        # An unresolved URL cannot expose a protected view. Let Django render
+        # its normal 404 response instead of redirecting visitors to login.
+        try:
+            resolve(request.path_info)
+        except Resolver404:
             return self.get_response(request)
 
         return redirect_to_login(request.get_full_path(), login_url=reverse("login"))

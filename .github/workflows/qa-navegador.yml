@@ -10,6 +10,9 @@ on:
       - "usuarioSec/test_comparecimento_browser_qa.py"
       - "usuarioSec/views.py"
       - "site_publico/boletim_services.py"
+      - "site_publico/views.py"
+      - "site_publico/urls.py"
+      - "usuarioSec/middleware.py"
       - "usuarioSec/templates/**"
       - "usuarioSec/static/css/**"
       - "App/static/**"
@@ -22,6 +25,7 @@ on:
       - "site_publico/templates/**"
       - "site_publico/static/**"
       - "site_publico/test_carrossel_browser.py"
+      - "site_publico/test_portal_browser.py"
   pull_request:
     branches: [main]
     paths:
@@ -31,6 +35,9 @@ on:
       - "usuarioSec/test_comparecimento_browser_qa.py"
       - "usuarioSec/views.py"
       - "site_publico/boletim_services.py"
+      - "site_publico/views.py"
+      - "site_publico/urls.py"
+      - "usuarioSec/middleware.py"
       - "usuarioSec/templates/**"
       - "usuarioSec/static/css/**"
       - "App/static/**"
@@ -43,6 +50,7 @@ on:
       - "site_publico/templates/**"
       - "site_publico/static/**"
       - "site_publico/test_carrossel_browser.py"
+      - "site_publico/test_portal_browser.py"
   workflow_dispatch:
 
 permissions:
@@ -84,7 +92,25 @@ jobs:
       - name: Testar navegação real em desktop e celular
         run: |
           python manage.py check
-          python manage.py test usuarioSec.test_qa_browser usuarioSec.test_matricula_impressao_browser usuarioSec.test_comparecimento_browser_qa historico.test_navegacao_integridade_browser site_publico.test_carrossel_browser --noinput -v 2
+          python manage.py test usuarioSec.test_qa_browser usuarioSec.test_matricula_impressao_browser usuarioSec.test_comparecimento_browser_qa historico.test_navegacao_integridade_browser cadastro.tests.CpfAlunoOpcionalTests site_publico.tests.SitePublicoTests site_publico.test_carrossel_browser site_publico.test_portal_browser --noinput -v 2
+      - name: Avaliar a página pública com Lighthouse
+        run: |
+          mkdir -p qa_screens
+          export DJANGO_DB_PATH=/tmp/emeca-lighthouse.sqlite3
+          python manage.py migrate --noinput
+          python manage.py runserver 127.0.0.1:8000 >/tmp/emeca-lighthouse-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for tentativa in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ >/dev/null; then break; fi
+            sleep 1
+          done
+          CHROME_PATH=$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')
+          npx --yes lighthouse http://127.0.0.1:8000/ \
+            --chrome-path="$CHROME_PATH" \
+            --chrome-flags="--headless --no-sandbox" \
+            --only-categories=performance,accessibility,best-practices,seo \
+            --output=json --output-path=qa_screens/lighthouse-home.json
       - name: Guardar capturas com dados fictícios
         if: always()
         uses: actions/upload-artifact@v4

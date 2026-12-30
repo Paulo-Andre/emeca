@@ -4,16 +4,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="{% block meta_description %}Site oficial da Escola Municipal Egídio Cordeiro Aquino.{% endblock %}">
-  <meta name="theme-color" content="#173858">
-  <title>{% block title %}E. M. Egídio Cordeiro Aquino{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}Site oficial da Escola Municipal Egídio Cordeiro Aquino. Informações, serviços e conteúdos publicados pela comunidade escolar.{% endblock %}">
+  <meta name="theme-color" content="#163653">
+  <title>{% block title %}{{ config_site.nome_escola|default:"E. M. Egídio Cordeiro Aquino" }}{% endblock %}</title>
+  <link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ config_site.nome_escola|default:'E. M. Egídio Cordeiro Aquino' }}">
+  <meta property="og:title" content="{% block og_title %}{{ config_site.nome_escola|default:'E. M. Egídio Cordeiro Aquino' }}{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}{{ config_site.subtitulo|default:'Educação pública, acolhimento e aprendizagem.' }}{% endblock %}">
+  <meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+  {% if config_site.logo_site %}
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ config_site.logo_site.url }}">
+  {% else %}
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'imagens/logo.svg' %}">
+  {% endif %}
+  <meta property="og:image:alt" content="Brasão da Escola Municipal Egídio Cordeiro Aquino">
+  <link rel="icon" type="image/svg+xml" href="{% static 'imagens/logo.svg' %}">
+  {% block robots_meta %}<meta name="robots" content="index,follow,max-image-preview:large">{% endblock %}
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
   <script src="{% static 'js/icones-emeca.js' %}?v=20261212-01"></script>
   <link rel="stylesheet" href="{% static 'site_publico/site.css' %}?v=20261212-menu-01">
   <link rel="stylesheet" href="{% static 'site_publico/portal-editorial.css' %}?v=20261212-painel-01" media="screen">
   <link rel="stylesheet" href="{% static 'site_publico/highlight-editor.css' %}" media="screen">
+  <link rel="stylesheet" href="{% static 'site_publico/portal-modern.css' %}?v=20261230-01" media="screen">
   {% block extra_head %}{% endblock %}
 </head>
 <body class="public-site">
@@ -60,41 +73,40 @@
     </button>
 
     <nav class="site-nav" id="menu-principal" aria-label="Menu principal">
-          <a class="nav-main{% if request.resolver_match.url_name == 'home' %} active{% endif %}" href="{% url 'site_publico:home' %}">
+          <a class="nav-main{% if request.resolver_match.url_name == 'home' %} active{% endif %}" href="{% url 'site_publico:home' %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>
             <i data-lucide="house"></i><span>Início</span>
           </a>
 
           {% if paginas_ativas.escola %}
-          <a class="nav-main{% if request.resolver_match.url_name == 'escola' %} active{% endif %}" href="{% url 'site_publico:escola' %}">
+          <a class="nav-main{% if request.resolver_match.url_name == 'escola' %} active{% endif %}" href="{% url 'site_publico:escola' %}"{% if request.resolver_match.url_name == 'escola' %} aria-current="page"{% endif %}>
             <i data-lucide="school"></i><span>A Escola</span>
           </a>
           {% endif %}
 
           {% if paginas_ativas.vida_escolar %}
-          <a class="nav-main{% if request.resolver_match.url_name == 'vida_escolar' %} active{% endif %}" href="{% url 'site_publico:vida_escolar' %}">
+          <a class="nav-main{% if request.resolver_match.url_name == 'vida_escolar' %} active{% endif %}" href="{% url 'site_publico:vida_escolar' %}"{% if request.resolver_match.url_name == 'vida_escolar' %} aria-current="page"{% endif %}>
             <i data-lucide="graduation-cap"></i><span>Vida Escolar</span>
           </a>
           {% endif %}
 
           {% if paginas_ativas.atividades %}
-          <a class="nav-main{% if request.resolver_match.url_name == 'atividades' or request.resolver_match.url_name == 'atividade' %} active{% endif %}" href="{% url 'site_publico:atividades' %}">
+          <a class="nav-main{% if request.resolver_match.url_name == 'atividades' or request.resolver_match.url_name == 'atividade' %} active{% endif %}" href="{% url 'site_publico:atividades' %}"{% if request.resolver_match.url_name == 'atividades' or request.resolver_match.url_name == 'atividade' %} aria-current="page"{% endif %}>
             <i data-lucide="gamepad-2"></i><span>Atividades e Jogos</span>
           </a>
           {% endif %}
 
           {% if paginas_ativas.projetos %}
-          <a class="nav-main{% if request.resolver_match.url_name == 'projetos' or request.resolver_match.url_name == 'projeto' %} active{% endif %}" href="{% url 'site_publico:projetos' %}">
+          <a class="nav-main{% if request.resolver_match.url_name == 'projetos' or request.resolver_match.url_name == 'projeto' %} active{% endif %}" href="{% url 'site_publico:projetos' %}"{% if request.resolver_match.url_name == 'projetos' or request.resolver_match.url_name == 'projeto' %} aria-current="page"{% endif %}>
             <i data-lucide="users-round"></i><span>Projetos</span>
           </a>
           {% endif %}
 
           {% if paginas_ativas.noticias %}
-          <a class="nav-main{% if request.resolver_match.url_name == 'noticias' or request.resolver_match.url_name == 'noticia' %} active{% endif %}" href="{% url 'site_publico:noticias' %}">
+          <a class="nav-main{% if request.resolver_match.url_name == 'noticias' or request.resolver_match.url_name == 'noticia' %} active{% endif %}" href="{% url 'site_publico:noticias' %}"{% if request.resolver_match.url_name == 'noticias' or request.resolver_match.url_name == 'noticia' %} aria-current="page"{% endif %}>
             <i data-lucide="newspaper"></i><span>Notícias</span>
           </a>
           {% endif %}
 
-          {% if paginas_ativas.galeria or paginas_ativas.documentos or paginas_ativas.faq or paginas_ativas.contato %}
           <details class="site-nav-more{% if request.resolver_match.url_name == 'galeria' or request.resolver_match.url_name == 'album' or request.resolver_match.url_name == 'documentos' or request.resolver_match.url_name == 'faq' or request.resolver_match.url_name == 'contato' %} active{% endif %}">
             <summary>
               <i data-lucide="ellipsis"></i>
@@ -109,7 +121,6 @@
               <a href="{% url 'login' %}"><i data-lucide="lock-keyhole"></i><span><strong>Área Interna</strong><small>Acessar a Secretaria Digital</small></span></a>
             </div>
           </details>
-          {% endif %}
     </nav>
 
     <div class="site-nav-accent" aria-hidden="true">
@@ -149,6 +160,7 @@
         {% if paginas_ativas.vida_escolar %}<a href="{% url 'site_publico:vida_escolar' %}">Vida Escolar</a>{% endif %}
         {% if paginas_ativas.projetos %}<a href="{% url 'site_publico:projetos' %}">Projetos</a>{% endif %}
         {% if paginas_ativas.noticias %}<a href="{% url 'site_publico:noticias' %}">Notícias</a>{% endif %}
+        {% if paginas_ativas.galeria %}<a href="{% url 'site_publico:galeria' %}">Galeria</a>{% endif %}
       </div>
 
       <div>
@@ -164,6 +176,7 @@
         {% if config_site.endereco %}<p>{{ config_site.endereco }}</p>{% endif %}
         {% if config_site.cidade %}<p>{{ config_site.cidade }}</p>{% endif %}
         {% if config_site.telefone %}<p>{{ config_site.telefone }}</p>{% endif %}
+        {% if config_site.whatsapp %}<p>WhatsApp: {{ config_site.whatsapp }}</p>{% endif %}
         {% if config_site.email %}<p>{{ config_site.email }}</p>{% endif %}
         {% if config_site.horario_atendimento %}<p>{{ config_site.horario_atendimento }}</p>{% endif %}
         {% if paginas_ativas.contato %}<a href="{% url 'site_publico:contato' %}">Enviar mensagem</a>{% endif %}
@@ -176,7 +189,7 @@
     </div>
   </footer>
 
-  <script src="{% static 'site_publico/site.js' %}?v=20261212-painel-01" defer></script>
+  <script src="{% static 'site_publico/site.js' %}?v=20261230-portal-01" defer></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>
