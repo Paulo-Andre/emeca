@@ -110,3 +110,26 @@ class DestaqueCarrosselBrowserTests(StaticLiveServerTestCase):
             page.screenshot(path="qa_screens/destaque-banner-celular.png", full_page=True)
             browser.close()
 
+    def test_proximo_slide_fica_visivel_imediatamente_com_fade(self):
+        for titulo in ("Primeiro destaque fictício", "Segundo destaque fictício"):
+            DestaqueHome.objects.create(
+                titulo=titulo,
+                categoria="COMUNICADO",
+                imagem=SimpleUploadedFile(
+                    f"{titulo[:7]}.jpg",
+                    self.imagem_sintetica(),
+                    content_type="image/jpeg",
+                ),
+            )
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1366, "height": 768})
+            page.add_init_script("window.lucide = {createIcons: () => {}};")
+            page.goto(self.live_server_url + reverse("site_publico:home"))
+            slides = page.locator("[data-slide]")
+            self.assertGreaterEqual(slides.count(), 2)
+            page.locator("[data-carousel-next]").click()
+            self.assertTrue(slides.nth(1).is_visible())
+            self.assertIn("is-active", slides.nth(1).get_attribute("class"))
+            browser.close()
+
