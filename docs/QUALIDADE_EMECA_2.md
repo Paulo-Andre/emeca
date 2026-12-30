@@ -116,7 +116,7 @@ O CSS público histórico redefinia os tokens institucionais com valores diverge
 - `manage.py check`: aprovado.
 - `npm run build` (TypeScript e Vite): aprovado; bundle principal do formulário com 303,72 kB (86,71 kB gzip), CSS com 35,56 kB (7,12 kB gzip).
 - `npm run lint`: aprovado.
-- `npm audit --omit=dev --audit-level=moderate`: zero vulnerabilidades em dependências de produção. O CI acusou Pillow 13.0.0 (CVE-2026-137940); o requisito agora exige Pillow 13.1.0, corrigido, para manter seguro o processamento de imagens enviadas ao site. A suíte completa deve confirmar a atualização.
+- `npm audit --omit=dev --audit-level=moderate`: zero vulnerabilidades em dependências de produção. O CI acusa Pillow 13.0.0 (CVE-2026-137940). Embora o advisory oficial liste 13.1.0 como corrigido, o índice PyPI consultado só disponibiliza 13.0.0; a tentativa de exigir a versão ainda indisponível não instalou, então não foi mantida. O código do EMECA não chama `PIL.ImageMath`; a vulnerabilidade depende dessa operação. O finding permanece sem supressão e bloqueia a conclusão verde da auditoria de dependências até a publicação/disponibilidade da versão corrigida.
 - As capturas visuais reais, todos os cenários Chromium, Lighthouse, resultados de CI e produção ainda precisam ser anexados depois que o workflow da branch terminar.
 
 Nenhum dado escolar foi usado nas fixtures; não houve alteração ao WhatsApp, Guardian, EcoPower, Núcleo Concursos ou dados de produção. Não há implantação confirmada nesta etapa.
