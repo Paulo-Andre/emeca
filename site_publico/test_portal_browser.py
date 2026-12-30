@@ -42,6 +42,11 @@ class PortalPublicoBrowserTests(StaticLiveServerTestCase):
             page.unroute("**/portal-modern.css**")
             page.reload()
             page.screenshot(path="qa_screens/portal-home-depois-1366.png", full_page=True)
+            self.assertEqual(
+                page.locator(".school-model__mark span").evaluate("element => getComputedStyle(element).color"),
+                "rgb(22, 54, 83)",
+                "O texto do destaque institucional deve manter contraste legível sobre o fundo claro.",
+            )
             self.assertEqual(page.locator(".quick-card").count(), 1)
             card = page.locator(".quick-card")
             self.assertLessEqual(card.bounding_box()["width"], 300)

@@ -511,6 +511,7 @@ body.public-site :is(a,button,input,select,textarea,summary):focus-visible {
 .public-site .school-model__intro p { color: var(--text); font-size: 16px; line-height: 1.7; }
 .public-site .school-model__mark { min-height: 160px; padding: 22px; color: var(--brand-wine-dark); border: 1px solid #cbdce5; border-radius: var(--radius); background: #eaf1f6; box-shadow: none; }
 .public-site .school-model__mark svg { color: var(--brand-green); }
+.public-site .school-model__mark span { color: #163653; }
 .public-site .school-pillar { padding: 20px; border: 1px solid var(--border); border-top: 3px solid var(--brand-green); border-radius: var(--radius); background: #fff; box-shadow: none; }
 .public-site .school-pillar--red { border-top-color: var(--danger); }
 .public-site .school-pillar--gold { border-top-color: #d3a51e; }
