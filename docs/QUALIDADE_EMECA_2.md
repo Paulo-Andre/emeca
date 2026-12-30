@@ -116,7 +116,7 @@ O CSS público histórico redefinia os tokens institucionais com valores diverge
 - `manage.py check`: aprovado.
 - `npm run build` (TypeScript e Vite): aprovado; bundle principal do formulário com 303,72 kB (86,71 kB gzip), CSS com 35,56 kB (7,12 kB gzip).
 - `npm run lint`: aprovado.
-- `npm audit --omit=dev --audit-level=moderate`: zero vulnerabilidades em dependências de produção. A etapa `npm ci` ainda reportou duas vulnerabilidades moderadas no conjunto completo de desenvolvimento; não foram atualizadas dependências fora do escopo.
+- `npm audit --omit=dev --audit-level=moderate`: zero vulnerabilidades em dependências de produção. O CI acusou Pillow 13.0.0 (CVE-2026-137940); o requisito agora exige Pillow 13.1.0, corrigido, para manter seguro o processamento de imagens enviadas ao site. A suíte completa deve confirmar a atualização.
 - As capturas visuais reais, todos os cenários Chromium, Lighthouse, resultados de CI e produção ainda precisam ser anexados depois que o workflow da branch terminar.
 
 Nenhum dado escolar foi usado nas fixtures; não houve alteração ao WhatsApp, Guardian, EcoPower, Núcleo Concursos ou dados de produção. Não há implantação confirmada nesta etapa.
