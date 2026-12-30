@@ -303,6 +303,17 @@ CONTENT_FORMS = {
 }
 
 
+class CarouselIntervalForm(StyledModelForm):
+    class Meta:
+        model = ConfiguracaoSite
+        fields = ["intervalo_carrossel_segundos"]
+        widgets = {
+            "intervalo_carrossel_segundos": forms.NumberInput(
+                attrs={"min": 2, "max": 60, "step": 1, "inputmode": "numeric"}
+            ),
+        }
+
+
 def get_content_form(tipo):
     config = CONTENT_FORMS[tipo]
     extras = {}

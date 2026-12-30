@@ -45,13 +45,15 @@
     const prev = carousel.querySelector("[data-carousel-prev]");
     const next = carousel.querySelector("[data-carousel-next]");
     const play = carousel.querySelector("[data-carousel-play]");
-    let playing = false;
+    const tools = carousel.querySelector(".carousel-tools");
+    const intervalMs = Math.max(2000, Math.min(60000, Number(carousel.dataset.carouselIntervalMs) || 5000));
+    let playing = slides.length > 1 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let hovered = false;
-    let focused = false;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let index = 0;
     let timer = null;
-    let touchStartX = 0;
+    let touchStartX = null;
+
+    if (slides.length <= 1 && tools) tools.hidden = true;
 
     function show(target) {
       if (!slides.length) return;
@@ -75,9 +77,16 @@
 
     function start() {
       stop();
-      if (playing && !reduceMotion && !hovered && !focused && slides.length > 1) {
-        timer = window.setInterval(() => show(index + 1), 6500);
+      if (playing && !hovered && slides.length > 1) {
+        timer = window.setInterval(() => show(index + 1), intervalMs);
       }
+    }
+
+    function updatePlayButton() {
+      if (!play) return;
+      play.textContent = playing ? "Pausar" : "Reproduzir";
+      play.setAttribute("aria-pressed", String(playing));
+      play.setAttribute("aria-label", playing ? "Pausar destaques" : "Reproduzir destaques");
     }
 
     prev?.addEventListener("click", () => { show(index - 1); start(); });
@@ -85,39 +94,38 @@
     dots.forEach((dot, i) => dot.addEventListener("click", () => { show(i); start(); }));
 
     if (play) {
-      if (reduceMotion || slides.length < 2) play.hidden = true;
+      if (slides.length < 2) play.hidden = true;
       play.addEventListener("click", () => {
         playing = !playing;
-        play.textContent = playing ? "Pausar" : "Reproduzir";
-        play.setAttribute("aria-pressed", String(playing));
-        play.setAttribute("aria-label", playing ? "Pausar destaques" : "Reproduzir destaques");
+        updatePlayButton();
         start();
       });
     }
     carousel.addEventListener("mouseenter", () => { hovered = true; stop(); });
     carousel.addEventListener("mouseleave", () => { hovered = false; start(); });
-    carousel.addEventListener("focusin", () => { focused = true; stop(); });
-    carousel.addEventListener("focusout", event => {
-      if (carousel.contains(event.relatedTarget)) return;
-      focused = false;
-      start();
-    });
 
-    carousel.addEventListener("touchstart", (event) => {
-      touchStartX = event.changedTouches[0]?.clientX || 0;
+    carousel.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "touch") return;
+      touchStartX = event.clientX;
       stop();
     }, { passive: true });
 
-    carousel.addEventListener("touchend", (event) => {
-      const endX = event.changedTouches[0]?.clientX || 0;
-      const delta = endX - touchStartX;
-      if (Math.abs(delta) > 45) {
-        show(delta > 0 ? index - 1 : index + 1);
-      }
+    carousel.addEventListener("pointerup", (event) => {
+      if (event.pointerType !== "touch" || touchStartX === null) return;
+      const delta = event.clientX - touchStartX;
+      touchStartX = null;
+      if (Math.abs(delta) > 45) show(delta > 0 ? index - 1 : index + 1);
+      start();
+    }, { passive: true });
+
+    carousel.addEventListener("pointercancel", (event) => {
+      if (event.pointerType !== "touch") return;
+      touchStartX = null;
       start();
     }, { passive: true });
 
     show(0);
+    updatePlayButton();
     start();
   }
 

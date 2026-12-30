@@ -174,12 +174,17 @@ def home(request):
     agora = timezone.now()
     paginas_ativas = paginas_ativas_dict()
     host = urlsplit(request.build_absolute_uri("/")).hostname
+    config_site = _config()
     avisos = list(_visiveis_no_periodo(Aviso.objects.all())[:4])
     for aviso in avisos:
         aviso.link = _link_visivel(aviso.link, paginas_ativas, host)
-    contexto = _base_context()
+    contexto = {"config_site": config_site}
     contexto.update({
         "slides_home": _slides_home(agora, paginas_ativas, host),
+        "carousel_interval_ms": max(
+            2,
+            min(60, getattr(config_site, "intervalo_carrossel_segundos", 5) or 5),
+        ) * 1000,
         "avisos": avisos,
         "noticias": (
             Noticia.objects.filter(ativo=True, publicado_em__lte=agora)[:3]

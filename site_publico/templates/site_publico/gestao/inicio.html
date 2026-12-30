@@ -206,6 +206,27 @@
       </div>
     </div>
 
+    <form class="manager-form-card home-simple-form carousel-interval-form" method="post" action="#topo">
+      {% csrf_token %}
+      <input type="hidden" name="salvar_intervalo_carrossel" value="1">
+      {% if intervalo_form.non_field_errors %}<div class="manager-form-error">{{ intervalo_form.non_field_errors }}</div>{% endif %}
+      <div class="manager-form-grid carousel-interval-form__grid">
+        {% for field in intervalo_form %}
+          <div class="manager-field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+            {% for error in field.errors %}<span class="manager-field-error">{{ error }}</span>{% endfor %}
+          </div>
+        {% endfor %}
+        <div class="manager-form-actions">
+          <button class="manager-btn manager-btn--primary" type="submit">
+            <i data-lucide="save"></i> Salvar intervalo
+          </button>
+        </div>
+      </div>
+    </form>
+
     <div class="home-simple-actions">
       {% for item in conteudos_home %}
         {% if item.chave == 'carrossel' or item.chave == 'avisos' %}
