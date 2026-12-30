@@ -112,7 +112,7 @@ O CSS público histórico redefinia os tokens institucionais com valores diverge
 
 ### Verificações desta branch
 
-- `manage.py test cadastro.tests.CpfAlunoOpcionalTests site_publico.tests.SitePublicoTests site_publico.test_portal_browser site_publico.test_carrossel_browser`: 85 executados, 74 aprovados e 11 ignorados porque o runner local não tinha Playwright/Chromium.
+- `manage.py test cadastro.tests.CpfAlunoOpcionalTests site_publico.tests.SitePublicoTests site_publico.test_portal_browser site_publico.test_carrossel_browser`: 86 planejados, 75 aprovados no runner local e 11 ignorados ali porque Playwright/Chromium não estava instalado. O CI Chromium inicial detectou 500 quando não havia `ConfiguracaoSite`; o bloco SEO usava um argumento de filtro que avaliava uma propriedade de `None`. O texto passou a usar fallback explícito com `firstof`, e a regressão foi adicionada. Um teste administrativo legado que assumia dois slides sintéticos também foi ajustado para criar dois destaques fictícios.
 - `manage.py check`: aprovado.
 - `npm run build` (TypeScript e Vite): aprovado; bundle principal do formulário com 303,72 kB (86,71 kB gzip), CSS com 35,56 kB (7,12 kB gzip).
 - `npm run lint`: aprovado.

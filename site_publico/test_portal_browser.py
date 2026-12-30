@@ -25,7 +25,11 @@ class PortalPublicoBrowserTests(StaticLiveServerTestCase):
         return SimpleUploadedFile("qa-foto.jpg", buffer.getvalue(), content_type="image/jpeg")
 
     def test_home_responsiva_menu_paginas_ativas_e_card_compacto(self):
-        PaginaPublica.objects.exclude(chave="matricula").update(ativa=False)
+        for chave, nome in PaginaPublica.CHAVES:
+            PaginaPublica.objects.update_or_create(
+                chave=chave,
+                defaults={"nome": nome, "ativa": chave == "matricula"},
+            )
         Path("qa_screens").mkdir(exist_ok=True)
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])

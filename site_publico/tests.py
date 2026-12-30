@@ -56,6 +56,13 @@ from .models import (
 
 
 class SitePublicoTests(TestCase):
+    def test_home_abre_sem_configuracao_persistida(self):
+        from .models import ConfiguracaoSite
+        ConfiguracaoSite.objects.all().delete()
+        response = self.client.get(reverse("site_publico:home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "E. M. Egídio Cordeiro Aquino")
+
     def test_home_e_publica(self):
         response = self.client.get(reverse("site_publico:home"))
         self.assertEqual(response.status_code, 200)

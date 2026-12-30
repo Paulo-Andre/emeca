@@ -1,7 +1,7 @@
 {% extends 'site_publico/base.html' %}
 {% block title %}Início · {{ config_site.nome_escola|default:"E. M. Egídio Cordeiro Aquino" }}{% endblock %}
 {% block og_title %}{{ config_site.nome_escola|default:"E. M. Egídio Cordeiro Aquino" }}{% endblock %}
-{% block meta_description %}{{ config_site.home_texto|default:config_site.subtitulo|default:"Portal da Escola Municipal Egídio Cordeiro Aquino."|striptags|truncatechars:155 }}{% endblock %}
+{% block meta_description %}{% firstof config_site.home_texto config_site.subtitulo "Portal da Escola Municipal Egídio Cordeiro Aquino." as descricao_inicio %}{{ descricao_inicio|striptags|truncatechars:155 }}{% endblock %}
 
 {% block content %}
 <h1 class="portal-page-title">{{ config_site.nome_escola|default:"E. M. Egídio Cordeiro Aquino" }}</h1>
