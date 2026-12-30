@@ -8,24 +8,26 @@
     <div class="hero-carousel__viewport">
       {% if slides_home %}
         {% for item in slides_home %}
-          <article class="hero-slide{% if forloop.first %} is-active{% endif %}" data-slide>
+          <article class="hero-slide{% if item.modo_exibicao == 'BANNER_COMPLETO' %} hero-slide--banner{% endif %}{% if forloop.first %} is-active{% endif %}" data-slide data-slide-mode="{{ item.modo_exibicao|default:'IMAGEM_TEXTO' }}">
             {% if item.imagem %}
-              <img src="{{ item.imagem }}" alt="" {% if not forloop.first %}loading="lazy"{% endif %}>
+              <img class="hero-slide__image{% if item.modo_exibicao == 'BANNER_COMPLETO' %} hero-slide__image--full{% endif %}" src="{{ item.imagem }}" alt="{% if item.modo_exibicao == 'BANNER_COMPLETO' %}{{ item.titulo }}{% endif %}" {% if not forloop.first %}loading="lazy"{% endif %}>
             {% else %}
               <div class="school-illustration" aria-hidden="true"><i data-lucide="book-open"></i></div>
             {% endif %}
-            <div class="hero-slide__veil"></div>
-            <div class="hero-slide__content">
-              <span class="hero-badge">{{ item.rotulo }}</span>
-              <h2>{{ item.titulo }}</h2>
-              {% if item.descricao %}<p>{{ item.descricao }}</p>{% endif %}
-              {% if item.link %}
-                <a class="button button--light" href="{{ item.link }}">
-                  {{ item.texto_botao }}
-                  <i data-lucide="arrow-right"></i>
-                </a>
-              {% endif %}
-            </div>
+            {% if item.modo_exibicao != 'BANNER_COMPLETO' %}
+              <div class="hero-slide__veil"></div>
+              <div class="hero-slide__content">
+                <span class="hero-badge">{{ item.rotulo }}</span>
+                <h2>{{ item.titulo }}</h2>
+                {% if item.descricao %}<p>{{ item.descricao }}</p>{% endif %}
+                {% if item.link %}
+                  <a class="button button--light" href="{{ item.link }}">
+                    {{ item.texto_botao }}
+                    <i data-lucide="arrow-right"></i>
+                  </a>
+                {% endif %}
+              </div>
+            {% endif %}
           </article>
         {% endfor %}
         {% if slides_home|length == 1 %}

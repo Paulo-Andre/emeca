@@ -102,6 +102,7 @@ def _slides_home(agora, paginas_ativas, host=None):
             "titulo": item.titulo,
             "descricao": item.descricao,
             "imagem": item.imagem.url if item.imagem else "",
+            "modo_exibicao": item.modo_exibicao,
             "link": link,
             "texto_botao": item.texto_botao or "Saiba mais",
         })
@@ -121,6 +122,7 @@ def _slides_home(agora, paginas_ativas, host=None):
                 "titulo": item.titulo,
                 "descricao": item.resumo,
                 "imagem": item.imagem.url,
+                "modo_exibicao": "IMAGEM_TEXTO",
                 "link": item.get_absolute_url(),
                 "texto_botao": "Ler notícia",
             })
@@ -149,6 +151,7 @@ def _slides_home(agora, paginas_ativas, host=None):
                 "titulo": item.titulo,
                 "descricao": item.descricao,
                 "imagem": imagem,
+                "modo_exibicao": "IMAGEM_TEXTO",
                 "link": item.get_absolute_url(),
                 "texto_botao": "Ver fotos",
             })

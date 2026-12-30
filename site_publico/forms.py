@@ -73,6 +73,14 @@ class ConfiguracaoSiteForm(StyledModelForm):
         ]
 
 
+class DestaqueHomeForm(StyledModelForm):
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("modo_exibicao") == "BANNER_COMPLETO" and not cleaned.get("imagem"):
+            self.add_error("imagem", "Envie uma imagem para usar o modo Banner completo.")
+        return cleaned
+
+
 class HomePageForm(StyledModelForm):
     class Meta:
         model = ConfiguracaoSite
@@ -224,7 +232,7 @@ CONTENT_FORMS = {
         "label": "Carrossel",
         "singular": "destaque",
         "icon": "gallery-horizontal-end",
-        "fields": ["titulo", "descricao", "categoria", "imagem", "ativo", "ordem", "inicio", "fim"],
+        "fields": ["titulo", "descricao", "categoria", "imagem", "modo_exibicao", "ativo", "ordem", "inicio", "fim"],
     },
     "avisos": {
         "model": Aviso,
@@ -298,6 +306,13 @@ CONTENT_FORMS = {
 def get_content_form(tipo):
     config = CONTENT_FORMS[tipo]
     extras = {}
+    form_class = StyledModelForm
+    if tipo == "carrossel":
+        form_class = DestaqueHomeForm
+        extras["help_texts"] = {
+            "imagem": "Banner completo: prefira 1920 × 600 px. Imagem com texto: prefira 1200 × 900 px ou maior. Use imagem horizontal em JPG, PNG ou WebP.",
+            "modo_exibicao": "Banner completo preserva a imagem inteira e oculta os textos. Imagem com texto mostra a foto ao lado do conteúdo.",
+        }
     if tipo == "albuns":
         extras["labels"] = {
             "capa": "Capa enviada manualmente (opcional)",
@@ -308,7 +323,7 @@ def get_content_form(tipo):
 
     return modelform_factory(
         config["model"],
-        form=StyledModelForm,
+        form=form_class,
         fields=config["fields"],
         **extras,
     )
