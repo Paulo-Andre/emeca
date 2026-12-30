@@ -67,7 +67,8 @@ Não houve migração de dados nem alteração em matrículas existentes. No run
 
 ## Portal público e matrícula — validação da branch, 30/12/2026
 
-- PR #88 está aberta no commit `26ba4c540681066890f6da9aae59f06cd545f397`; não foi mesclada nem implantada.
-- O CI Chromium/Lighthouse (`52770857555`) passou. Capturas antes/depois, seis larguras responsivas e o JSON Lighthouse foram publicados em [`qa-telas-emeca-sinteticas`](https://github.com/Paulo-Andre/emeca/actions/runs/52770857555/artifacts/18249431768), com expiração em 06/01/2027.
+- PR #88 está aberta no commit `6d8d95d41dbf074a8b06c4df0401d6c450f115e9`; não foi mesclada nem implantada.
+- O CI Chromium/Lighthouse (`52772538830`) passou. Capturas antes/depois, seis larguras responsivas e o JSON Lighthouse estão em [`qa-telas-emeca-sinteticas`](https://github.com/Paulo-Andre/emeca/actions/runs/52772538830/artifacts/18250755592), com expiração em 06/01/2027. A captura móvel foi inspecionada: o texto do painel “Nossa escola” agora tem contraste legível e o teste Chromium verifica o valor de cor.
+- Lighthouse (runner CI sintético): desempenho 97, acessibilidade 91, boas práticas 100, SEO 100. Os scores são referência de laboratório, não medição de produção.
 - A regressão de WhatsApp isolada (`52770857730`) passou com dados e MySQL do runner, sem tocar produção.
-- A integração (`52770857704`) permanece bloqueada exclusivamente pelo `pip-audit`: Pillow 13.0.0 / CVE-2026-137940. O finding não foi suprimido. O advisory upstream lista 13.1.0 como corrigida, mas o índice consultado pela CI ainda não disponibiliza essa versão. Nenhum dado, serviço ou imagem de produção foi alterado por essa branch.
+- A integração da revisão anterior (`52770857704`) e a integração atual (`52772538825`) permanecem bloqueadas exclusivamente pelo `pip-audit`: Pillow 13.0.0 / CVE-2026-137940. O finding não foi suprimido. O advisory upstream lista 13.1.0 como corrigida, mas o índice consultado pela CI ainda não disponibiliza essa versão. Nenhum dado, serviço ou imagem de produção foi alterado por essa branch.
