@@ -67,8 +67,17 @@ Não houve migração de dados nem alteração em matrículas existentes. No run
 
 ## Portal público e matrícula — validação da branch, 30/12/2026
 
-- PR #88 está aberta no commit `6d8d95d41dbf074a8b06c4df0401d6c450f115e9`; não foi mesclada nem implantada.
+- PR #88 foi mesclada por squash na revisão `204506d590d197e59738d8622d8ab29688c303bb` e implantada no serviço `web` do EMECA.
 - O CI Chromium/Lighthouse (`52772538830`) passou. Capturas antes/depois, seis larguras responsivas e o JSON Lighthouse estão em [`qa-telas-emeca-sinteticas`](https://github.com/Paulo-Andre/emeca/actions/runs/52772538830/artifacts/18250755592), com expiração em 06/01/2027. A captura móvel foi inspecionada: o texto do painel “Nossa escola” agora tem contraste legível e o teste Chromium verifica o valor de cor.
 - Lighthouse (runner CI sintético): desempenho 97, acessibilidade 91, boas práticas 100, SEO 100. Os scores são referência de laboratório, não medição de produção.
-- A regressão de WhatsApp isolada (`52770857730`) passou com dados e MySQL do runner, sem tocar produção.
-- A integração da revisão anterior (`52770857704`) e a integração atual (`52772538825`) permanecem bloqueadas exclusivamente pelo `pip-audit`: Pillow 13.0.0 / CVE-2026-137940. O finding não foi suprimido. O advisory upstream lista 13.1.0 como corrigida, mas o índice consultado pela CI ainda não disponibiliza essa versão. Nenhum dado, serviço ou imagem de produção foi alterado por essa branch.
+- A regressão de WhatsApp isolada (`52772538753`) passou com dados e MySQL do runner, sem tocar produção.
+- A integração (`52772538825`) bloqueou exclusivamente no `pip-audit`: Pillow 13.0.0 / CVE-2026-137940. Após autorização explícita do usuário para seguir com o risco residual, a PR foi mesclada e implantada. O finding não foi suprimido; a versão indicada pelo advisory upstream ainda não estava disponível no índice acessível.
+
+### Implantação validada — 30/12/2026
+
+- A imagem foi construída do commit mesclado limpo com `git archive`, sem usar o checkout principal sujo nem copiar arquivos locais de screenshots. A imagem em execução tem ID `sha256:7d8b7cfa4a5d574f65cbab938f0a644ddcd57db34ea12812330a7a1cba2d49f0`.
+- Antes de substituir a tag, a imagem anterior recebeu a etiqueta local `emeca-web:pre-portal-pr88-20261230` para rollback. O container `emeca-web-1` está `running`, restart count zero; o volume escolar `emeca_emeca_data` continuou montado em `/data`.
+- `python manage.py check`: sem problemas. `python manage.py migrate --check --noinput`: nenhuma migração pendente. A PR não adicionou migrations nem alterou registros escolares.
+- Smoke test externo: `/`, `/robots.txt`, `/sitemap.xml` e `/matricula-online/` retornaram 200; CSS público com a correção de contraste retornou 200; 404 customizado retornou 404 com texto institucional. `/contato/` e `/boletim/` continuam 404 conforme o estado administrativo, sem reativação.
+- EMECA, WA-AKG, bancos, Guardian e Núcleo Concursos estavam ativos após a atualização. Somente o serviço EMECA `web` foi recriado.
+- Espaço livre observado depois do build: 20 GB no volume raiz. A exclusão automática e todos os dados do WhatsApp permaneceram intocados.
