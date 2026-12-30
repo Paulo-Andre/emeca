@@ -1,6 +1,6 @@
 {% extends 'site_publico/base.html' %}
 {% block title %}Galeria · E. M. Egídio Cordeiro Aquino{% endblock %}
-{% block meta_description %}{{ paginas_site.galeria.subtitulo|default:config_site.subtitulo|striptags|truncatechars:155 }}{% endblock %}
+{% block meta_description %}{% firstof paginas_site.galeria.subtitulo config_site.subtitulo "Informações escolares da E. M. Egídio Cordeiro Aquino." as descricao_pagina %}{{ descricao_pagina|striptags|truncatechars:155 }}{% endblock %}
 {% block og_title %}Galeria · {{ config_site.nome_escola|default:"EMECA" }}{% endblock %}
 {% block content %}
 <section class="page-hero">
