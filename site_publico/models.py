@@ -246,6 +246,10 @@ class SecaoPagina(models.Model):
 
 
 class DestaqueHome(models.Model):
+    MODOS_EXIBICAO = [
+        ("IMAGEM_TEXTO", "Imagem com texto"),
+        ("BANNER_COMPLETO", "Banner completo"),
+    ]
     CATEGORIAS = [
         ("NOTICIA", "Notícia"),
         ("EVENTO", "Evento"),
@@ -255,6 +259,12 @@ class DestaqueHome(models.Model):
     titulo = models.CharField(max_length=180)
     descricao = models.CharField(max_length=320, blank=True)
     categoria = models.CharField(max_length=20, choices=CATEGORIAS, default="NOTICIA")
+    modo_exibicao = models.CharField(
+        max_length=20,
+        choices=MODOS_EXIBICAO,
+        default="IMAGEM_TEXTO",
+        verbose_name="Modo de exibição",
+    )
     imagem = models.FileField(
         upload_to="site_publico/destaques/",
         validators=[IMAGEM_VALIDATOR],

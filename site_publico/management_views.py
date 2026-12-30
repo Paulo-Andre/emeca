@@ -821,6 +821,7 @@ def gestao_conteudo_novo(request, tipo):
         return redirect("site_publico:gestao_conteudo_lista", tipo=tipo)
     return render(request, "site_publico/gestao/form.html", {
         "form": form,
+        "tipo": tipo,
         "titulo": f'Novo {config["singular"]}',
         "descricao": f'Adicione conteúdo em {config["label"]}.',
         "voltar_url": "site_publico:gestao_conteudo_lista",
@@ -847,6 +848,7 @@ def gestao_conteudo_editar(request, tipo, pk):
 
     return render(request, "site_publico/gestao/form.html", {
         "form": form,
+        "tipo": tipo,
         "titulo": f'Editar {config["singular"]}',
         "descricao": str(obj),
         "objeto": obj,

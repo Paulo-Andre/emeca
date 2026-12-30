@@ -1,4 +1,5 @@
 {% extends 'site_publico/gestao/base.html' %}
+{% load static %}
 {% block title %}{{ titulo }}{% endblock %}
 {% block header_icon %}pencil-line{% endblock %}
 {% block header_title %}{{ titulo }}{% endblock %}
@@ -15,11 +16,50 @@
   {% endif %}
 </div>
 
-<form class="manager-form-card" method="post" enctype="multipart/form-data">
+{% if tipo == 'carrossel' %}
+  <section class="highlight-editor-preview" data-highlight-preview data-current-image="{% if imagem_atual %}{{ imagem_atual.url }}{% endif %}" aria-labelledby="highlight-preview-title">
+    <div class="highlight-editor-preview__heading">
+      <div>
+        <span class="manager-kicker">Pré-visualização</span>
+        <h2 id="highlight-preview-title">Prévia do destaque</h2>
+        <p>A prévia acompanha as alterações antes de salvar.</p>
+      </div>
+      <span class="highlight-editor-preview__hint">A imagem original é mantida</span>
+    </div>
+    <div class="highlight-preview-grid">
+      <div class="highlight-preview-device highlight-preview-device--desktop">
+        <span class="highlight-preview-device__label">Prévia para computador</span>
+        <div class="highlight-preview-slide" data-preview-slide="desktop">
+          <img data-preview-image alt="Prévia da imagem do destaque" hidden>
+          <div class="highlight-preview-placeholder" data-preview-placeholder>Selecione uma imagem para ver a prévia.</div>
+          <div class="highlight-preview-copy" data-preview-copy>
+            <span class="highlight-preview-badge" data-preview-category>Notícia</span>
+            <strong data-preview-title>Seu título aparecerá aqui</strong>
+            <p data-preview-description></p>
+          </div>
+        </div>
+      </div>
+      <div class="highlight-preview-device highlight-preview-device--mobile">
+        <span class="highlight-preview-device__label">Prévia para celular</span>
+        <div class="highlight-preview-slide" data-preview-slide="mobile">
+          <img data-preview-image alt="Prévia da imagem do destaque" hidden>
+          <div class="highlight-preview-placeholder" data-preview-placeholder>Selecione uma imagem.</div>
+          <div class="highlight-preview-copy" data-preview-copy>
+            <span class="highlight-preview-badge" data-preview-category>Notícia</span>
+            <strong data-preview-title>Seu título aparecerá aqui</strong>
+            <p data-preview-description></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+{% endif %}
+
+<form class="manager-form-card{% if tipo == 'carrossel' %} highlight-editor-form{% endif %}" method="post" enctype="multipart/form-data">
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="manager-form-error">{{ form.non_field_errors }}</div>{% endif %}
 
-  {% if imagem_atual %}
+  {% if imagem_atual and tipo != 'carrossel' %}
     <div class="manager-current-image">
       <span>{% if imagem_atual_e_pdf %}PDF atual{% else %}Imagem atual{% endif %}</span>
       {% if imagem_atual_e_pdf %}
@@ -35,7 +75,7 @@
 
   <div class="manager-form-grid">
     {% for field in form %}
-      <div class="manager-field{% if field.field.widget.input_type == 'checkbox' %} manager-field--check{% endif %}{% if field.name == 'texto_principal' or field.name == 'texto' or field.name == 'conteudo' or field.name == 'descricao' or field.name == 'apresentacao' or field.name == 'historia' or field.name == 'missao_valores' or field.name == 'vida_escolar' or field.name == 'home_texto' or field.name == 'home_pilar1_texto' or field.name == 'home_pilar2_texto' or field.name == 'home_pilar3_texto' or field.name == 'resposta' %} manager-field--full{% endif %}">
+      <div class="manager-field{% if field.field.widget.input_type == 'checkbox' %} manager-field--check{% endif %}{% if field.name == 'texto_principal' or field.name == 'texto' or field.name == 'conteudo' or field.name == 'descricao' or field.name == 'imagem' or field.name == 'apresentacao' or field.name == 'historia' or field.name == 'missao_valores' or field.name == 'vida_escolar' or field.name == 'home_texto' or field.name == 'home_pilar1_texto' or field.name == 'home_pilar2_texto' or field.name == 'home_pilar3_texto' or field.name == 'resposta' %} manager-field--full{% endif %}">
         {% if field.field.widget.input_type == 'checkbox' %}
           <label class="manager-check-label">{{ field }} <span>{{ field.label }}</span></label>
         {% else %}
@@ -151,4 +191,8 @@
   {% endif %}
 </section>
 {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+  {% if tipo == 'carrossel' %}<script src="{% static 'site_publico/highlight-editor.js' %}" defer></script>{% endif %}
 {% endblock %}
