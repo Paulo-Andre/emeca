@@ -7,7 +7,7 @@
   --brand-blue: #163653;
   --brand-blue-dark: #102b43;
   --brand-blue-soft: #eaf1f6;
-  --brand-green: #278d85;
+  --brand-green: #176b65;
   --brand-green-soft: #e7f4f2;
   --brand-gold: #f4c84e;
   --brand-gold-bright: #f4c84e;
@@ -529,6 +529,7 @@ body.public-site :is(a,button,input,select,textarea,summary):focus-visible {
 .public-site .event-row { display: grid; grid-template-columns: 62px minmax(0,1fr); align-items: start; gap: 15px; padding: 17px; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; }
 .public-site .event-row time { width: 54px; padding: 7px; color: var(--brand-wine); border-radius: 10px; background: var(--brand-wine-soft); text-align: center; }
 .public-site .event-row time strong,.public-site .event-row time span { display: block; }
+.public-site .event-row time span { color: var(--brand-wine); }
 .public-site .event-row h3 { margin: 0 0 4px; font-size: 17px; }
 .public-site .event-row p { margin: 0; color: var(--muted); }
 .public-site .faq-list { display: grid; max-width: 920px; gap: 10px; margin-inline: auto; }
